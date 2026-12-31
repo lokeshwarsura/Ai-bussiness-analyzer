@@ -28,7 +28,8 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "../.."]
-addopts = "-q --strict-markers"
+# importlib: two folders may have a test file with the same name.
+addopts = "-q --strict-markers --import-mode=importlib"
 
 [tool.ruff]
 line-length = 100

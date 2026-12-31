@@ -124,6 +124,23 @@ export const metrics = {
       placeholderData: keepPreviousData,
     }),
 
+  actions: (company: string, query: PeriodQuery) =>
+    queryOptions({
+      queryKey: key(company, 'actions', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/actions', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+      // Some rules wait for an analysis that runs after an import. Every rule is
+      // worked out again for this, so ask less often than for a single analysis.
+      refetchInterval: ({ state }) =>
+        state.data?.rules.some((rule) => rule.waiting) ? 3000 : false,
+    }),
+
   attention: (company: string, query: MetricQuery) =>
     queryOptions({
       queryKey: key(company, 'attention', query),

@@ -173,12 +173,13 @@ def _products(reviews: list[Read], scale: int | None) -> list[dict[str, Any]]:
                     if ratings
                     else None
                 ),
+                "judged": len(judged),
                 "unhappy": unhappy,
                 "unhappy_share": plain(ratio(unhappy, len(judged))) if judged else None,
             }
         )
     rows.sort(key=lambda row: (-row["unhappy"], -row["reviews"], row["product"]))
-    return rows[:MAX_PRODUCTS]
+    return rows
 
 
 def analyse(session: Session, organisation: Organisation) -> dict[str, Any]:
@@ -224,6 +225,7 @@ def summarise(rows: list[Row]) -> dict[str, Any]:
         reviews.append(Read(product, text, rating, scale, day, mood))
     moods = Counter(item.mood for item in reviews)
     days = [item.day for item in reviews if item.day]
+    products = _products(reviews, common)
     return {
         "reason": None,
         "reviews": len(reviews),
@@ -241,5 +243,6 @@ def summarise(rows: list[Row]) -> dict[str, Any]:
         "agreed": agreed,
         "unhappy_themes": _themes(reviews, "unhappy"),
         "happy_themes": _themes(reviews, "happy"),
-        "products": _products(reviews, common),
+        "reviewed_products": len(products),
+        "products": products[:MAX_PRODUCTS],
     }

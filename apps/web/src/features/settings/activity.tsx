@@ -16,11 +16,16 @@ const ACTIONS: Record<string, string> = {
   import_committed: 'Imported',
   import_undone: 'Undid the import of',
   data_exported: 'Exported all data',
+  report_made: 'Made a report',
+  report_downloaded: 'Downloaded a report as',
+  report_deleted: 'Deleted a report',
 }
+
+const FORMATS: Record<string, string> = { pdf: 'PDF', xlsx: 'Excel' }
 
 function describe(action: string, detail: Record<string, unknown>) {
   const role = ROLES[detail.role as Role]?.name.toLowerCase()
-  const about = detail.filename ?? detail.email ?? role ?? ''
+  const about = detail.filename ?? detail.email ?? role ?? FORMATS[String(detail.format)] ?? ''
   return `${ACTIONS[action] ?? action.replaceAll('_', ' ')} ${String(about)}`.trim()
 }
 

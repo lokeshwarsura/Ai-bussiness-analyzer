@@ -22,8 +22,8 @@ export const canImport = (company: Company) => company.role !== 'viewer'
 export const isOwner = (company: Company) => company.role === 'owner'
 
 export const ROLES: Record<Role, { name: string; can: string }> = {
-  viewer: { name: 'Viewer', can: 'Sees figures and files' },
-  analyst: { name: 'Analyst', can: 'Also adds, imports and undoes files' },
+  viewer: { name: 'Viewer', can: 'Sees figures, files and reports' },
+  analyst: { name: 'Analyst', can: 'Also adds, imports and undoes files, and makes reports' },
   owner: { name: 'Owner', can: 'Also manages people, exports and the company' },
 }
 

@@ -12,7 +12,7 @@ from app.analytics import runs
 from app.analytics.minimums import MINIMUMS
 from app.analytics.runs import Kind, State
 from app.core.models import AnalysisRun, Product
-from app.core.numbers import ExactDecimal
+from app.core.numbers import ExactDecimal, ratio
 from app.metrics import pairs as pair_metrics
 from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, SourceUpload
 from app.metrics.period import Period
@@ -97,6 +97,8 @@ class ReviewedProduct(BaseModel):
     name: str | None
     reviews: int
     average_rating: ExactDecimal | None
+    judged: int
+    """Reviews of which it is known whether they are happy."""
     unhappy: int
     unhappy_share: ExactDecimal | None
 
@@ -113,12 +115,18 @@ class ReviewThemes(Analysis):
     happy: int = 0
     mixed: int = 0
     unhappy: int = 0
+    happy_share: ExactDecimal | None = None
+    mixed_share: ExactDecimal | None = None
+    unhappy_share: ExactDecimal | None = None
+    """Of the reviews that could be judged."""
     compared: int = 0
     """Reviews with both a rating and an estimate from their words."""
     agreed: int = 0
     unhappy_themes: list[Theme] = Field(default_factory=list)
     happy_themes: list[Theme] = Field(default_factory=list)
+    reviewed_products: int = 0
     products: list[ReviewedProduct] = Field(default_factory=list)
+    """Those with the most unhappy reviews, when there are very many."""
 
 
 class SoldWeek(BaseModel):
@@ -365,11 +373,17 @@ def read_reviews(context: Viewer) -> ReviewThemes:
             )
         ).all()
     )
+    judged = result["happy"] + result["mixed"] + result["unhappy"]
+    shares = {
+        f"{mood}_share": ratio(result[mood], judged) if judged else None
+        for mood in ("happy", "mixed", "unhappy")
+    }
     elsewhere = ("reason", "products", "first_day", "last_day")
     rest = {key: value for key, value in result.items() if key not in elsewhere}
     return ReviewThemes(
         **shared,
         **rest,
+        **shares,
         products=[
             ReviewedProduct(**item, name=names.get(item["product"])) for item in result["products"]
         ],

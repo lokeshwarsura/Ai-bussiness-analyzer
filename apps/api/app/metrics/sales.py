@@ -51,6 +51,10 @@ DEFINITIONS = {
         "sales line is used first, then the cost in your Products upload."
     ),
     "gross_margin": "Gross profit divided by revenue, for lines that have a cost.",
+    "discount_rate": (
+        "Discounts divided by what the goods would have cost without them. Returned lines are left "
+        "out. A line with no discount recorded counts as sold without one."
+    ),
 }
 
 
@@ -139,6 +143,7 @@ def _facts(
             OrderLine.order_ref,
             OrderLine.quantity,
             OrderLine.amount,
+            OrderLine.discount,
             OrderLine.upload_id.label("upload_id"),
             CustomerOrder.upload_id.label("order_upload_id"),
             cost.label("unit_cost"),
@@ -316,16 +321,79 @@ def other_currencies(
 
 
 def line_sources(
-    db: Session, organisation: Organisation, period: Period
+    db: Session, organisation: Organisation, period: Period, filters: SalesFilter | None = None
 ) -> tuple[list[SourceUpload], list[Exclusion]]:
-    """The files behind all order lines of a period, and the rows left out."""
-    facts = _facts(organisation, period, SalesFilter()).subquery()
-    found = db.execute(select(facts.c.upload_id, facts.c.order_upload_id).distinct()).all()
-    uploads, skipped = source_uploads(db, frozenset(id_ for row in found for id_ in row))
+    """The files behind the order lines of a period, and the rows left out."""
+    filters = filters or SalesFilter()
+    facts = _facts(organisation, period, filters).subquery()
+    columns = [facts.c.upload_id, facts.c.order_upload_id]
+    if filters.category is not None:
+        columns.append(facts.c.product_upload_id)
+    found = db.execute(select(*columns).distinct()).all()
+    uploads, skipped = source_uploads(db, frozenset(id_ for row in found for id_ in row if id_))
     return uploads, [
         *([Exclusion(reason=SKIPPED, count=skipped)] if skipped else []),
-        *other_currencies(db, organisation, period, SalesFilter()),
+        *other_currencies(db, organisation, period, filters),
     ]
+
+
+def _discount(facts: Any) -> dict[str, Any]:
+    """Returns are left out: they give back a discount that was counted before."""
+    sold, zero = facts.c.quantity > 0, Decimal(0)
+    return {
+        "given": func.coalesce(func.sum(facts.c.discount).filter(sold), zero),
+        "paid": func.coalesce(func.sum(facts.c.amount).filter(sold), zero),
+    }
+
+
+def _rate(given: Decimal, paid: Decimal) -> Decimal | None:
+    return ratio(given, paid + given) if paid + given > 0 else None
+
+
+def discount_rate(
+    db: Session, organisation: Organisation, period: Period, filters: SalesFilter
+) -> Figure:
+    """Files often leave the cell empty when there was no discount. That is only
+    believed when some line of the period, of any product, does have one."""
+    facts = _facts(organisation, period, filters).subquery()
+    everything = _facts(organisation, period, SalesFilter()).subquery()
+    sold = facts.c.quantity > 0
+    lines, returned, given, paid = db.execute(
+        select(func.count().filter(sold), func.count().filter(~sold), *_discount(facts).values())
+    ).one()
+    recorded = db.scalar(select(func.count(everything.c.discount)).where(everything.c.quantity > 0))
+    value: Decimal | None = None
+    reason = needs = None
+    if not lines:
+        reason = "There are no orders in this period."
+    elif not recorded:
+        reason = "None of these sales has a discount recorded. Add discounts to your Sales upload."
+        needs = "sales"
+    else:
+        value = _rate(given, paid)
+        if value is None:
+            reason = "These sales do not add up to more than zero, so a discount has no meaning."
+    uploads, excluded = line_sources(db, organisation, period, filters)
+    if returned:
+        excluded.append(Exclusion(reason="Returned order lines", count=returned))
+    return Figure(
+        key="discount_rate",
+        label="Discount",
+        unit="ratio",
+        currency=None,
+        value=value,
+        reason=reason,
+        needs_upload=needs,
+        provenance=Provenance(
+            definition=DEFINITIONS["discount_rate"],
+            period=PeriodOut(start=period.start, end=period.end),
+            records_used=lines,
+            record_name="order lines",
+            excluded=excluded,
+            uploads=uploads,
+            calculated_at=datetime.now(UTC),
+        ),
+    )
 
 
 def summary(
@@ -654,6 +722,40 @@ def breakdown(
         for row in rows
     ]
     return found, groups
+
+
+@dataclass(frozen=True)
+class Loss:
+    key: str
+    name: str
+    discount_rate: Decimal | None
+
+
+def losses(
+    db: Session,
+    organisation: Organisation,
+    period: Period,
+    dimension: Dimension,
+    least_orders: int,
+) -> list[Loss]:
+    """What was sold for less than it cost, the largest loss first. Only where the
+    cost of every line is known, or the missing ones could turn it into a profit."""
+    facts = _facts(organisation, period, SalesFilter()).subquery()
+    key, measures, discount = facts.c[dimension], _measures(facts), _discount(facts)
+    name = func.max(facts.c.product_name) if dimension == "product" else func.max(key)
+    rows = db.execute(
+        select(key.label("key"), name.label("name"), discount["given"], discount["paid"])
+        .where(key.is_not(None))
+        .group_by(key)
+        .having(
+            measures["gross_profit"] < 0,
+            measures["covered_revenue"] > 0,
+            measures["covered_lines"] == measures["lines"],
+            measures["orders"] >= least_orders,
+        )
+        .order_by(measures["gross_profit"], key)
+    )
+    return [Loss(key, name or key, _rate(given, paid)) for key, name, given, paid in rows]
 
 
 def filter_values(

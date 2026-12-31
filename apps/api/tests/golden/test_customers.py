@@ -278,6 +278,7 @@ def test_customer_figures(asha, club):
     assert (before["customers"]["value"], before["customers"]["change"]) == ("2", "0.5")
     assert (before["retention"]["value"], before["retention"]["change"]) == ("0.25", "0.25")
     assert "not above zero" in before["new_customers"]["reason"]
+    assert before["new_customers"]["value"] == "0", "known, although it gives no percentage"
     assert figures["customers"]["provenance"]["records_used"] == 3
 
 

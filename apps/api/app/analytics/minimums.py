@@ -21,6 +21,9 @@ class Minimums:
     pairs_multi_item_orders: int
     pairs_min_orders: int
     review_themes_reviews: int
+    action_orders: int
+    action_marketing_days: int
+    action_reviews: int
 
 
 MINIMUMS = Minimums(

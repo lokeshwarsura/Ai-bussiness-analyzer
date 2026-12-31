@@ -754,7 +754,9 @@ legend {
   white-space: nowrap;
 }
 
+/* Positioned, or hidden texts in a wide table make the whole page wider. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -952,6 +954,21 @@ tbody th {
 
 .rows strong {
   font-weight: 600;
+}
+
+.new-report {
+  display: grid;
+  gap: 1rem;
+}
+
+.new-report > p {
+  max-width: 44rem;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 /* Status: an icon and a word, coloured to match */

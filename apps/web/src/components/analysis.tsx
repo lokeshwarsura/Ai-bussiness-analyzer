@@ -5,12 +5,15 @@ import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../app/company'
 import { analyses } from '../lib/analyses'
 import type { AnalysisKind } from '../lib/analyses'
-import type { Schemas } from '../lib/api'
+import type { Figure, Schemas } from '../lib/api'
 import { percent } from '../lib/format'
 import { Button, Field, Problem } from './basics'
 import { WorkingProvider } from './working'
 
-type WorkingProps = { orders?: (period: Schemas['PeriodOut']) => string; children: ReactNode }
+type WorkingProps = {
+  orders?: (period: Schemas['PeriodOut'], figure?: Figure) => string
+  children: ReactNode
+}
 
 /** Figures inside explain themselves with links into this company. `orders` is
  * left out when they do not come from orders. */
@@ -18,7 +21,7 @@ export function CompanyWorking({ orders, children }: WorkingProps) {
   const company = useCompany()
   return (
     <WorkingProvider
-      ordersLink={orders && ((period) => companyPath(company, orders(period)))}
+      ordersLink={orders && ((period, figure) => companyPath(company, orders(period, figure)))}
       uploadLink={(id) => companyPath(company, `/data/uploads/${id}`)}
       addLink={
         canImport(company)
@@ -56,11 +59,6 @@ type StateProps = {
  * have failed, or never have run for data from before it existed. */
 export function RunState({ kind, data }: StateProps) {
   const company = useCompany()
-  const queries = useQueryClient()
-  const start = useMutation({
-    mutationFn: () => analyses.start(company.id, kind),
-    onSettled: () => queries.invalidateQueries({ queryKey: ['metrics', company.id, 'analyses'] }),
-  })
   const idle = data.state === 'failed' || data.state === 'not_started'
   if (!data.reason) return null
   return (
@@ -68,13 +66,28 @@ export function RunState({ kind, data }: StateProps) {
       <Reason reason={data.reason} needs={data.needs_upload} />
       {idle && canImport(company) && (
         <div className="panel-body">
-          <Button busy={start.isPending} onClick={() => start.mutate()}>
-            {data.state === 'failed' ? 'Try again' : 'Work it out'}
-          </Button>
-          {start.isError && <Problem>{start.error.message}</Problem>}
+          <StartAnalysis kind={kind} again={data.state === 'failed'} />
         </div>
       )}
     </div>
+  )
+}
+
+export function StartAnalysis({ kind, again }: { kind: AnalysisKind; again?: boolean }) {
+  const company = useCompany()
+  const queries = useQueryClient()
+  const start = useMutation({
+    mutationFn: () => analyses.start(company.id, kind),
+    // Suggestions use the results too, so everything asks again.
+    onSettled: () => queries.invalidateQueries({ queryKey: ['metrics', company.id] }),
+  })
+  return (
+    <>
+      <Button busy={start.isPending} onClick={() => start.mutate()}>
+        {again ? 'Try again' : 'Work it out'}
+      </Button>
+      {start.isError && <Problem>{start.error.message}</Problem>}
+    </>
   )
 }
 

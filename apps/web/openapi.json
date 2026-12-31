@@ -4085,10 +4085,473 @@
           }
         }
       }
+    },
+    "/api/v1/organisations/{organisation_id}/actions": {
+      "get": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Read Actions",
+        "operationId": "read_actions",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Actions"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/reports": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "List Reports",
+        "description": "The newest first.",
+        "operationId": "list_reports",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Make Report",
+        "operationId": "make_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/reports/{report_id}": {
+      "delete": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Delete Report",
+        "operationId": "delete_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/reports/{report_id}/file/{format}": {
+      "get": {
+        "tags": [
+          "reports"
+        ],
+        "summary": "Download Report",
+        "operationId": "download_report",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "report_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Report Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "pdf",
+                "xlsx"
+              ],
+              "type": "string",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Action": {
+        "properties": {
+          "rule": {
+            "type": "string",
+            "enum": [
+              "below_cost_discounted",
+              "below_cost",
+              "channel_below_spend",
+              "overdue",
+              "may_cancel",
+              "unhappy_reviews",
+              "bought_together"
+            ],
+            "title": "Rule"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "link": {
+            "$ref": "#/components/schemas/ActionLink"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule",
+          "title",
+          "evidence",
+          "link"
+        ],
+        "title": "Action"
+      },
+      "ActionLink": {
+        "properties": {
+          "screen": {
+            "type": "string",
+            "enum": [
+              "sales",
+              "marketing",
+              "customers",
+              "products"
+            ],
+            "title": "Screen"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "type": "object",
+        "required": [
+          "screen"
+        ],
+        "title": "ActionLink"
+      },
+      "Actions": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "type": "array",
+            "title": "Rules"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "period",
+          "actions",
+          "rules"
+        ],
+        "title": "Actions"
+      },
       "Activity": {
         "properties": {
           "id": {
@@ -7182,6 +7645,141 @@
         ],
         "title": "Quote"
       },
+      "ReportIn": {
+        "properties": {
+          "preset": {
+            "type": "string",
+            "enum": [
+              "last_30_days",
+              "last_90_days",
+              "last_12_months",
+              "financial_year",
+              "all",
+              "custom"
+            ],
+            "title": "Preset",
+            "default": "last_12_months"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "title": "ReportIn"
+      },
+      "ReportList": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ReportOut"
+            },
+            "type": "array",
+            "title": "Reports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "reports"
+        ],
+        "title": "ReportList"
+      },
+      "ReportOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "ready",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "outdated": {
+            "type": "boolean",
+            "title": "Outdated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "period",
+          "failure",
+          "created_at",
+          "finished_at",
+          "outdated"
+        ],
+        "title": "ReportOut"
+      },
       "ReviewThemes": {
         "properties": {
           "reason": {
@@ -7271,6 +7869,42 @@
             "title": "Unhappy",
             "default": 0
           },
+          "happy_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Happy Share"
+          },
+          "mixed_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mixed Share"
+          },
+          "unhappy_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unhappy Share"
+          },
           "compared": {
             "type": "integer",
             "title": "Compared",
@@ -7295,6 +7929,11 @@
             "type": "array",
             "title": "Happy Themes"
           },
+          "reviewed_products": {
+            "type": "integer",
+            "title": "Reviewed Products",
+            "default": 0
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/ReviewedProduct"
@@ -7318,10 +7957,14 @@
           "happy",
           "mixed",
           "unhappy",
+          "happy_share",
+          "mixed_share",
+          "unhappy_share",
           "compared",
           "agreed",
           "unhappy_themes",
           "happy_themes",
+          "reviewed_products",
           "products"
         ],
         "title": "ReviewThemes"
@@ -7359,6 +8002,10 @@
             ],
             "title": "Average Rating"
           },
+          "judged": {
+            "type": "integer",
+            "title": "Judged"
+          },
           "unhappy": {
             "type": "integer",
             "title": "Unhappy"
@@ -7382,6 +8029,7 @@
           "name",
           "reviews",
           "average_rating",
+          "judged",
           "unhappy",
           "unhappy_share"
         ],
@@ -7599,6 +8247,81 @@
           "items"
         ],
         "title": "RowErrors"
+      },
+      "Rule": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "below_cost_discounted",
+              "below_cost",
+              "channel_below_spend",
+              "overdue",
+              "may_cancel",
+              "unhappy_reviews",
+              "bought_together"
+            ],
+            "title": "Key"
+          },
+          "looks_for": {
+            "type": "string",
+            "title": "Looks For"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "waiting": {
+            "type": "boolean",
+            "title": "Waiting",
+            "default": false
+          },
+          "can_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "churn_risk",
+                  "review_themes",
+                  "forecast"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Can Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "looks_for",
+          "found"
+        ],
+        "title": "Rule"
       },
       "SalesGap": {
         "properties": {

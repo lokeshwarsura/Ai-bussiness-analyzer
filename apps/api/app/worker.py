@@ -9,7 +9,8 @@ from tempfile import gettempdir
 from sqlalchemy.exc import OperationalError
 
 import app.demo
-import app.imports.tasks  # noqa: F401  (registers its jobs)
+import app.imports.tasks
+import app.reports.tasks  # noqa: F401  (these modules register their jobs)
 from app.core.jobs import run_next
 
 IDLE_SECONDS = 1.0

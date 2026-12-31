@@ -789,10 +789,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Actions */
+        get: operations["read_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reports
+         * @description The newest first.
+         */
+        get: operations["list_reports"];
+        put?: never;
+        /** Make Report */
+        post: operations["make_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Report */
+        delete: operations["delete_report"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/reports/{report_id}/file/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Report */
+        get: operations["download_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Action */
+        Action: {
+            /**
+             * Rule
+             * @enum {string}
+             */
+            rule: "below_cost_discounted" | "below_cost" | "channel_below_spend" | "overdue" | "may_cancel" | "unhappy_reviews" | "bought_together";
+            /** Title */
+            title: string;
+            /** Evidence */
+            evidence: components["schemas"]["Figure"][];
+            link: components["schemas"]["ActionLink"];
+        };
+        /** ActionLink */
+        ActionLink: {
+            /**
+             * Screen
+             * @enum {string}
+             */
+            screen: "sales" | "marketing" | "customers" | "products";
+            /** Product */
+            product?: string | null;
+            /** Category */
+            category?: string | null;
+        };
+        /** Actions */
+        Actions: {
+            /** Currency */
+            currency: string;
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Actions */
+            actions: components["schemas"]["Action"][];
+            /** Rules */
+            rules: components["schemas"]["Rule"][];
+        };
         /** Activity */
         Activity: {
             /** Id */
@@ -1844,6 +1951,51 @@ export interface components {
             /** Day */
             day: string | null;
         };
+        /** ReportIn */
+        ReportIn: {
+            /**
+             * Preset
+             * @default last_12_months
+             * @enum {string}
+             */
+            preset: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+        };
+        /** ReportList */
+        ReportList: {
+            /** Total */
+            total: number;
+            /** Reports */
+            reports: components["schemas"]["ReportOut"][];
+        };
+        /** ReportOut */
+        ReportOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "ready" | "failed";
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Outdated */
+            outdated: boolean;
+        };
         /** ReviewThemes */
         ReviewThemes: {
             /** Reason */
@@ -1898,6 +2050,12 @@ export interface components {
              * @default 0
              */
             unhappy: number;
+            /** Happy Share */
+            happy_share: string | null;
+            /** Mixed Share */
+            mixed_share: string | null;
+            /** Unhappy Share */
+            unhappy_share: string | null;
             /**
              * Compared
              * @default 0
@@ -1912,6 +2070,11 @@ export interface components {
             unhappy_themes: components["schemas"]["Theme"][];
             /** Happy Themes */
             happy_themes: components["schemas"]["Theme"][];
+            /**
+             * Reviewed Products
+             * @default 0
+             */
+            reviewed_products: number;
             /** Products */
             products: components["schemas"]["ReviewedProduct"][];
         };
@@ -1925,6 +2088,8 @@ export interface components {
             reviews: number;
             /** Average Rating */
             average_rating: string | null;
+            /** Judged */
+            judged: number;
             /** Unhappy */
             unhappy: number;
             /** Unhappy Share */
@@ -2020,6 +2185,29 @@ export interface components {
             stored: number;
             /** Items */
             items: components["schemas"]["RowErrorOut"][];
+        };
+        /** Rule */
+        Rule: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "below_cost_discounted" | "below_cost" | "channel_below_spend" | "overdue" | "may_cancel" | "unhappy_reviews" | "bought_together";
+            /** Looks For */
+            looks_for: string;
+            /** Found */
+            found: number;
+            /** Reason */
+            reason?: string | null;
+            /** Needs Upload */
+            needs_upload?: string | null;
+            /**
+             * Waiting
+             * @default false
+             */
+            waiting: boolean;
+            /** Can Start */
+            can_start?: ("churn_risk" | "review_themes" | "forecast") | null;
         };
         /**
          * SalesGap
@@ -3917,6 +4105,171 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Started"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_actions: {
+        parameters: {
+            query?: {
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Actions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+                format: "pdf" | "xlsx";
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

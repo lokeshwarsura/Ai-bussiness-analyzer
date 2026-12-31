@@ -119,7 +119,6 @@ def compare(
     if unit == "ratio":
         return Comparison(**out, value=before, change=now - before, change_unit="points")
     if before <= 0:
-        return Comparison(
-            **out, reason="The earlier value is not above zero, so there is no growth rate."
-        )
+        reason = "The earlier value is not above zero, so there is no growth rate."
+        return Comparison(**out, value=before, reason=reason)
     return Comparison(**out, value=before, change=ratio(now - before, before))

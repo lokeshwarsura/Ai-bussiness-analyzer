@@ -7,10 +7,12 @@ from app.analytics.routes import router as analytics_router
 from app.core.config import get_settings
 from app.core.db import app_engine
 from app.imports.routes import router as imports_router
+from app.insights.routes import router as actions_router
 from app.metrics.customer_routes import router as customers_router
 from app.metrics.marketing_routes import router as marketing_router
 from app.metrics.routes import router as metrics_router
 from app.organisations.routes import router as organisations_router
+from app.reports.routes import router as reports_router
 
 PREFIX = "/api/v1"
 
@@ -50,6 +52,8 @@ def create_app() -> FastAPI:
         marketing_router,
         customers_router,
         analytics_router,
+        actions_router,
+        reports_router,
     ):
         app.include_router(router, prefix=PREFIX)
     return app

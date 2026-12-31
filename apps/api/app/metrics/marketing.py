@@ -86,6 +86,8 @@ class Channel:
     revenue_complete: bool
     return_on_ad_spend: Decimal | None
     coverage: Decimal | None
+    days: int
+    """From its first to its last day in the period."""
 
 
 @dataclass(frozen=True)
@@ -101,9 +103,12 @@ def _rows(organisation: Organisation) -> tuple[ColumnElement[bool], ...]:
     return MarketingSpend.organisation_id == organisation.id, MarketingSpend.is_current
 
 
-def _in(organisation: Organisation, period: Period) -> ColumnElement[bool]:
+def _in(
+    organisation: Organisation, period: Period, channel: str | None = None
+) -> ColumnElement[bool]:
     return and_(
         *_rows(organisation),
+        *([MarketingSpend.channel == channel] if channel is not None else []),
         MarketingSpend.currency == organisation.currency,
         MarketingSpend.spend_date.between(period.start, period.end),
     )
@@ -144,8 +149,11 @@ def _spent(row: Row[Any]) -> Spent:
     )
 
 
-def _totals(db: Session, organisation: Organisation, period: Period) -> Spent:
-    return _spent(db.execute(select(*_measures()).where(_in(organisation, period))).one())
+def _totals(
+    db: Session, organisation: Organisation, period: Period, channel: str | None = None
+) -> Spent:
+    wanted = _in(organisation, period, channel)
+    return _spent(db.execute(select(*_measures()).where(wanted)).one())
 
 
 # --- Where the figures come from ----------------------------------------------
@@ -162,7 +170,9 @@ class _Origin:
     explain: Callable[[str, int, list[Exclusion]], Provenance]
 
 
-def _origin(db: Session, organisation: Organisation, period: Period | None) -> _Origin:
+def _origin(
+    db: Session, organisation: Organisation, period: Period | None, channel: str | None = None
+) -> _Origin:
     now = datetime.now(UTC)
     uploads, excluded = [], []
 
@@ -184,7 +194,9 @@ def _origin(db: Session, organisation: Organisation, period: Period | None) -> _
         return _Origin(None, NOTHING_UPLOADED, "marketing", explain)
 
     ids: frozenset[uuid.UUID] = frozenset(
-        db.scalars(select(MarketingSpend.upload_id).where(_in(organisation, period)).distinct())
+        db.scalars(
+            select(MarketingSpend.upload_id).where(_in(organisation, period, channel)).distinct()
+        )
     )
     uploads, skipped = source_uploads(db, ids)
     if skipped:
@@ -194,12 +206,13 @@ def _origin(db: Session, organisation: Organisation, period: Period | None) -> _
             *_rows(organisation),
             MarketingSpend.currency != organisation.currency,
             MarketingSpend.spend_date.between(period.start, period.end),
+            *([MarketingSpend.channel == channel] if channel is not None else []),
         )
     )
     if foreign:
         reason = f"Rows in a currency other than {organisation.currency}"
         excluded.append(Exclusion(reason=reason, count=foreign))
-    spent = _totals(db, organisation, period)
+    spent = _totals(db, organisation, period, channel)
     return _Origin(spent, None if spent.rows else NOTHING_IN_PERIOD, None, explain)
 
 
@@ -267,9 +280,14 @@ def _read(metric: _Metric, spent: Spent) -> tuple[Decimal | str, str | None]:
 
 
 def summary(
-    db: Session, organisation: Organisation, period: Period | None, data: Period | None
+    db: Session,
+    organisation: Organisation,
+    period: Period | None,
+    data: Period | None,
+    channel: str | None = None,
 ) -> list[Figure]:
-    origin = _origin(db, organisation, period)
+    """The figures of all channels together, or of one."""
+    origin = _origin(db, organisation, period, channel)
     spent = origin.spent
     earlier = []
     if period and data and spent and spent.rows:
@@ -278,7 +296,9 @@ def summary(
             ("last_year", period.last_year()),
         ):
             covered = other.start >= data.start
-            earlier.append((basis, other, _totals(db, organisation, other) if covered else None))
+            earlier.append(
+                (basis, other, _totals(db, organisation, other, channel) if covered else None)
+            )
 
     figures = []
     for metric in METRICS:
@@ -366,7 +386,12 @@ def channels(
     everything = origin.spent
     total, rows = paged(
         db,
-        select(MarketingSpend.channel, *_measures())
+        select(
+            MarketingSpend.channel,
+            func.min(MarketingSpend.spend_date).label("first_day"),
+            func.max(MarketingSpend.spend_date).label("last_day"),
+            *_measures(),
+        )
         .where(_in(organisation, period))
         .group_by(MarketingSpend.channel),
         [func.sum(MarketingSpend.spend).desc(), MarketingSpend.channel],
@@ -387,6 +412,7 @@ def channels(
                 revenue_complete=spent.complete(spent.revenue),
                 return_on_ad_spend=spent.return_on_spend,
                 coverage=spent.coverage(spent.revenue),
+                days=(row.last_day - row.first_day).days + 1,
             )
         )
     return Channels(None, None, origin.explain(CHANNELS, everything.rows, []), total, found)

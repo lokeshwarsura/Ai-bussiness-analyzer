@@ -31,11 +31,10 @@ export function ReviewsPanel({ onlyWithData }: { onlyWithData?: boolean }) {
 }
 
 function Read({ data }: { data: Themes }) {
-  const judged = data.happy + data.mixed + data.unhappy
   const moods = [
-    ['Happy', data.happy],
-    ['Mixed', data.mixed],
-    ['Unhappy', data.unhappy],
+    ['Happy', data.happy, data.happy_share],
+    ['Mixed', data.mixed, data.mixed_share],
+    ['Unhappy', data.unhappy, data.unhappy_share],
   ] as const
   return (
     <>
@@ -65,12 +64,12 @@ function Read({ data }: { data: Themes }) {
             </tr>
           </thead>
           <tbody>
-            {moods.map(([mood, number]) => (
+            {moods.map(([mood, number, share]) => (
               <tr key={mood}>
                 <th scope="row">{mood}</th>
                 <td className="number">{count(number)}</td>
                 <td className="share">
-                  <Share value={judged > 0 ? String(number / judged) : null} />
+                  <Share value={share} />
                 </td>
               </tr>
             ))}
@@ -81,7 +80,7 @@ function Read({ data }: { data: Themes }) {
         <ThemeList mood="unhappy" total={data.unhappy} themes={data.unhappy_themes} />
         <ThemeList mood="happy" total={data.happy} themes={data.happy_themes} />
       </div>
-      <ByProduct rows={data.products} scale={data.rating_scale} />
+      <ByProduct rows={data.products} of={data.reviewed_products} scale={data.rating_scale} />
     </>
   )
 }
@@ -127,11 +126,18 @@ function ThemeList({ mood, total, themes }: ListProps) {
 
 const SIZE = 10
 
-function ByProduct({ rows, scale }: { rows: Themes['products']; scale: number | null }) {
+type ByProductProps = { rows: Themes['products']; of: number; scale: number | null }
+
+function ByProduct({ rows, of, scale }: ByProductProps) {
   const [page, setPage] = useState(1)
   return (
     <>
       <h3 className="panel-sub by-product">Reviews by product</h3>
+      {of > rows.length && (
+        <p className="panel-body soft">
+          The {count(rows.length)} products with the most unhappy reviews, of {count(of)}.
+        </p>
+      )}
       <div className="table-wrap">
         <table>
           <thead>

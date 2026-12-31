@@ -46,7 +46,7 @@ export function Customers() {
   return (
     <Page title="Customers" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
       {/* Most tables here are about all orders up to a day, not only the chosen period. */}
-      <CompanyWorking orders={ordersIn}>
+      <CompanyWorking orders={(period) => ordersIn(period)}>
         <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
           <FigureStrip figures={summary.data.figures} />
         </div>

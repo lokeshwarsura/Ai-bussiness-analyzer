@@ -43,6 +43,8 @@ ORG_TABLES = (
     "marketing_spend",
     "review",
     "analysis_run",
+    "report",
+    "report_file",
 )
 # The worker reads the whole queue, and has no access to the other three.
 NOT_FOR_WORKER = ("membership", "invitation", "audit_log", "job")
@@ -59,6 +61,8 @@ def fill(path: str, company: str, upload: str, member: str) -> str:
         .replace("{invitation_id}", str(uuid.uuid4()))
         .replace("{dimension}", "product")
         .replace("{kind}", "churn_risk")
+        .replace("{report_id}", str(uuid.uuid4()))
+        .replace("{format}", "pdf")
     )
 
 

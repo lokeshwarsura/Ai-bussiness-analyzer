@@ -5,8 +5,10 @@ description = "Business Analyzer back end"
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "alembic>=1.14",
+  "babel>=2.16",
   "defusedxml>=0.7.1",
   "fastapi>=0.115",
+  "fpdf2>=2.8",
   "openpyxl>=3.1.5",
   "psycopg[binary]>=3.2",
   "pydantic-settings>=2.7",
@@ -16,12 +18,18 @@ dependencies = [
   "sqlalchemy>=2.0.36",
   "statsmodels>=0.14.4",
   "tzdata>=2025.1",
+  "uharfbuzz>=0.45",
   "uvicorn>=0.34",
   "vadersentiment>=3.3.2",
 ]
 
 [dependency-groups]
-dev = ["httpx>=0.28", "pytest>=8.3", "ruff>=0.9"]
+dev = [
+    "httpx>=0.28",
+    "pypdf>=5",
+    "pytest>=8.3",
+    "ruff>=0.9",
+]
 
 [tool.uv]
 package = false

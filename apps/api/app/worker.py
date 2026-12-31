@@ -16,7 +16,7 @@ import app.organisations.mail
 import app.reports.tasks
 from app.core import logs
 from app.core.config import get_settings
-from app.core.jobs import MAIN, run_next
+from app.core.jobs import MAIN, lanes, run_next
 from app.core.status import BEAT_SECONDS, beat
 
 # The modules with tasks are imported because that registers their jobs.
@@ -56,9 +56,15 @@ def keep_beating(stop: threading.Event) -> None:
     while not stop.is_set():
         try:
             beat()
-        except OperationalError:
-            log.warning("The database is not reachable. The status page will say so.")
+        except Exception as problem:  # any error: without a beat the status page turns red
+            log.warning("No sign of life was given (%s). Trying again.", type(problem).__name__)
         stop.wait(BEAT_SECONDS)
+
+
+def lanes_beside() -> list[str]:
+    """One entry for each thread beside the main lane."""
+    several = {app.assistant.tasks.LANE: get_settings().questions_at_once}
+    return [lane for lane in lanes() if lane != MAIN for _ in range(several.get(lane, 1))]
 
 
 def main() -> None:
@@ -83,8 +89,7 @@ def main() -> None:
             stop.set()
 
     threads = [
-        threading.Thread(target=beside, args=(app.assistant.tasks.LANE,), daemon=True)
-        for _ in range(get_settings().questions_at_once)
+        threading.Thread(target=beside, args=(lane,), daemon=True) for lane in lanes_beside()
     ]
     for thread in threads:
         thread.start()

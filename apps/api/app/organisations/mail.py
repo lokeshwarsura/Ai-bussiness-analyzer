@@ -140,4 +140,4 @@ def _failed(session: Session, payload: dict[str, Any], _message: str) -> None:
     _mark(session, uuid.UUID(payload["invitation_id"]), "failed")
 
 
-register(SEND, send_invitation, _failed)
+register(SEND, send_invitation, _failed, lane="mail")

@@ -1,10 +1,12 @@
 """Turning the assistant on, asking, and what happens when something goes wrong."""
 
 import threading
+import uuid
 
 import anthropic
 import httpx2
 import pytest
+from sqlalchemy import text
 
 from app.assistant.conversation import MOST_REQUESTS, TRIES
 from app.assistant.routes import KEPT
@@ -423,6 +425,22 @@ def test_a_question_whose_worker_died_is_answered_later(asha, sold, provider, ow
     provider.says(HELLO)
     assert run_next("assistant") is True
     assert answer_text(last(asha, sold)) == HELLO
+
+
+def test_the_time_to_wait_starts_with_the_waiting(asha, sold, provider, owner_sql):
+    """Not with the look-ups before it. Otherwise somebody else asks the model too."""
+    ask(asha, sold)
+    job = owner_sql.execute("select id from job where kind = 'answer_question'").fetchone()[0]
+    with jobs.worker_session(uuid.UUID(sold)) as session:
+        session.info["job_id"] = job
+        session.execute(text("select pg_sleep(1.5)"))
+        with jobs.waiting_outside(session, 10):
+            left = owner_sql.execute(
+                "select extract(epoch from leased_until - clock_timestamp()) from job"
+                " where id = %s",
+                (job,),
+            ).fetchone()[0]
+    assert left > 10 + jobs._MARGIN - 1
 
 
 def test_an_answer_that_was_interrupted_is_tried_again(asha, sold, provider, monkeypatch):

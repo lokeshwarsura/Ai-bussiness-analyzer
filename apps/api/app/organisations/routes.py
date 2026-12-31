@@ -26,6 +26,7 @@ from app.core.models import (
     Organisation,
     Upload,
 )
+from app.imports.reading import a_place
 from app.metrics.remembered import MEMORY
 from app.organisations import mail
 from app.organisations.context import Owner, Role, Viewer
@@ -161,8 +162,18 @@ def me(current: SignedIn) -> Me:
     )
 
 
+def _done_by_me(db: Session, action: str, lately: timedelta) -> int:
+    """In every company, also in those that are deleted."""
+    return db.scalar(select(func.done_by_me(action, lately)))
+
+
 def _create(current: Current, body: CompanyIn, *, is_demo: bool = False) -> Organisation:
     db = current.db
+    most = get_settings().max_new_companies_per_day
+    if _done_by_me(db, "company_created", timedelta(days=1)) >= most:
+        raise HTTPException(
+            429, f"You made {most} companies today, which is the most. Try again tomorrow."
+        )
     organisation = Organisation(id=uuid.uuid4(), is_demo=is_demo, **body.model_dump())
     enter_organisation(db, organisation.id)
     db.add(organisation)
@@ -351,16 +362,7 @@ def invite(body: InvitationIn, context: Owner) -> InvitationSent:
     if member:
         raise HTTPException(409, f"{body.email} is already a member.")
     most = get_settings().max_invitations_per_hour
-    recent = db.scalar(
-        select(func.count())
-        .select_from(AuditLog)
-        .where(
-            AuditLog.organisation_id == organisation_id,
-            AuditLog.action == "member_invited",
-            AuditLog.created_at > datetime.now(UTC) - timedelta(hours=1),
-        )
-    )
-    if recent >= most:
+    if _done_by_me(db, "member_invited", timedelta(hours=1)) >= most:
         raise HTTPException(429, f"You can send {most} invitations in an hour. Try again later.")
     db.execute(
         delete(Invitation).where(
@@ -480,7 +482,8 @@ def list_activity(context: Owner) -> list[Activity]:
 
 @router.get("/organisations/{organisation_id}/export", response_class=Response)
 def export_data(context: Owner) -> Response:
-    content = export_zip(context.db, context.organisation.id)
+    with a_place():
+        content = export_zip(context.db, context.organisation.id)
     audit.record(
         context.db,
         "data_exported",
@@ -503,6 +506,8 @@ def delete_company(body: DeleteIn, context: Owner) -> None:
     audit.record(db, "company_deleted", organisation_id=organisation.id, user_id=context.user_id)
     # A job that is running is locked, and the answer to a question can take minutes.
     db.execute(text("select set_config('lock_timeout', :wait, true)"), {"wait": PATIENCE})
+    # Years of orders take longer than a question may.
+    db.execute(text("set local statement_timeout = '80s'"))
     try:
         db.execute(delete(Organisation).where(Organisation.id == organisation.id))
     except OperationalError as problem:

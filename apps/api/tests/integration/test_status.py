@@ -70,6 +70,8 @@ def test_the_restricted_roles_learn_nothing_else(owner_sql):
         "select has_function_privilege('analyzer_app', 'oldest_wait()', 'execute'),"
         " has_function_privilege('analyzer_worker', 'oldest_wait()', 'execute'),"
         " has_function_privilege('public', 'oldest_wait()', 'execute'),"
-        " has_table_privilege('analyzer_app', 'worker_beat', 'insert, update, delete')"
+        " has_table_privilege('analyzer_app', 'worker_beat', 'insert, update, delete'),"
+        " has_function_privilege('analyzer_app', 'done_by_me(text, interval)', 'execute'),"
+        " has_function_privilege('public', 'done_by_me(text, interval)', 'execute')"
     ).fetchone()
-    assert rights == (True, False, False, False)
+    assert rights == (True, False, False, False, True, False)

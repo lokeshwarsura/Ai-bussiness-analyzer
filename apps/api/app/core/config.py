@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     max_company_bytes: int = 500 * 1024 * 1024
     # Every company has its own limits, so their number has one too.
     max_companies_per_person: int = 10
+    max_new_companies_per_day: int = 20
     max_invitations_per_hour: int = 30
     max_reports_per_hour: int = 30
     max_stored_errors: int = 1_000

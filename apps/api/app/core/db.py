@@ -32,8 +32,8 @@ def worker_engine() -> Engine:
     return create_engine(
         get_settings().worker_database_url,
         pool_pre_ping=True,
-        # The main lane, the sign of life, and each question answered at the same time.
-        pool_size=2 + get_settings().questions_at_once,
+        # Two lanes, the sign of life, and each question answered at the same time.
+        pool_size=3 + get_settings().questions_at_once,
         hide_parameters=True,
     )
 

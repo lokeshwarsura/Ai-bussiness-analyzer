@@ -1,12 +1,15 @@
 """Limits that keep one person from filling the server, or from running up its costs."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from app.core.config import get_settings
 from app.core.db import app_engine, new_session, worker_session
-from app.imports import routes
+from app.imports import reading, routes
 from tests.helpers import sales_csv
 
 FILE = sales_csv("A1,1,TEA,2026-01-05,1,100")
@@ -66,8 +69,8 @@ def test_the_files_of_a_company_have_a_limit(asha, shop, limit):
 
 def test_only_a_few_files_are_read_at_once(asha, shop, monkeypatch):
     """Each one is held in memory while it is read."""
-    monkeypatch.setattr(routes, "PATIENCE", 0.01)
-    places = routes.reading()
+    monkeypatch.setattr(reading, "PATIENCE", 0.01)
+    places = reading.places()
     for _ in range(get_settings().uploads_at_once):
         assert places.acquire(blocking=False)
     try:
@@ -97,3 +100,83 @@ def test_a_query_that_takes_too_long_is_explained(asha, shop, monkeypatch, limit
     asha.import_file(shop, "sales", FILE)
     refused = asha.get(f"/organisations/{shop}/metrics/attention", 503)
     assert refused["detail"] == "This took too long. Choose a shorter period, or try again later."
+
+
+def test_files_that_arrive_together_share_the_limit(asha, shop, limit, monkeypatch):
+    limit("max_company_bytes", len(FILE) * 2)
+    make = routes.create_upload
+
+    def slow(*args):
+        time.sleep(0.3)
+        return make(*args)
+
+    monkeypatch.setattr(routes, "create_upload", slow)
+
+    def send(_) -> int:
+        file = {"file": ("sales.csv", FILE.encode())}
+        path = f"/organisations/{shop}/uploads"
+        return asha.request("POST", path, data={"dataset": "sales"}, files=file).status_code
+
+    with ThreadPoolExecutor(4) as pool:
+        assert sorted(pool.map(send, range(4))) == [201, 201, 413, 413]
+
+
+def test_everything_that_fills_the_memory_waits_for_its_turn(asha, shop, monkeypatch):
+    file = asha.upload(shop, "sales", FILE)
+    monkeypatch.setattr(reading, "PATIENCE", 0.01)
+    layout = {"dataset": "sales", "sheet": None, "heading_row": 1}
+    asks = (
+        ("POST", f"uploads/{file['id']}/layout", {"json": layout}),
+        ("GET", "export", {}),
+    )
+    places = reading.places()
+    for _ in range(get_settings().uploads_at_once):
+        assert places.acquire(blocking=False)
+    try:
+        for method, path, body in asks:
+            asha.send(method, f"/organisations/{shop}/{path}", 503, **body)
+    finally:
+        for _ in range(get_settings().uploads_at_once):
+            places.release()
+    for method, path, body in asks:
+        assert asha.request(method, f"/organisations/{shop}/{path}", **body).status_code == 200
+
+
+def test_deleting_and_starting_again_does_not_reset_the_limits(asha, ben, shop, limit):
+    limit("max_new_companies_per_day", 3)
+    limit("max_invitations_per_hour", 1)
+
+    def invite(person, company: str, status: int) -> None:
+        body = {"email": "carl@example.com", "role": "viewer"}
+        person.send("POST", f"/organisations/{company}/invitations", status, json=body)
+
+    def delete(company: str, name: str) -> None:
+        body = {"confirm_name": name}
+        asha.send("POST", f"/organisations/{company}/delete", 204, json=body)
+
+    invite(asha, shop, 201)
+    delete(shop, "Asha's Shop")
+    second = asha.create_company("Second")
+    invite(asha, second, 429)
+    delete(second, "Second")
+    asha.create_company("Third")
+    refused = asha.send("POST", "/demo-company", 429)
+    assert refused["detail"] == "You made 3 companies today, which is the most. Try again tomorrow."
+    # Somebody else has their own limits.
+    invite(ben, ben.create_company("Ben's Shop"), 201)
+
+
+def test_a_large_company_can_be_deleted(asha, shop, limit, owner_sql):
+    """It may take longer than a question."""
+    limit("query_seconds", 1)
+    owner_sql.execute(
+        "create function wait_a_little() returns trigger language plpgsql as"
+        " $$ begin perform pg_sleep(1.5); return old; end $$;"
+        "create trigger wait_a_little before delete on organisation"
+        " for each row execute function wait_a_little()"
+    )
+    try:
+        body = {"confirm_name": "Asha's Shop"}
+        asha.send("POST", f"/organisations/{shop}/delete", 204, json=body)
+    finally:
+        owner_sql.execute("drop function wait_a_little() cascade")

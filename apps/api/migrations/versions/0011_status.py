@@ -7,6 +7,8 @@
   long the queue has not moved. The row rules hide the queue of every company
   from the API. The function looks past them, so it gives back one number and
   nothing else.
+- How often a person did something lately, in any company. The row rules show the
+  log of one company only, and a limit must not start again with a new company.
 """
 
 from alembic import op
@@ -46,11 +48,20 @@ def upgrade() -> None:
         " where status = 'queued' and attempts = 0 $$",
         "revoke all on function oldest_wait() from public",
         f"grant execute on function oldest_wait() to {app}",
+        "create index ix_audit_log_user_id on audit_log (user_id, action, created_at)",
+        "create function done_by_me(what text, lately interval) returns bigint"
+        " language sql stable security definer set search_path = '' as"
+        " $$ select count(*) from public.audit_log where user_id = public.current_person()"
+        " and action = what and created_at > pg_catalog.now() - lately $$",
+        "revoke all on function done_by_me(text, interval) from public",
+        f"grant execute on function done_by_me(text, interval) to {app}",
     ):
         op.get_bind().exec_driver_sql(statement)
 
 
 def downgrade() -> None:
+    op.execute("drop function done_by_me(text, interval)")
+    op.execute("drop index ix_audit_log_user_id")
     op.execute("drop function oldest_wait()")
     op.execute("drop table worker_beat")
     op.execute("drop policy worker_marks on invitation")

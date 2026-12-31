@@ -9,9 +9,10 @@ What was read: every API route, the row rules of the database, sign-in, the read
 | Finding | What could happen | Now |
 |---|---|---|
 | The hourly limit counted the uploads that still exist | Somebody could upload and discard without end | The limit counts from the audit log. Adding and discarding a file is in the company's activity |
-| Every limit was for one company, and nobody limited the companies | Ten companies had ten times the limits | A person can own 10 companies |
+| Every limit was for one company, and nobody limited the companies | Ten companies had ten times the limits. Deleting a company and making a new one reset them | A person can own 10 companies and make 20 a day. Invitations are counted for the person, in all companies |
 | Nothing limited what one company stores | One company could fill the database | 500 MB for each company, 60 MB on the live server |
-| Every upload is held in memory while it is read | Some large files at once could stop a small server | Only a few are read at once. Others wait 5 seconds and are then asked to try again |
+| Every upload is held in memory while it is read | Some large files at once could stop a small server | Only a few are read at once, also when somebody chooses a layout or exports. Others wait 5 seconds and are then asked to try again |
+| Files that arrived together were each measured against the same free space | A company could store several times its limit | The files of one company are added one after the other |
 | A crafted Excel file of 24 KB unpacked to 1,500 MB of memory. Another of 30 KB kept the server busy for 8 seconds | One signed-in person could stop the product for everybody | What a file unpacks to is counted while it is read, and reading stops. The same files now need up to 100 MB and are refused with a reason. A damaged file gets a message too, where it caused a server error before |
 | No query had a time limit | One slow question could occupy a connection for ever | 30 seconds for a person, 15 minutes in the worker |
 | Errors were logged with their text | A log could contain a cell of a customer's file, or what was sent to the model | Errors are logged with their kind and their place in the code only |

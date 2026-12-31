@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings, get_settings
-from app.core.jobs import run_all
+from app.core.jobs import MAIN, run_all, run_next
 
 
 class MailServer(socketserver.ThreadingTCPServer):
@@ -103,6 +103,13 @@ def test_a_mail_server_that_is_away_is_tried_again(asha, ben, shop, mail, owner_
     try_again_now(owner_sql)
     assert mail_of(asha, shop) == "sent"
     assert len(mail.mails) == 1
+
+
+def test_a_slow_mail_server_does_not_hold_up_imports(asha, shop, mail):
+    invite(asha, shop)
+    assert run_next(MAIN) is False
+    assert run_next("mail") is True
+    assert mail_of(asha, shop) == "sent"
 
 
 def test_it_gives_up_after_some_time_and_says_so(asha, shop, mail, owner_sql):

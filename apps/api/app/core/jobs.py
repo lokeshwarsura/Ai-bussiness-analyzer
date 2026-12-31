@@ -80,7 +80,8 @@ def waiting_outside(session: Session, seconds: float) -> Iterator[None]:
     is no longer there.
     """
     job = Job.id == session.info["job_id"]
-    until = func.now() + timedelta(seconds=seconds + _MARGIN)
+    # now() is when the transaction began, and the work before this took time too.
+    until = func.clock_timestamp() + timedelta(seconds=seconds + _MARGIN)
     session.execute(update(Job).where(job).values(leased_until=until))
     session.commit()
     try:

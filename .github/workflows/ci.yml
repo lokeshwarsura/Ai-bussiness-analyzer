@@ -68,6 +68,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose up --build --wait --wait-timeout 300
       - run: bash ops/check-site.sh http://localhost:5173
+      - name: A backup can be restored
+        run: python3 ops/backup/drill.py
       - run: curl --fail --silent http://localhost:5173/auth/v1/health
       - name: The single container for a small host starts too
         run: |

@@ -34,7 +34,8 @@ data)
     # The schema itself is there already, and the set-up closes it to others.
     pg_restore --list "$work/data" | grep -vE ' (SCHEMA|COMMENT) - (SCHEMA )?public | DEFAULT ACL ' >"$work/list"
     pg_restore --dbname="$DATABASE_URL" --use-list="$work/list" --no-owner --single-transaction --exit-on-error "$work/data"
-    ask "analyze"
+    # Without a word about the system tables, which belong to the host.
+    ask "set client_min_messages = error; analyze"
     ;;
 accounts)
     must_be_empty "select count(*) from auth.users"

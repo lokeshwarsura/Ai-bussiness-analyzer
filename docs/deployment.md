@@ -45,16 +45,19 @@ Set these on Render as environment variables. Never write the values into the re
 | `STRICT_TRANSPORT_SECURITY` | `max-age=31536000` |
 | `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_BYTES` | `50000`, `10485760` for 512 MB of memory |
 | `WORKER_MEMORY_MB` | `340` for 512 MB of memory |
+| `MAX_COMPANY_BYTES` | `62914560`, so that one company cannot fill the 500 MB of the free database |
+| `UPLOADS_AT_ONCE` | `1` for 512 MB of memory |
 | `QUESTIONS_AT_ONCE` | `1` |
+| `PUBLIC_URL`, `MAIL_SERVER`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Optional, for invitations by email. The server as `host:port`. Mail is encrypted with STARTTLS; set `MAIL_SECURITY` to `tls` when the provider wants that. Render's free plan closes the usual ports 25, 465 and 587, so choose a provider that also offers 2525 |
 | `ANTHROPIC_API_KEY` | Optional. Without it the assistant says that it is not set up. Questions are billed to this key |
 
 ## Putting a new version online
 
-1. All checks on GitHub are green.
+1. All checks on GitHub are green. Make a [backup](restore-drill.md).
 2. **Database first.** From a trusted computer, in `apps/api`, with the settings above plus `OWNER_DATABASE_URL` (the role `postgres.<project>`): `python -m app.core.setup_db`. It is safe to run again. Migrations must keep working with the version that is still online.
 3. **Sign-in settings**, when [supabase/config.jsonc](../supabase/config.jsonc) changed: `npx supabase config diff --remote=<project>`, then `npx supabase config push --remote=<project>`.
 4. Start a deployment of the branch on Render. The old version stays online until the new one answers at `/api/v1/health`.
-5. Look at the page, sign in, and open one figure's source.
+5. Run `bash ops/check-site.sh https://business-analyzer-y0io.onrender.com`. Then sign in and open one figure's source.
 
 **Going back:** choose the earlier deployment on Render and "Rollback". Database changes stay, which is why they must fit both versions.
 
@@ -72,10 +75,12 @@ One change does not fit once it is used: migration `0010`, orders without produc
 | 512 MB of memory and a tenth of a processor | Files up to 50,000 rows and 10 MB. A large import takes some minutes |
 | Supabase sends sign-in emails only to members of the project's team, two an hour | **Other people cannot sign up yet.** Connect an email service under Authentication, Emails, SMTP |
 | Supabase pauses a project after about a week without use | Start it again on its dashboard |
-| The free plan does not include backups | Make your own before real data goes in |
+| The free plan does not include backups | [Make your own](restore-drill.md) before real data goes in, and every day after that |
+| Without an email service, invitations are not mailed | The screen asks the owner to tell people themselves |
 
 ## Before a real company uses it
 
 - A paid plan on both services, an own domain and an own email service.
-- A security test by somebody outside the project.
+- A security test by somebody outside the project. The [review](security-review.md) so far is our own.
+- An alarm on `/api/v1/status`. See the [runbook](runbook.md).
 - A privacy policy and terms. A qualified person has to say which data-protection law applies.

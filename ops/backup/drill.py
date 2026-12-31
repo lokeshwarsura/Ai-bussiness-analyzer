@@ -6,31 +6,40 @@ empty copy of the product, and asks both the same questions. Then it removes
 the copy and the two companies.
 """
 
-import json
 import os
-import secrets
-import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
-import urllib.request
-import uuid
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-# Not "localhost": Windows would wait for an answer over IPv6 first.
-SITE = "http://127.0.0.1:5173"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from client import SITE, Person, add_company, add_file, admin, new_person, nothing_waits, run, say
+
 COPY = "http://127.0.0.1:5193"
 COPY_PORTS = {"DB_PORT": "55493", "WEB_PORT": "5193", "MAIL_PORT": "8093"}
 PROJECT = "business-analyzer-drill"
 IMAGE = "business-analyzer-backup"
+# On Linux, files that a container writes would otherwise belong to root.
+AS_ME = ("--user", f"{os.getuid()}:{os.getgid()}") if hasattr(os, "getuid") else ()
 OWNER = "postgresql://postgres:local-only-owner@db:5432"
-SECRET = "local-only-sign-in-secret-change-me-please"
-COUNTS = (
-    "organisation app_user membership upload upload_file upload_error customer product"
-    " customer_order order_line subscription marketing_spend review analysis_run audit_log"
-).split()
+COUNTS = [
+    "organisation",
+    "app_user",
+    "membership",
+    "upload",
+    "upload_file",
+    "upload_error",
+    "customer",
+    "product",
+    "customer_order",
+    "order_line",
+    "subscription",
+    "marketing_spend",
+    "review",
+    "analysis_run",
+    "audit_log",
+]
 PAGES = (
     "metrics/summary?preset=all",
     "metrics/over-time?preset=all",
@@ -38,30 +47,16 @@ PAGES = (
     "uploads",
     "activity",
 )
-started = time.perf_counter()
-
-
-def say(text: str) -> None:
-    print(f"{time.perf_counter() - started:5.0f} s  {text}", flush=True)
-
-
-def run(*command: str, **options) -> str:
-    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, **options)
-    if done.returncode:
-        sys.exit(f"{' '.join(command[:4])} failed:\n{done.stdout[-1500:]}{done.stderr[-3000:]}")
-    return done.stdout.strip()
 
 
 def compose(*command: str) -> str:
-    return run(
-        "docker", "compose", "-p", PROJECT, *command, env={**os.environ, **COPY_PORTS}
-    )
+    return run("docker", "compose", "-p", PROJECT, *command, env={**os.environ, **COPY_PORTS})
 
 
 def tool(network: str, folder: Path, *command: str, **settings: str) -> str:
     given = [part for key, value in settings.items() for part in ("-e", f"{key}={value}")]
     return run(
-        *("docker", "run", "--rm", "--network", f"{network}_default", *given),
+        *("docker", "run", "--rm", *AS_ME, "--network", f"{network}_default", *given),
         *("-v", f"{folder / 'backups'}:/backups", "-v", f"{folder / 'key'}:/key:ro"),
         *(IMAGE, *command),
     )
@@ -76,90 +71,14 @@ def count(project: tuple[str, ...]) -> dict[str, int]:
     return {name: int(number) for name, number in (line.split() for line in lines.splitlines())}
 
 
-class Person:
-    """Signs in with a password, like in the browser."""
-
-    def __init__(self, site: str, email: str, password: str) -> None:
-        self.site, self.token = site, ""
-        given = {"email": email, "password": password}
-        self.token = self.ask("POST", "/auth/v1/token?grant_type=password", given)["access_token"]
-
-    def ask(self, method: str, path: str, body: object = None, file: bytes | None = None):
-        headers, data = {}, None
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
-        if body is not None:
-            data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
-        if file is not None:
-            edge = uuid.uuid4().hex
-            headers["Content-Type"] = f"multipart/form-data; boundary={edge}"
-            data = (
-                f'--{edge}\r\nContent-Disposition: form-data; name="file"; filename="sales.csv"'
-                "\r\n\r\n"
-            ).encode() + file + f"\r\n--{edge}--\r\n".encode()
-        request = urllib.request.Request(self.site + path, data, headers, method=method)
-        with urllib.request.urlopen(request, timeout=60) as response:
-            text = response.read()
-        return json.loads(text) if text else None
-
-    def api(self, method: str, path: str, *rest, **options):
-        return self.ask(method, f"/api/v1{path}", *rest, **options)
-
-    def wait(self, path: str, *ends: str) -> dict:
-        for _ in range(180):
-            found = self.api("GET", path)
-            if found["status"] in ends:
-                return found
-            time.sleep(1)
-        sys.exit(f"{path} did not finish: {found['status']}")
-
-
-def admin(method: str, path: str, body: object = None):
-    """The sign-in service's own administration, with the key of this computer."""
-    import base64
-    import hashlib
-    import hmac
-
-    def pack(value: bytes) -> str:
-        return base64.urlsafe_b64encode(value).rstrip(b"=").decode()
-
-    claims = {"role": "service_role", "aud": "authenticated", "exp": int(time.time()) + 300}
-    text = f"{pack(b'{\"alg\":\"HS256\",\"typ\":\"JWT\"}')}.{pack(json.dumps(claims).encode())}"
-    signed = pack(hmac.new(SECRET.encode(), text.encode(), hashlib.sha256).digest())
-    request = urllib.request.Request(
-        f"{SITE}/auth/v1/admin/{path}",
-        None if body is None else json.dumps(body).encode(),
-        {"Authorization": f"Bearer {text}.{signed}", "Content-Type": "application/json"},
-        method=method,
-    )
-    with urllib.request.urlopen(request, timeout=30) as response:
-        return json.loads(response.read() or b"null")
-
-
 def fill(person: Person, name: str, rows: int, price: int) -> str:
-    company = person.api(
-        "POST",
-        "/organisations",
-        {
-            "name": name,
-            "currency": "INR",
-            "timezone": "Asia/Kolkata",
-            "financial_year_start_month": 4,
-        },
-    )["id"]
+    company = add_company(person, name)
     lines = ["Order ID,Line number,Product ID,Order date,Quantity,Line amount"]
     lines += [
         f"{name}-{i},1,P{i % 7},2026-{i % 12 + 1:02}-{i % 28 + 1:02},1,{price}.25"
         for i in range(rows)
     ]
-    file = "\n".join(lines).encode()
-    upload = person.api("POST", f"/organisations/{company}/uploads", file=file)
-    path = f"/organisations/{company}/uploads/{upload['id']}"
-    choices = ("dataset", "sheet", "heading_row", "mapping", "currency")
-    person.api("POST", f"{path}/check", {key: upload[key] for key in choices})
-    person.wait(path, "ready")
-    person.api("POST", f"{path}/commit", {"skip_rejected": False})
-    person.wait(path, "committed")
+    add_file(person, company, "\n".join(lines).encode())
     return company
 
 
@@ -182,22 +101,8 @@ def difference(was: object, now: object, place: str = "") -> str:
     return difference(one, other, f"{place}/{key}")
 
 
-def nothing_waits() -> None:
-    for _ in range(180):
-        waiting = run(
-            *("docker", "compose", "exec", "-T", "db", "psql", "-U", "postgres", "-d", "analyzer"),
-            *("-Atc", "select count(*) from job where status = 'queued'"),
-        )
-        if waiting == "0":
-            return
-        time.sleep(1)
-    sys.exit("The worker did not finish its jobs.")
-
-
 def main() -> int:
-    password = secrets.token_urlsafe(20)
-    email = f"drill-{secrets.token_hex(4)}@example.test"
-    account = admin("POST", "users", {"email": email, "password": password, "email_confirm": True})
+    account, email, password = new_person()
     person = Person(SITE, email, password)
     companies: dict[str, str] = {}
     problems: list[str] = []
@@ -213,7 +118,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as place:
             folder = Path(place)
             (folder / "backups").mkdir()
-            run("docker", "build", "-q", "-t", IMAGE, "ops/backup")
+            run("docker", "build", "-q", "-t", IMAGE, "-f", "ops/backup/Dockerfile", "ops")
             key = run("docker", "run", "--rm", IMAGE, "age-keygen")
             (folder / "key").write_text(key + "\n")
             public = next(line.split()[-1] for line in key.splitlines() if "public key" in line)
@@ -259,7 +164,9 @@ def main() -> int:
                 was, now = (timeless(who.api("GET", path)) for who in (person, again))
                 if not was or was != now:
                     problems.append(f"{name}, {page}: {difference(was, now)}")
-        summary = again.api("GET", f"/organisations/{companies['Drill A']}/metrics/summary?preset=all")
+        summary = again.api(
+            "GET", f"/organisations/{companies['Drill A']}/metrics/summary?preset=all"
+        )
         revenue = next(f["value"] for f in summary["figures"] if f["key"] == "revenue")
         if float(revenue) != 3000 * 100.25:
             problems.append(f"revenue is {revenue}, calculated by hand {3000 * 100.25}")
@@ -269,13 +176,13 @@ def main() -> int:
             problems.append("the copy shares its data with the original")
         say("the copy takes new files too")
     except urllib.error.HTTPError as problem:
-        problems.append(f"{problem.url}: {problem.code} {problem.read()[:300]!r}")
+        problems.append(f"{problem.url}: {problem}")
     finally:
         compose("down", "--volumes")
         nothing_waits()
         for name, company in companies.items():
             person.api("POST", f"/organisations/{company}/delete", {"confirm_name": name})
-        admin("DELETE", f"users/{account['id']}")
+        admin("DELETE", f"users/{account}")
     for problem in problems:
         say(f"BAD: {problem}")
     say("The drill failed." if problems else "The drill passed.")

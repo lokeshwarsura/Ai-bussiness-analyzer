@@ -26,6 +26,7 @@ from app.core.models import (
     Organisation,
     Upload,
 )
+from app.metrics.remembered import MEMORY
 from app.organisations import mail
 from app.organisations.context import Owner, Role, Viewer
 from app.organisations.export import export_zip
@@ -513,3 +514,4 @@ def delete_company(body: DeleteIn, context: Owner) -> None:
             "deleted. Try again in a few minutes.",
         ) from None
     db.commit()
+    MEMORY.forget(organisation.id)

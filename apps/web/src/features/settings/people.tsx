@@ -51,7 +51,7 @@ export function People() {
 
   return (
     <Panel title="People">
-      {people.isPending && <Loading />}
+      {people.isPending && <Loading shape="rows" />}
       {people.isError && <ErrorBox error={people.error} retry={() => void people.refetch()} />}
       {people.data && (
         <ul className="rows">

@@ -5,13 +5,13 @@ import { CompanyWorking } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
-import { FigureStrip, FigureView } from '../../components/working'
+import { FigureLedger, FigureView } from '../../components/working'
 import { money, percent } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import { keepPeriod, useScope } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
 import { Attention } from './attention'
-import { NoSales } from './no-sales'
+import { FirstSales } from './no-sales'
 
 export function Overview() {
   const company = useCompany()
@@ -20,8 +20,10 @@ export function Overview() {
 
   if (summary.isPending) {
     return (
-      <Page title="Overview">
-        <Loading lines={6} />
+      <Page title="Overview" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <div className="panel">
+          <Loading shape="chart" />
+        </div>
       </Page>
     )
   }
@@ -35,7 +37,7 @@ export function Overview() {
   if (!summary.data.data) {
     return (
       <Page title="Overview">
-        <NoSales />
+        <FirstSales />
       </Page>
     )
   }
@@ -44,11 +46,13 @@ export function Overview() {
     <Page title="Overview" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
       <CompanyWorking orders={() => `/sales${keepPeriod(scope.params)}#orders`}>
         <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
-          <div className="lead">
-            {revenue && <FigureView figure={revenue} lead />}
-            <TrendPanel company={company.id} query={scope.period} />
+          <div className="statement">
+            <div className="statement-main">
+              {revenue && <FigureView figure={revenue} lead />}
+              <TrendPanel company={company.id} query={scope.period} />
+            </div>
+            <FigureLedger figures={others} />
           </div>
-          <FigureStrip figures={others} className="strip-below" />
         </div>
       </CompanyWorking>
       <div className="pair">
@@ -65,7 +69,7 @@ function TopProducts({ scope }: { scope: Scope }) {
   const all = companyPath(company, `/products${keepPeriod(scope.params)}`)
   return (
     <Panel title="Top products by revenue" aside={<Link to={all}>All products</Link>}>
-      {top.isPending && <Loading />}
+      {top.isPending && <Loading shape="rows" lines={6} />}
       {top.isError && <ErrorBox error={top.error} retry={() => void top.refetch()} />}
       {top.data?.reason && <p className="panel-body soft">{top.data.reason}</p>}
       {top.data && top.data.groups.length > 0 && (

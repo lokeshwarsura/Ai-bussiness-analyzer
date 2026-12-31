@@ -17,8 +17,10 @@ export function Products() {
 
   if (summary.isPending) {
     return (
-      <Page title="Products">
-        <Loading lines={6} />
+      <Page title="Products" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <div className="panel">
+          <Loading shape="rows" lines={10} />
+        </div>
       </Page>
     )
   }
@@ -32,7 +34,7 @@ export function Products() {
   if (!summary.data.data) {
     return (
       <Page title="Products">
-        <NoSales />
+        <NoSales title="Add your sales to see what sells and what it earns" />
         <CompanyWorking>
           <ReviewsPanel onlyWithData />
         </CompanyWorking>

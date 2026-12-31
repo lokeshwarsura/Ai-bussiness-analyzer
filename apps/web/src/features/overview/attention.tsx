@@ -27,7 +27,7 @@ export function Attention({ scope }: { scope: Scope }) {
   const attention = useQuery(metrics.attention(company.id, scope.period))
   return (
     <Panel title="Needs attention">
-      {attention.isPending && <Loading />}
+      {attention.isPending && <Loading shape="rows" />}
       {attention.isError && (
         <ErrorBox error={attention.error} retry={() => void attention.refetch()} />
       )}

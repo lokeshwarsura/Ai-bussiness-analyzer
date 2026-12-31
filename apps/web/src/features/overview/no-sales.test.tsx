@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { json, revenue, shop, upload } from '../../test-data'
 import { openApp } from '../../test-app'
@@ -33,4 +33,31 @@ it('explains sales that are only in another currency', async () => {
 it('asks for sales when there are none', async () => {
   openApp(shop, '', { '/metrics/summary': () => json(nothing), '/uploads': () => json([]) })
   expect(await screen.findByRole('link', { name: 'Add sales' })).toBeVisible()
+})
+
+const without = { '/metrics/summary': () => json(nothing), '/uploads': () => json([]) }
+
+it('tells a new company what happens to its file, in order', async () => {
+  openApp(shop, '', without)
+  const steps = within(await screen.findByRole('list', { name: 'How it works' }))
+  expect(steps.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+    expect.stringContaining('Export your sales'),
+    expect.stringContaining('We show you what the file contains'),
+    expect.stringContaining('You confirm'),
+  ])
+})
+
+it('does not tell a viewer to add a file', async () => {
+  openApp({ ...shop, role: 'viewer' }, '', without)
+  expect(await screen.findByText(/Ask an analyst or owner/)).toBeVisible()
+  expect(screen.queryByText(/Export your sales/)).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Add sales' })).toBeNull()
+})
+
+it.each([
+  ['/sales', /by month, product and region/],
+  ['/products', /what sells/],
+])('says what %s will show', async (path, title) => {
+  openApp(shop, path, without)
+  expect(await screen.findByRole('heading', { level: 2, name: title })).toBeVisible()
 })

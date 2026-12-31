@@ -76,7 +76,7 @@ it('lists nobody when the prediction is no better than chance', async () => {
 
 it('shows churn to a company with subscriptions and no sales', async () => {
   openApp(shop, '/customers', { '/customers/summary': () => json(nothing), '/uploads': () => json([]) })
-  expect(await screen.findByText('Add your sales to see your figures')).toBeVisible()
+  expect(await screen.findByText('Add your sales to see who buys again and who has stopped')).toBeVisible()
   expect(await panel('Churn by month')).toHaveTextContent('5.0%')
   expect(screen.queryByRole('region', { name: 'Segments' })).toBeNull()
 })
@@ -87,7 +87,7 @@ it('says nothing about churn when there are neither sales nor subscriptions', as
     '/customers/churn': () => json({ ...churn, known_until: null, months: [] }),
     '/uploads': () => json([]),
   })
-  expect(await screen.findByText('Add your sales to see your figures')).toBeVisible()
+  expect(await screen.findByText('Add your sales to see who buys again and who has stopped')).toBeVisible()
   expect(screen.queryByRole('region', { name: 'Churn by month' })).toBeNull()
 })
 
@@ -164,6 +164,13 @@ it('shows one customer with a suggestion and the facts behind it', async () => {
     expect(url?.searchParams.get('customer')).toBe('C1')
     expect(url?.searchParams.get('preset')).toBe('all')
   })
+})
+
+it('does not repeat the customer in every row of their own orders', async () => {
+  openApp(shop, '/customers/customer?id=C1')
+  const orders = await panel('1 order')
+  expect(within(orders).getByRole('columnheader', { name: 'Date' })).toBeVisible()
+  expect(within(orders).queryByRole('columnheader', { name: 'Customer' })).toBeNull()
 })
 
 it('shows a customer who has a subscription and no orders', async () => {

@@ -58,7 +58,7 @@ export function PerformancePanel({ scope, provenance }: Props) {
       }
     >
       <Search label="Find a product" value={search} search={(q) => change({ q })} />
-      {products.isPending && <Loading lines={6} />}
+      {products.isPending && <Loading shape="rows" lines={10} />}
       {products.isError && (
         <ErrorBox error={products.error} retry={() => void products.refetch()} />
       )}

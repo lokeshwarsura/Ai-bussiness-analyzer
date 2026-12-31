@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { TrendingDown, TrendingUp } from 'lucide-react'
 import type { Figure, Schemas } from '../lib/api'
 import { count, figure as written, moment, percent, points, range } from '../lib/format'
-import { Button, Dialog } from './basics'
+import { Dialog } from './basics'
 
 type Comparison = NonNullable<Figure['comparisons']>[number]
 
@@ -88,36 +88,68 @@ export function WorkingProvider({ children, ...links }: Links & { children: Reac
 export function HowItWorks({ label, provenance }: Explained) {
   const { open } = useContext(WorkingContext)
   return (
-    <Button look="quiet" onClick={() => open({ label, provenance })}>
+    <button type="button" className="trace" onClick={() => open({ label, provenance })}>
       How this was worked out<span className="visually-hidden">: {label}</span>
-    </Button>
+    </button>
   )
 }
 
 const shownValue = ({ value, unit, currency }: Figure) =>
   value === null ? 'Not available' : written(value, unit, currency)
 
+/** Money in two parts. The one after the point is smaller, so that a long amount
+ * can be read at a glance and still be exact. */
+function parts(figure: Figure) {
+  const text = shownValue(figure)
+  const point = figure.unit === 'money' ? text.search(/\.\d+$/) : -1
+  return point < 0 ? [text, ''] : [text.slice(0, point), text.slice(point)]
+}
+
+const FRACTION = 0.7
+/** About how wide digits are, measured in their own font size. */
+export const ems = (text: string) =>
+  [...text].reduce((sum, letter) => sum + (/[.,]/.test(letter) ? 0.22 : 0.57), 0)
+
+function widthOf(figure: Figure) {
+  const [whole = '', fraction = ''] = parts(figure)
+  return ems(whole) + ems(fraction) * FRACTION
+}
+
+type SeveralProps = { figures: Figure[]; className?: string }
+
 /** Figures side by side, all in the size that fits the longest one. */
-export function FigureStrip({ figures, className }: { figures: Figure[]; className?: string }) {
-  const longest = Math.max(...figures.map((figure) => shownValue(figure).length))
+export function FigureStrip({ figures, className }: SeveralProps) {
+  const widest = Math.max(...figures.map(widthOf))
   return (
-    <div className={['strip', className].filter(Boolean).join(' ')}>
+    <div className={className ? `strip ${className}` : 'strip'}>
       {figures.map((figure) => (
-        <FigureView key={figure.key} figure={figure} characters={longest} />
+        <FigureView key={figure.key} figure={figure} width={widest} />
       ))}
     </div>
   )
 }
 
-type FigureProps = { figure: Figure; lead?: boolean; characters?: number }
+/** Figures below each other, like the lines of an account. */
+export function FigureLedger({ figures }: { figures: Figure[] }) {
+  const widest = Math.max(...figures.map(widthOf))
+  return (
+    <div className="ledger">
+      {figures.map((figure) => (
+        <FigureView key={figure.key} figure={figure} width={widest} />
+      ))}
+    </div>
+  )
+}
+
+type FigureProps = { figure: Figure; lead?: boolean; width?: number }
 
 /** Every headline number in the product is shown by this component. */
-export function FigureView({ figure, lead, characters }: FigureProps) {
+export function FigureView({ figure, lead, width }: FigureProps) {
   const { open, addLink } = useContext(WorkingContext)
   const comparisons = distinct(figure.comparisons)
   const shown = comparisons.filter((item) => item.value != null)
   const missing = figure.value === null
-  const text = shownValue(figure)
+  const [whole, fraction] = parts(figure)
   return (
     <div className={lead ? 'figure figure-lead' : 'figure'}>
       <h2 className="figure-label">{figure.label}</h2>
@@ -127,9 +159,10 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
         onClick={() => open({ label: figure.label, provenance: figure.provenance, figure })}
         title="See how this was worked out"
         // Long amounts get smaller instead of breaking over two lines.
-        style={{ '--characters': characters ?? text.length } as CSSProperties}
+        style={{ '--ems': width ?? widthOf(figure) } as CSSProperties}
       >
-        {text}
+        {whole}
+        {fraction && <span className="fraction">{fraction}</span>}
         <span className="visually-hidden">, see how this was worked out</span>
       </button>
       {missing && <p className="figure-note">{figure.reason}</p>}

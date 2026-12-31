@@ -32,7 +32,7 @@ function Completeness() {
   const found = useQuery(uploads.completeness(company.id))
   return (
     <Panel title="What you have">
-      {found.isPending && <Loading lines={6} />}
+      {found.isPending && <Loading shape="rows" lines={6} />}
       {found.isError && <ErrorBox error={found.error} retry={() => void found.refetch()} />}
       {found.data && (
         <ul className="rows">
@@ -48,32 +48,33 @@ function Completeness() {
 function Kind({ item }: { item: Schemas['DatasetCompleteness'] }) {
   const company = useCompany()
   return (
-    <li>
+    <li className="kind">
       <div>
         <strong>{item.label}</strong>
-        {item.records === 0 ? (
-          <p className="soft">Nothing yet. Unlocks: {item.unlocks.join(', ')}.</p>
-        ) : (
-          <>
-            <p>
-              {plural(item.records, 'record', 'records')}
-              {item.first_date && item.last_date && `, ${range(item.first_date, item.last_date)}`}
-            </p>
-            <ul className="filled">
-              {item.fields.map((field) => (
-                <li key={field.label}>
-                  {field.label}{' '}
-                  <strong>
-                    {field.filled === field.total
-                      ? 'complete'
-                      : `${percent(String(field.filled / field.total), 0)} filled`}
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        <p className="soft">
+          {item.records === 0 ? 'Nothing yet' : plural(item.records, 'record', 'records')}
+        </p>
       </div>
+      {item.records === 0 ? (
+        <p className="soft">Unlocks: {item.unlocks.join(', ')}.</p>
+      ) : (
+        <div>
+          {item.first_date && item.last_date && <p>{range(item.first_date, item.last_date)}</p>}
+          <ul className="filled">
+            {item.fields.map((field) => (
+              <li
+                key={field.label}
+                className={field.filled === field.total ? undefined : 'filled-partly'}
+              >
+                {field.label}{' '}
+                {field.filled === field.total
+                  ? 'complete'
+                  : `${percent(String(field.filled / field.total), 0)} filled`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {canImport(company) && (
         <Link to={companyPath(company, `/data/new?dataset=${item.key}`)}>
           Add {item.label.toLowerCase()}
@@ -93,7 +94,7 @@ function Files() {
       : (kinds.data?.find((item) => item.key === key)?.label ?? key)
   return (
     <Panel title="Files">
-      {files.isPending && <Loading lines={4} />}
+      {files.isPending && <Loading shape="rows" lines={6} />}
       {files.isError && <ErrorBox error={files.error} retry={() => void files.refetch()} />}
       {files.data?.length === 0 && (
         <p className="panel-body soft">

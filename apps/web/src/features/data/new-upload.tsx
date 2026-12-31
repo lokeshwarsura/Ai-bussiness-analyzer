@@ -52,72 +52,73 @@ export function NewUpload() {
   }
   return (
     <Page title={chosen ? `Add ${chosen.label.toLowerCase()}` : 'Add a file'}>
-      <form
-        className="form narrow"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (file) upload.mutate({ dataset: chosen?.key, content: file })
-        }}
-      >
-        <Field
-          label="Choose a file or drop it here"
-          hint={`CSV or Excel (.xlsx), as your shop, till or accounting system exports it.${
-            limits.data
-              ? ` Up to ${limits.data.megabytes} MB and ${limits.data.rows.toLocaleString('en')} rows.`
-              : ''
-          }`}
+      <div className="adding">
+        <form
+          className="panel form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (file) upload.mutate({ dataset: chosen?.key, content: file })
+          }}
         >
-          {(field) => (
-            <input
-              {...field}
-              className="drop"
-              type="file"
-              accept=".csv,.tsv,.txt,.xlsx"
-              required
-              onChange={(event) => {
-                upload.reset()
-                setFile(event.target.files?.[0])
-              }}
-            />
+          <Field
+            label="Choose a file or drop it here"
+            hint={`CSV or Excel (.xlsx), as your shop, till or accounting system exports it.${
+              limits.data
+                ? ` Up to ${limits.data.megabytes} MB and ${limits.data.rows.toLocaleString('en')} rows.`
+                : ''
+            }`}
+          >
+            {(field) => (
+              <input
+                {...field}
+                className="drop"
+                type="file"
+                accept=".csv,.tsv,.txt,.xlsx"
+                required
+                onChange={(event) => {
+                  upload.reset()
+                  setFile(event.target.files?.[0])
+                }}
+              />
+            )}
+          </Field>
+          {upload.error && <Problem>{upload.error.message}</Problem>}
+          <div className="form-actions">
+            <Button type="submit" look="main" busy={upload.isPending}>
+              {upload.isPending ? 'Reading the file' : 'Upload file'}
+            </Button>
+          </div>
+          <p className="soft">
+            We work out what the file contains and show you. Nothing is imported until you confirm.
+          </p>
+        </form>
+        <Panel title="What you can add">
+          {kinds.isPending && <Loading shape="rows" lines={6} />}
+          {kinds.isError && <ErrorBox error={kinds.error} retry={() => void kinds.refetch()} />}
+          {kinds.data && (
+            <ul className="rows">
+              {kinds.data.map((item) => (
+                <li key={item.key}>
+                  <div>
+                    <strong>{item.label}</strong>
+                    <p>{item.description}</p>
+                    <p className="soft">Unlocks: {item.unlocks.join(', ')}.</p>
+                  </div>
+                  <Button
+                    look="quiet"
+                    busy={template.isPending && template.variables === item.key}
+                    onClick={() => template.mutate(item.key)}
+                  >
+                    <Download size={16} aria-hidden="true" />
+                    Empty {item.label.toLowerCase()} template
+                  </Button>
+                </li>
+              ))}
+            </ul>
           )}
-        </Field>
-        {upload.error && <Problem>{upload.error.message}</Problem>}
-        <div className="form-actions">
-          <Button type="submit" look="main" busy={upload.isPending}>
-            {upload.isPending ? 'Reading the file' : 'Upload file'}
-          </Button>
-        </div>
-        <p className="soft">
-          We work out what the file contains and show you. Nothing is imported until you confirm.
-        </p>
-      </form>
-
-      <Panel title="What you can add">
-        {kinds.isPending && <Loading lines={6} />}
-        {kinds.isError && <ErrorBox error={kinds.error} retry={() => void kinds.refetch()} />}
-        {kinds.data && (
-          <ul className="rows">
-            {kinds.data.map((item) => (
-              <li key={item.key}>
-                <div>
-                  <strong>{item.label}</strong>
-                  <p>{item.description}</p>
-                  <p className="soft">Unlocks: {item.unlocks.join(', ')}.</p>
-                </div>
-                <Button
-                  look="quiet"
-                  busy={template.isPending && template.variables === item.key}
-                  onClick={() => template.mutate(item.key)}
-                >
-                  <Download size={16} aria-hidden="true" />
-                  Empty {item.label.toLowerCase()} template
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {template.error && <Problem>{template.error.message}</Problem>}
-      </Panel>
+          {template.error && <Problem>{template.error.message}</Problem>}
+        </Panel>
+      </div>
     </Page>
   )
 }

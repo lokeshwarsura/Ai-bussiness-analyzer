@@ -74,7 +74,7 @@ export function CustomersPanel({ scope, chosen }: Props) {
       }
     >
       <Search label="Find a customer" value={search} search={(q) => change({ q })} />
-      {list.isPending && <Loading lines={6} />}
+      {list.isPending && <Loading shape="rows" lines={SIZE} />}
       {list.isError && <ErrorBox error={list.error} retry={() => void list.refetch()} />}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}
       {data && !data.reason && data.total === 0 && (

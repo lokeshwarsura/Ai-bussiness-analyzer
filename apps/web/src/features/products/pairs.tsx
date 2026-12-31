@@ -20,7 +20,7 @@ export function PairsPanel({ scope }: { scope: Scope }) {
   const { data } = pairs
   return (
     <Panel title={TITLE} aside={data && <HowItWorks label={TITLE} provenance={data.provenance} />}>
-      {pairs.isPending && <Loading lines={6} />}
+      {pairs.isPending && <Loading shape="rows" lines={6} />}
       {pairs.isError && <ErrorBox error={pairs.error} retry={() => void pairs.refetch()} />}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}
       {data && data.pairs.length > 0 && (
@@ -49,7 +49,7 @@ export function PairsPanel({ scope }: { scope: Scope }) {
                     </th>
                     <td className="number">{count(pair.together)}</td>
                     <td className="number">{count(pair.by_chance)}</td>
-                    <td>
+                    <td className="long-text">
                       <ul className="reasons">
                         <li>
                           {percent(pair.share_of_first, 0)} of orders with {first} also have {second}

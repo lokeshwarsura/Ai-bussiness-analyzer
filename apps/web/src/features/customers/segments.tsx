@@ -43,7 +43,7 @@ export function SegmentsPanel({ scope, chosen }: Props) {
       title="Segments"
       aside={data && <HowItWorks label="Segments" provenance={data.provenance} />}
     >
-      {segments.isPending && <Loading lines={6} />}
+      {segments.isPending && <Loading shape="rows" lines={6} />}
       {segments.isError && (
         <ErrorBox error={segments.error} retry={() => void segments.refetch()} />
       )}

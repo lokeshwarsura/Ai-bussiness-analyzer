@@ -18,6 +18,7 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
     metrics.orders(company.id, { ...scope.query, sort, limit: SIZE, offset: (page - 1) * SIZE }),
   )
   const { data } = orders
+  const everybody = !scope.query.customer
 
   // "See the orders behind it" lands here. The panels above grow as they load,
   // so wait for them before moving to this one.
@@ -52,7 +53,7 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
         </label>
       }
     >
-      {orders.isPending && <Loading lines={6} />}
+      {orders.isPending && <Loading shape="rows" lines={SIZE} />}
       {orders.isError && <ErrorBox error={orders.error} retry={() => void orders.refetch()} />}
       {data?.total === 0 && (
         <p className="panel-body soft">No orders match this period and these filters.</p>
@@ -64,7 +65,7 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
               <tr>
                 <th scope="col">Order</th>
                 <th scope="col">Date</th>
-                <th scope="col">Customer</th>
+                {everybody && <th scope="col">Customer</th>}
                 <th scope="col">Region</th>
                 <th scope="col">Channel</th>
                 <th scope="col" className="number">
@@ -89,13 +90,17 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
                     </Link>
                   </th>
                   <td className="date">{longDay(order.order_date)}</td>
-                  <td>
-                    {order.customer_id ? (
-                      <Link to={customerPath(company, order.customer_id)}>{order.customer_id}</Link>
-                    ) : (
-                      <span className="soft">Not recorded</span>
-                    )}
-                  </td>
+                  {everybody && (
+                    <td>
+                      {order.customer_id ? (
+                        <Link to={customerPath(company, order.customer_id)}>
+                          {order.customer_id}
+                        </Link>
+                      ) : (
+                        <span className="soft">Not recorded</span>
+                      )}
+                    </td>
+                  )}
                   <td>{order.region ?? <span className="soft">Not recorded</span>}</td>
                   <td>{order.channel ?? <span className="soft">Not recorded</span>}</td>
                   <td className="number">{count(order.lines)}</td>

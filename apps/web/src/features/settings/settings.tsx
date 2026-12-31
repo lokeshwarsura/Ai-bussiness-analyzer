@@ -39,11 +39,13 @@ export function SettingsPage() {
   }
   return (
     <Page title="Settings">
-      <Details />
-      <People />
-      <AssistantPanel />
-      <YourData />
-      <Activity />
+      <div className="narrow">
+        <Details />
+        <People />
+        <AssistantPanel />
+        <YourData />
+        <Activity />
+      </div>
     </Page>
   )
 }

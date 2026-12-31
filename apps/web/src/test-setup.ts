@@ -1,8 +1,11 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup } from '@testing-library/react'
+import { cleanup, configure } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
 afterEach(cleanup)
+
+// The first test of a file also waits until the file of its screen is read.
+configure({ asyncUtilTimeout: 4000 })
 
 // Always signed in. The sign-in service itself is tested by hand and in CI.
 vi.mock('./lib/session', () => {

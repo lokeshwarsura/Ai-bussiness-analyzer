@@ -22,7 +22,7 @@ export function LapsingPanel({ scope }: { scope: Scope }) {
   const left = data?.subscribers_left_out ?? 0
   return (
     <Panel title={TITLE} aside={data && <HowItWorks label={TITLE} provenance={data.provenance} />}>
-      {lapsing.isPending && <Loading lines={6} />}
+      {lapsing.isPending && <Loading shape="rows" lines={SIZE} />}
       {lapsing.isError && <ErrorBox error={lapsing.error} retry={() => void lapsing.refetch()} />}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}
       {data && !data.reason && (

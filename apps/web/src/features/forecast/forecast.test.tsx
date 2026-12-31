@@ -56,7 +56,7 @@ it('refuses a short history and shows no figure', async () => {
   open({ reason, weeks: [], total: null, method: null, better: false, test: null })
   expect(await screen.findByText(reason)).toBeVisible()
   expect(screen.queryByText(/Likely between/)).toBeNull()
-  expect(screen.queryByRole('region', { name: 'Week by week' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Show as table' })).toBeNull()
 })
 
 it('explains sales in another currency as the other screens do', async () => {
@@ -101,7 +101,7 @@ it('compares the methods and marks the one that is used', async () => {
 
 it('has a table with exact sales and rounded estimates', async () => {
   open()
-  const chart = await panel('Week by week')
+  const chart = await panel(EXPECTED)
   await userEvent.click(within(chart).getByRole('button', { name: 'Show as table' }))
   const rows = within(chart).getAllByRole('row')
   expect(rows).toHaveLength(1 + 30 + 5)
@@ -132,7 +132,7 @@ it('survives a shorter forecast while a week is selected', async () => {
   withLayout()
   let now = forecast
   openApp(shop, '/forecast', { '/analyses/forecast': () => json(now) })
-  const chart = await panel('Week by week')
+  const chart = await panel(EXPECTED)
   within(chart).getByRole('img').focus()
   await userEvent.keyboard('{End}')
   expect(within(chart).getByRole('status')).toHaveTextContent('27 Apr 2026 to 3 May 2026')
@@ -146,7 +146,7 @@ it('survives a shorter forecast while a week is selected', async () => {
 it('reads the chart out with the arrow keys', async () => {
   withLayout()
   open()
-  const chart = await panel('Week by week')
+  const chart = await panel(EXPECTED)
   within(chart).getByRole('img').focus()
   await userEvent.keyboard('{ArrowRight}')
   // The first week that is not known yet.

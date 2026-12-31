@@ -6,7 +6,7 @@ import { canImport, companyPath, useCompany } from '../../app/company'
 import { CompanyWorking, RunState, Share } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page } from '../../components/page'
-import { HowItWorks } from '../../components/working'
+import { ems, HowItWorks } from '../../components/working'
 import { analyses } from '../../lib/analyses'
 import type { Schemas } from '../../lib/api'
 import { count, money, percent, plural, range, roughly } from '../../lib/format'
@@ -27,11 +27,15 @@ export function Forecast() {
   const noSales = data?.state === 'no_data' || empty
   return (
     <Page title="Forecast">
-      {forecast.isPending && <Loading lines={6} />}
+      {forecast.isPending && (
+        <div className="panel">
+          <Loading shape="chart" />
+        </div>
+      )}
       {forecast.isError && (
         <ErrorBox error={forecast.error} retry={() => void forecast.refetch()} />
       )}
-      {noSales && <NoSales />}
+      {noSales && <NoSales title="Add your sales to see what to expect next" />}
       {data && !noSales && (
         <CompanyWorking orders={(period) => ordersIn(period)}>
           {data.gap && data.gap.weeks_before > 0 && <GapNotice gap={data.gap} />}
@@ -78,24 +82,24 @@ function Result({ data, total, test }: ResultProps) {
   return (
     <>
       <Panel title={title} aside={<HowItWorks label={title} provenance={data.provenance} />}>
-        <div className="lead lead-below">
-          <div className="figure figure-lead">
-            <p
-              className="figure-value figure-estimate"
-              style={{ '--characters': amount.length } as CSSProperties}
-            >
-              {amount}
-            </p>
-            <p>
-              Likely between {roughly(total.low, currency)} and {roughly(total.high, currency)}
-            </p>
-            <p className="soft">{range(weeks[0]!.start, weeks.at(-1)!.end)}</p>
+        <div className="statement">
+          <div className="statement-main">
+            <div className="figure figure-lead">
+              <p
+                className="figure-value figure-estimate"
+                style={{ '--ems': ems(amount) } as CSSProperties}
+              >
+                {amount}
+              </p>
+              <p>
+                Likely between {roughly(total.low, currency)} and {roughly(total.high, currency)}
+              </p>
+              <p className="soft">{range(weeks[0]!.start, weeks.at(-1)!.end)}</p>
+            </div>
+            <WeekByWeek sold={data.history} expected={weeks} currency={currency} />
           </div>
           <Accuracy data={data} test={test} />
         </div>
-      </Panel>
-      <Panel title="Week by week">
-        <WeekByWeek sold={data.history} expected={weeks} currency={currency} />
       </Panel>
       <TestsPanel test={test} weeks={weeks.length} currency={currency} />
       <MethodsPanel test={test} used={data.method} currency={currency} />
@@ -118,6 +122,7 @@ function Accuracy({ data, test }: { data: Data; test: Test }) {
   const tests = plural(test.rounds.length, 'test', 'tests')
   return (
     <div className="accuracy">
+      <h3>How close it has been</h3>
       {data.better ? (
         <p>
           Worked out with <strong>{name(data.method)}</strong>. In {tests} on earlier weeks, its

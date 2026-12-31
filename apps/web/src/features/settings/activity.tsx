@@ -46,7 +46,7 @@ export function Activity() {
   })
   return (
     <Panel title="Activity">
-      {activity.isPending && <Loading />}
+      {activity.isPending && <Loading shape="rows" />}
       {activity.isError && (
         <ErrorBox error={activity.error} retry={() => void activity.refetch()} />
       )}

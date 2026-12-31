@@ -1,0 +1,47 @@
+/* Anek, by Ek Type, for every script on screen. A file is fetched only when one
+   of its letters is on the page, so most visits load the first two. The files
+   without a width axis claim one all the same: a title in a wider cut would
+   otherwise find no ₹ and no Telugu or Hindi letters in this family. */
+@font-face {
+  font-family: 'Anek';
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url('@fontsource-variable/anek-latin/files/anek-latin-latin-wdth-normal.woff2') format('woff2');
+  unicode-range:
+    U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2009, U+2013-2014, U+2018-201A, U+201C-201E,
+    U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Anek';
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url('@fontsource-variable/anek-latin/files/anek-latin-latin-ext-wght-normal.woff2')
+    format('woff2');
+  unicode-range:
+    U+100-130, U+134-148, U+14A-151, U+154-17E, U+18F, U+192, U+1C4-1CC, U+1E6-1E7, U+1EA-1EB,
+    U+218-21B, U+1E80-1E85, U+1E9E, U+1EF2-1EF3, U+20A1, U+20A3-20A4, U+20A6-20A7, U+20A9-20AB,
+    U+20AD-20AE, U+20B1-20B2, U+20B5, U+20B9-20BA, U+20BC-20BD;
+}
+
+@font-face {
+  font-family: 'Anek';
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url('@fontsource-variable/anek-telugu/files/anek-telugu-telugu-wght-normal.woff2')
+    format('woff2');
+  unicode-range: U+C00-C7F, U+200C-200D;
+}
+
+@font-face {
+  font-family: 'Anek';
+  font-display: swap;
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  src: url('@fontsource-variable/anek-devanagari/files/anek-devanagari-devanagari-wght-normal.woff2')
+    format('woff2');
+  unicode-range: U+900-97F, U+A8E0-A8FF;
+}

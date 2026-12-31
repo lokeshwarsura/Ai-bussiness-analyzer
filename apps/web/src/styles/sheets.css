@@ -1,0 +1,364 @@
+/* A sheet of paper on the desk: an edge, no shadow. */
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--panel);
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  min-height: 3.5rem;
+  padding: 0.5rem var(--inset);
+}
+
+/* The words of a quiet button line up with the edge, not its invisible border. */
+.panel-head .button-quiet,
+.trend-foot .button-quiet {
+  margin-inline: -0.5rem;
+}
+
+.panel-body {
+  padding: 0.25rem var(--inset) var(--inset);
+}
+
+.panel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.panel-sub {
+  padding: 0.75rem var(--inset);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.panel > .problem {
+  padding: 0 var(--inset) 1rem;
+}
+
+.panel > .notice {
+  margin: 0 var(--inset) var(--inset);
+}
+
+.strip ~ .notice {
+  margin: var(--inset);
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+
+.split > :first-child {
+  border-right: 1px solid var(--line);
+}
+
+/* New data is on its way and what is shown is for the old choice. */
+.old {
+  opacity: 0.45;
+}
+
+/* Messages */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem var(--inset);
+  border-radius: var(--sheet);
+  background: var(--accent-soft);
+}
+
+.notice-bad {
+  border: 1px solid var(--bad);
+  background: var(--panel);
+}
+
+.notice-warn {
+  background: var(--warn-ground);
+  color: var(--warn-ink);
+}
+
+.notice-warn a {
+  color: inherit;
+}
+
+.notice-text {
+  display: grid;
+  flex: 1 1 24rem;
+  gap: 0.35rem;
+}
+
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--panel);
+}
+
+.empty > * {
+  max-width: 38rem;
+}
+
+.empty h2 {
+  font-size: 1.375rem;
+}
+
+.empty .button {
+  margin-top: 0.5rem;
+}
+
+.empty-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+}
+
+.empty-pair > .empty {
+  align-content: center;
+  padding-block: 2.5rem;
+  border: 0;
+  border-radius: 0;
+}
+
+.empty-beside {
+  display: grid;
+  place-items: center;
+  padding: 2.5rem 2rem;
+  background: var(--rail);
+}
+
+.empty-beside svg {
+  width: min(26rem, 100%);
+  height: auto;
+}
+
+/* What happens, in order */
+.steps {
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+
+.steps > li {
+  padding-left: 0.35rem;
+}
+
+.steps > li + li {
+  margin-top: 0.75rem;
+}
+
+.steps > li::marker {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Loading, in the shape of what will come */
+.loading {
+  display: grid;
+  gap: 0.75rem;
+  padding: var(--inset);
+}
+
+.loading-line {
+  height: 1rem;
+  border-radius: 3px;
+  background: var(--sunken);
+}
+
+.loading-line:last-child {
+  width: 60%;
+}
+
+.loading-rows {
+  gap: 0;
+  padding: 0;
+}
+
+.loading-rows .loading-line {
+  width: auto;
+  height: 2.75rem;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: linear-gradient(var(--sunken), var(--sunken)) var(--inset) center / 45% 0.75rem no-repeat;
+}
+
+.loading-chart {
+  min-height: 300px;
+  padding: 0;
+}
+
+.loading-chart .loading-line {
+  width: auto;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-line {
+    animation: wait 1.4s ease-in-out infinite alternate;
+  }
+}
+
+/* Lists with an action at the end */
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 0.85rem var(--inset);
+  border-top: 1px solid var(--line);
+}
+
+.panel > .rows:first-child > li:first-child {
+  border-top: 0;
+}
+
+.rows > li > div:first-child {
+  flex: 1 1 14rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Facts with a name */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 40%), 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.panel.facts {
+  padding: var(--inset);
+}
+
+.facts dt {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.facts dd {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* Status: an icon and a word, coloured to match */
+.status {
+  white-space: nowrap;
+}
+
+.status svg {
+  margin-right: 0.35rem;
+  vertical-align: -0.15em;
+}
+
+.status-good svg {
+  color: var(--good);
+}
+
+.status-bad svg {
+  color: var(--bad);
+}
+
+/* Dialogs */
+.dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: var(--shade);
+}
+
+.dialog-body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dialog-side {
+  width: min(29rem, 100vw);
+  height: 100vh;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border-width: 0 0 0 1px;
+  border-radius: 0;
+}
+
+.dialog-side .dialog-body {
+  padding: 1.25rem 1.5rem 2rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog-side[open] {
+    animation: slide-in 0.18s ease-out;
+  }
+}
+
+@media (max-width: 62rem) {
+  .pair,
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split > :first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+}
+
+@media (max-width: 62rem) {
+  .empty-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .empty-pair > .empty {
+    padding-block: 1.25rem;
+  }
+
+  .empty-beside {
+    display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .empty {
+    padding: 1.25rem;
+  }
+
+  .pair {
+    gap: 1rem;
+  }
+
+}

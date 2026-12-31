@@ -26,7 +26,7 @@ export function ChannelsPanel({ scope, revenue }: Props) {
       title="By channel"
       aside={data && <HowItWorks label="By channel" provenance={data.provenance} />}
     >
-      {channels.isPending && <Loading lines={4} />}
+      {channels.isPending && <Loading shape="rows" lines={4} />}
       {channels.isError && (
         <ErrorBox error={channels.error} retry={() => void channels.refetch()} />
       )}

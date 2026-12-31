@@ -55,7 +55,7 @@ export function OrderPage() {
   const left = data.lines.filter((line) => !line.counts).length
   return (
     <Page title={`Order ${data.order_id}`} aside={back}>
-      <dl className="facts">
+      <dl className="panel facts">
         {facts.map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>

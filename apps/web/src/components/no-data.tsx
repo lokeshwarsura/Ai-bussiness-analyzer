@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../app/company'
@@ -12,12 +12,14 @@ type Props = {
   /** What the files hold, as in "your sales". */
   name: string
   title: string
-  /** What to put in the file. */
-  children: string
+  /** What to put in the file. Only for people who may add one. */
+  children: ReactNode
+  /** A drawing next to the words. */
+  beside?: ReactNode
 }
 
 /** Shown by a screen while a company has nothing for it to count. */
-export function NoData({ dataset, name, title, children }: Props) {
+export function NoData({ dataset, name, title, children, beside }: Props) {
   const company = useCompany()
   const queries = useQueryClient()
   const list = useQuery({
@@ -73,15 +75,17 @@ export function NoData({ dataset, name, title, children }: Props) {
     )
   }
   return (
-    <Empty title={title}>
-      <p>{children}</p>
+    <Empty title={title} beside={beside}>
       {canImport(company) ? (
-        <Link
-          className="button button-main"
-          to={companyPath(company, `/data/new?dataset=${dataset}`)}
-        >
-          Add {dataset}
-        </Link>
+        <>
+          {children}
+          <Link
+            className="button button-main"
+            to={companyPath(company, `/data/new?dataset=${dataset}`)}
+          >
+            Add {dataset}
+          </Link>
+        </>
       ) : (
         <p>You can view this company. Ask an analyst or owner to add its {name}.</p>
       )}

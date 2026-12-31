@@ -1,0 +1,73 @@
+/* The colours and their use are explained in docs/design.md. Every pair of text
+   and ground, and every edge that says "you can use this", passes WCAG AA. */
+:root {
+  color-scheme: light dark;
+
+  --page: #f1f4ef;
+  --panel: #ffffff;
+  --sunken: #e6ebe3;
+  --line: #d5dcd1;
+  --edge: #768479;
+  --ink: #17231d;
+  --ink-soft: #4b5b52;
+
+  --rail: #12372c;
+  --rail-on: #1e4d3e;
+  --rail-ink: #eaf1ec;
+  --rail-soft: #b3c8bc;
+
+  --accent: #146049;
+  --accent-soft: #deebe3;
+  --on-accent: #ffffff;
+
+  /* Only for what can be traced to the rows behind it. */
+  --marker: #ffdc66;
+  --marker-line: #b37d00;
+
+  --good: #1b7043;
+  --bad: #b3261e;
+  --warn-ground: #fdeee4;
+  --warn-ink: #7a3a10;
+  --shade: rgb(10 30 23 / 50%);
+
+  --sheet: 8px;
+  --control: 5px;
+  /* The room between the edge of a sheet and what is on it. */
+  --inset: 1.25rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1613;
+    --panel: #17201c;
+    --sunken: #212c27;
+    --line: #2d3a34;
+    --edge: #73887d;
+    --ink: #e7eee9;
+    --ink-soft: #a7b7ae;
+
+    --rail: #0a241c;
+    --rail-on: #17443a;
+    --rail-ink: #eaf1ec;
+    --rail-soft: #a9c0b3;
+
+    --accent: #7fcfae;
+    --accent-soft: #1b392f;
+    --on-accent: #0a2119;
+
+    --marker: #66500f;
+    --marker-line: #e0b040;
+
+    --good: #6fce9a;
+    --bad: #ff9d93;
+    --warn-ground: #3a2415;
+    --warn-ink: #f5c3a0;
+    --shade: rgb(0 0 0 / 60%);
+  }
+}
+
+@media (max-width: 48rem) {
+  :root {
+    --inset: 1rem;
+  }
+}

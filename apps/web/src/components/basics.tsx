@@ -23,17 +23,19 @@ export function Button({ look = 'plain', busy, className, children, disabled, ..
 
 type FieldProps = {
   label: string
+  /** For a field that explains itself on screen. The label is still read out. */
+  labelHidden?: boolean
   hint?: ReactNode
   optional?: boolean
   children: (props: { id: string; 'aria-describedby': string | undefined }) => ReactNode
 }
 
-export function Field({ label, hint, optional, children }: FieldProps) {
+export function Field({ label, labelHidden, hint, optional, children }: FieldProps) {
   const id = useId()
   const hintId = `${id}-hint`
   return (
     <div className="field">
-      <label htmlFor={id}>
+      <label htmlFor={id} className={labelHidden ? 'visually-hidden' : undefined}>
         {label}
         {optional && <span className="field-optional"> (optional)</span>}
       </label>
@@ -64,22 +66,38 @@ export function ErrorBox({ error, retry }: { error: Error; retry?: () => void })
   )
 }
 
-export function Loading({ label = 'Loading', lines = 3 }: { label?: string; lines?: number }) {
+type LoadingProps = {
+  label?: string
+  lines?: number
+  /** What will take this place, so that the screen does not jump when it comes. */
+  shape?: 'text' | 'rows' | 'chart'
+}
+
+export function Loading({ label = 'Loading', lines = 3, shape = 'text' }: LoadingProps) {
   return (
-    <div className="loading" role="status">
+    <div className={shape === 'text' ? 'loading' : `loading loading-${shape}`} role="status">
       <span className="visually-hidden">{label}</span>
-      {Array.from({ length: lines }, (_, index) => (
+      {Array.from({ length: shape === 'chart' ? 1 : lines }, (_, index) => (
         <span key={index} className="loading-line" aria-hidden="true" />
       ))}
     </div>
   )
 }
 
-export function Empty({ title, children }: { title: string; children?: ReactNode }) {
-  return (
+type EmptyProps = { title: string; beside?: ReactNode; children?: ReactNode }
+
+export function Empty({ title, beside, children }: EmptyProps) {
+  const words = (
     <div className="empty">
       <h2>{title}</h2>
       {children}
+    </div>
+  )
+  if (!beside) return words
+  return (
+    <div className="empty-pair">
+      {words}
+      <div className="empty-beside">{beside}</div>
     </div>
   )
 }

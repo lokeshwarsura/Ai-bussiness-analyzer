@@ -37,7 +37,7 @@ function YourReports() {
   const can = canImport(company)
   return (
     <Panel title="Your reports">
-      {list.isPending && <Loading />}
+      {list.isPending && <Loading shape="rows" />}
       {list.isError && <ErrorBox error={list.error} retry={() => void list.refetch()} />}
       {list.data?.total === 0 && (
         <p className="panel-body soft">

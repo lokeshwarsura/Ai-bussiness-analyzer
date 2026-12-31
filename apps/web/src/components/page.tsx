@@ -23,13 +23,30 @@ export function Page({ title, aside, children }: PageProps) {
   )
 }
 
+/** The place of a row of figures until they are here. */
+export function LoadingFigures({ figures }: { figures: number }) {
+  return (
+    <div className="panel" role="status">
+      <span className="visually-hidden">Loading</span>
+      <div className="strip" aria-hidden="true">
+        {Array.from({ length: figures }, (_, index) => (
+          <div key={index} className="figure figure-loading">
+            <span className="loading-line" />
+            <span className="loading-line" />
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 type PeriodProps = { scope: Scope; shown: Schemas['PeriodOut'] | null | undefined }
 
 export function PeriodPicker({ scope, shown }: PeriodProps) {
   const { preset, start, end } = scope.period
   return (
     <div className="period">
-      <Field label="Period">
+      <Field label="Period" labelHidden>
         {(field) => (
           <select
             {...field}

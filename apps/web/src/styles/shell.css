@@ -1,0 +1,289 @@
+.skip {
+  position: absolute;
+  left: -100vw;
+  z-index: 10;
+  padding: 0.5rem 1rem;
+  background: var(--panel);
+}
+
+.skip:focus {
+  top: 0.5rem;
+  left: 0.5rem;
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 15rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+/* The cover of the account book. */
+.side {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  height: 100vh;
+  padding: 1.25rem 0.75rem 1rem;
+  overflow-y: auto;
+  background: var(--rail);
+  color: var(--rail-ink);
+}
+
+.side :focus-visible,
+.cover :focus-visible,
+.top-bar :focus-visible {
+  outline-color: var(--rail-ink);
+  outline-offset: -2px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.0625rem;
+  font-stretch: 110%;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.brand svg {
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.side .brand {
+  padding-inline: 0.65rem;
+}
+
+.side-company {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.5rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--rail-soft) 45%, transparent);
+  border-radius: var(--control);
+  color: var(--rail-ink);
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.side-company:hover {
+  background: var(--rail-on);
+}
+
+.side-company span {
+  grid-row: 2;
+  color: var(--rail-soft);
+  font-size: 0.8125rem;
+}
+
+.side-company svg {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  color: var(--rail-soft);
+}
+
+.side nav {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.side nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 2.375rem;
+  padding: 0 0.65rem;
+  border-radius: var(--control);
+  color: var(--rail-ink);
+  text-decoration: none;
+}
+
+/* Three groups: what happened, what to do, and the company's own files. */
+.side nav .nav-gap {
+  margin-top: 0.9rem;
+}
+
+.side nav a svg {
+  flex: none;
+  color: var(--rail-soft);
+}
+
+.side nav a:hover,
+.side nav a.active {
+  background: var(--rail-on);
+}
+
+.side nav a.active {
+  font-weight: 600;
+}
+
+.side nav a.active svg {
+  color: var(--rail-ink);
+}
+
+.nav-more {
+  display: none;
+}
+
+.side-foot {
+  display: grid;
+  justify-items: start;
+  gap: 0.125rem;
+  margin-top: auto;
+  font-size: 0.875rem;
+}
+
+.side-email {
+  max-width: 100%;
+  padding: 0 0.65rem;
+  overflow: hidden;
+  color: var(--rail-soft);
+  text-overflow: ellipsis;
+}
+
+.side-foot .button {
+  padding-inline: 0.65rem;
+  color: var(--rail-ink);
+}
+
+.side-foot .button:hover {
+  background: var(--rail-on);
+}
+
+.content {
+  min-width: 0;
+}
+
+.content main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 82rem;
+  padding: 1.75rem 2.25rem 4rem;
+}
+
+/* On every screen of the demo company, but quieter than a warning. */
+.demo {
+  padding: 0.4rem 2.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunken);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.demo strong {
+  color: var(--ink);
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  min-height: 2.5rem;
+}
+
+@media (max-width: 48rem) {
+  .shell {
+    display: block;
+  }
+
+  .side {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    height: auto;
+    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+    /* Or the fixed bar below would be cut off. */
+    overflow: visible;
+  }
+
+  .side .brand,
+  .side-email {
+    display: none;
+  }
+
+  .side-company {
+    border-color: transparent;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .side-foot {
+    flex: none;
+    margin: 0;
+  }
+
+  .side nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 5;
+    /* What "More" opens stacks up above the first row, which stays in place. */
+    display: flex;
+    flex-wrap: wrap-reverse;
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--rail);
+  }
+
+  .side nav a,
+  .nav-more {
+    display: flex;
+    flex: 0 0 20%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+    min-height: 3.5rem;
+    padding: 0;
+    border-radius: 0;
+    font-size: 0.8125rem;
+  }
+
+  .side nav .nav-gap {
+    margin-top: 0;
+  }
+
+  .nav-more {
+    border: 0;
+    background: none;
+    color: var(--rail-ink);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .nav-more svg {
+    color: var(--rail-soft);
+  }
+
+  .nav-more.active {
+    background: var(--rail-on);
+    font-weight: 600;
+  }
+
+  .side nav:not(.nav-open) .nav-rest {
+    display: none;
+  }
+
+  .content main {
+    gap: 1rem;
+    padding: 1.25rem 1rem 6rem;
+  }
+
+  .demo {
+    padding-inline: 1rem;
+  }
+
+  /* Focus must not end up under the fixed navigation. */
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+}

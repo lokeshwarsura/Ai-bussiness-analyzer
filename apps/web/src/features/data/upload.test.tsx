@@ -238,6 +238,37 @@ it('names the columns that could both be meant', async () => {
   expect(screen.getByLabelText('Order ID')).toHaveValue('')
 })
 
+const names = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('combobox')
+    .map((select) => (select as HTMLSelectElement).labels![0]!.textContent)
+
+it('keeps what it found apart from what it did not find', async () => {
+  openFile({ status: 'draft' })
+  const found = await screen.findByRole('group', { name: 'Found in your file' })
+  const missing = screen.getByRole('group', { name: 'Not found in your file' })
+  expect(names(found)).toEqual(['Order ID', 'Line amount (or Unit price)'])
+  const others = ['Unit price (or Line amount)', 'Order status (optional)', 'Channel (optional)']
+  expect(names(missing)).toEqual(others)
+
+  // Nothing may jump away from under the hand of the person who chooses.
+  await userEvent.selectOptions(within(missing).getByLabelText(/^Order status/), 'Notes')
+  await userEvent.selectOptions(within(found).getByLabelText(/^Line amount/), '')
+  expect(names(missing)).toEqual(others)
+})
+
+it('puts a column that is needed, or not clear, first', async () => {
+  openFile({ status: 'draft', mapping: {}, unclear: { channel: ['Notes', 'Total'] } })
+  const first = await screen.findByRole('group', { name: 'Please choose' })
+  expect(names(first)).toEqual([
+    'Order ID',
+    'Line amount (or Unit price)',
+    'Unit price (or Line amount)',
+    'Channel (optional)',
+  ])
+  expect(screen.queryByRole('group', { name: 'Found in your file' })).toBeNull()
+})
+
 it('takes one value for the whole file', async () => {
   const { fetch } = openFile({ status: 'draft', tax: 'included' })
   const channel = await screen.findByLabelText(/^Channel/)

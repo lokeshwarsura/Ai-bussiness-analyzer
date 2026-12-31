@@ -1,15 +1,18 @@
 # Paths only. Query strings can hold sign-in tokens and order numbers.
 log_format paths '$remote_addr [$time_iso8601] $request_method $uri $status $body_bytes_sent $request_time';
 
-# Behind a load balancer every visitor shares one address. Set real_ip there.
+# Behind a load balancer every visitor shares one address. The limits below need
+# the real one, from a header that the load balancer always writes itself.
+set_real_ip_from ${TRUSTED_PROXIES};
+real_ip_header ${REAL_IP_HEADER};
 limit_req_zone $binary_remote_addr zone=api:10m rate=30r/s;
 limit_req_zone $binary_remote_addr zone=sign_in:10m rate=5r/s;
 limit_req_status 429;
 
 server {
-    listen 8080;
+    listen ${PORT};
     server_tokens off;
-    access_log /var/log/nginx/access.log paths;
+    access_log ${ACCESS_LOG} paths;
     root /usr/share/nginx/html;
 
     resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
@@ -22,6 +25,10 @@ server {
     add_header Content-Security-Policy "default-src 'self'; connect-src 'self' ${AUTH_ORIGIN}; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
     add_header Referrer-Policy "same-origin" always;
     add_header X-Content-Type-Options "nosniff" always;
+    add_header Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()" always;
+    add_header Cross-Origin-Opener-Policy "same-origin" always;
+    # Left out while it is empty, as on a developer's computer without HTTPS.
+    add_header Strict-Transport-Security "${STRICT_TRANSPORT_SECURITY}" always;
 
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -35,11 +42,13 @@ server {
         proxy_pass $api;
     }
 
+    # Local sign-in
     location /auth/v1/ {
         limit_req zone=sign_in burst=30 nodelay;
         rewrite ^/auth/v1/(.*)$ /$1 break;
         proxy_pass $sign_in;
     }
+    # End of local sign-in
 
     # Built files carry a hash in their name, so they never change.
     location /assets/ {

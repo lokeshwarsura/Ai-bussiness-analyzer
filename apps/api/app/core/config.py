@@ -5,8 +5,15 @@ from typing import Literal
 
 from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 LOCAL_ONLY_PREFIX = "local-only"
+
+
+def role_of(database_url: str) -> str:
+    """The database role in an address. A shared pooler, such as the one of Supabase,
+    wants `role.project` as the user name."""
+    return make_url(database_url).username.partition(".")[0]
 
 
 class Settings(BaseSettings):
@@ -19,6 +26,10 @@ class Settings(BaseSettings):
     worker_database_url: str
     owner_database_url: str | None = None
     auth_database_url: str | None = None
+    # Refuses to start when a connection is not encrypted with a checked certificate.
+    require_database_tls: bool = False
+    # Connections each process may keep open. It may open as many again when busy.
+    database_connections: int = 10
 
     # Sign-in service. Set exactly one of the two verification methods.
     auth_issuer: str
@@ -31,6 +42,8 @@ class Settings(BaseSettings):
     max_uploads_per_hour: int = 60
     max_reports_per_hour: int = 30
     max_stored_errors: int = 1_000
+    # On a small server a very large file must fail alone, not take the server down.
+    worker_memory_mb: int | None = None
 
     # The assistant. Without a key it stays switched off for everybody.
     anthropic_api_key: SecretStr | None = None
@@ -56,6 +69,10 @@ class Settings(BaseSettings):
             for url in (self.database_url, self.worker_database_url):
                 if LOCAL_ONLY_PREFIX in url:
                     raise ValueError("The local database password cannot be used in production.")
+        if self.require_database_tls:
+            for url in (self.database_url, self.worker_database_url, self.owner_database_url):
+                if url and make_url(url).query.get("sslmode") != "verify-full":
+                    raise ValueError("Every database address needs sslmode=verify-full.")
         return self
 
 

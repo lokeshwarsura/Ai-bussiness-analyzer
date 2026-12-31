@@ -6,3 +6,9 @@
 !apps/api/app/**
 !demo/**
 **/__pycache__
+!apps/web/**
+apps/web/node_modules
+apps/web/dist
+**/.env*
+**/*.local
+!ops/production/**

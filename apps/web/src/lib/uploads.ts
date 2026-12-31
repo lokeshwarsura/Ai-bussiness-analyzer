@@ -11,6 +11,12 @@ export const datasets = queryOptions({
   staleTime: Infinity,
 })
 
+export const uploadLimits = queryOptions({
+  queryKey: ['upload-limits'],
+  queryFn: ({ signal }) => call(api.GET('/api/v1/upload-limits', { signal })),
+  staleTime: Infinity,
+})
+
 // Everything here starts with 'uploads', so one import can refresh it all.
 export const uploads = {
   list: (company: string) =>

@@ -5,9 +5,8 @@ so the list of reports can say that the data has changed since.
 """
 
 from alembic import op
-from sqlalchemy.engine import make_url
 
-from app.core.config import get_settings
+from app.core.config import get_settings, role_of
 
 revision = "0006"
 down_revision = "0005"
@@ -16,7 +15,7 @@ depends_on = None
 
 
 def _role(address: str) -> str:
-    return op.get_bind().dialect.identifier_preparer.quote(make_url(address).username)
+    return op.get_bind().dialect.identifier_preparer.quote(role_of(address))
 
 
 def upgrade() -> None:

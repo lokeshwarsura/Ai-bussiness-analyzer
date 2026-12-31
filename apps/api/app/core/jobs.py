@@ -124,6 +124,11 @@ def run_next(lane: str = MAIN) -> bool:
                 .values(status="done", finished_at=func.now(), error=None)
             )
             session.commit()
+    except MemoryError:
+        log.warning("Job %s (%s) needs more memory than this server has", job.id, job.kind)
+        _fail(
+            job, "This is too much data for the memory of this server. Split it into smaller files."
+        )
     except Exception:
         log.exception("Job %s (%s) failed", job.id, job.kind)
         _fail(job, "Something went wrong on our side. Nothing was changed. Please try again.")

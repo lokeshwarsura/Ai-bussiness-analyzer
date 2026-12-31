@@ -6,9 +6,8 @@ transaction. When they are missing, nothing matches.
 """
 
 from alembic import op
-from sqlalchemy.engine import make_url
 
-from app.core.config import get_settings
+from app.core.config import get_settings, role_of
 
 revision = "0001"
 down_revision = None
@@ -153,8 +152,8 @@ def role_names() -> dict[str, str]:
     settings = get_settings()
     quote = op.get_bind().dialect.identifier_preparer.quote
     return {
-        "app": quote(make_url(settings.database_url).username),
-        "worker": quote(make_url(settings.worker_database_url).username),
+        "app": quote(role_of(settings.database_url)),
+        "worker": quote(role_of(settings.worker_database_url)),
     }
 
 

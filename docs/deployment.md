@@ -1,0 +1,75 @@
+# Deployment
+
+How the live version is set up, how to put a new version online, and what its free plans cannot do.
+
+| Part | Where |
+|---|---|
+| Web pages, API and worker | One container on [Render](https://render.com), free plan, Singapore |
+| Database and sign-in | One [Supabase](https://supabase.com) project, free plan, Singapore |
+| Address | https://business-analyzer-y0io.onrender.com |
+
+```
+browser ──HTTPS──► Render container: nginx ─► API ─┐
+   │                                 worker ───────┤ encrypted, certificate checked
+   └──HTTPS──► Supabase sign-in                    └─► Supabase Postgres 17
+```
+
+The container is built from [ops/production/Dockerfile](../ops/production/Dockerfile). It starts the API and the worker, waits until the API answers, and only then opens the door. If one of the three programs stops, the container stops and Render starts it again.
+
+## What protects the data
+
+- **Three database roles.** The container knows only `analyzer_app` and `analyzer_worker`, which cannot get around the row rules of a company. The owner's password is not on the server. It is used only for database changes, from a trusted computer.
+- **Supabase's own web interface to the tables is off**, and its roles have no rights on them. `python -m app.core.setup_db` takes those rights away again on every run.
+- **Encryption everywhere.** The API refuses to start unless both database addresses use `sslmode=verify-full`, and the database refuses connections without encryption.
+- **Passwords never reach our code.** Supabase checks them. Sign-in needs a confirmed email address and at least 10 characters.
+- **The browser** may load scripts from this address only, and call this address and the sign-in service only.
+- **Requests are limited** for each visitor's real address, which Cloudflare writes in `CF-Connecting-IP` in front of Render.
+
+## Settings of the container
+
+Set these on Render as environment variables. Never write the values into the repository.
+
+| Name | Value |
+|---|---|
+| `DATABASE_URL` | `postgresql+psycopg://analyzer_app.<project>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=/srv/ops/database-ca.crt` |
+| `WORKER_DATABASE_URL` | The same with `analyzer_worker` and its own password |
+| `REQUIRE_DATABASE_TLS` | `true` |
+| `DATABASE_CONNECTIONS` | `4`. Supabase's session pooler allows 15 for each role |
+| `AUTH_ISSUER` | `https://<project>.supabase.co/auth/v1` |
+| `AUTH_JWKS_URL` | `https://<project>.supabase.co/auth/v1/.well-known/jwks.json` |
+| `AUTH_ORIGIN` | `https://<project>.supabase.co` |
+| `VITE_AUTH_URL` | `https://<project>.supabase.co/auth/v1`. Used while building |
+| `VITE_AUTH_KEY` | The project's publishable key. It is public, and used while building |
+| `TRUSTED_PROXIES` | `0.0.0.0/0`, because only Render's own network reaches the container |
+| `REAL_IP_HEADER` | `CF-Connecting-IP` |
+| `STRICT_TRANSPORT_SECURITY` | `max-age=31536000` |
+| `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_BYTES` | `50000`, `10485760` for 512 MB of memory |
+| `WORKER_MEMORY_MB` | `340` for 512 MB of memory |
+| `QUESTIONS_AT_ONCE` | `1` |
+| `ANTHROPIC_API_KEY` | Optional. Without it the assistant says that it is not set up. Questions are billed to this key |
+
+## Putting a new version online
+
+1. All checks on GitHub are green.
+2. **Database first.** From a trusted computer, in `apps/api`, with the settings above plus `OWNER_DATABASE_URL` (the role `postgres.<project>`): `python -m app.core.setup_db`. It is safe to run again. Migrations must keep working with the version that is still online.
+3. **Sign-in settings**, when [supabase/config.jsonc](../supabase/config.jsonc) changed: `npx supabase config diff --remote=<project>`, then `npx supabase config push --remote=<project>`.
+4. Start a deployment of the branch on Render. The old version stays online until the new one answers at `/api/v1/health`.
+5. Look at the page, sign in, and open one figure's source.
+
+**Going back:** choose the earlier deployment on Render and "Rollback". Database changes stay, which is why they must fit both versions.
+
+## Limits of the free plans
+
+| Limit | What people notice |
+|---|---|
+| Render stops the container after 15 minutes without visits | The first page then takes about a minute |
+| 512 MB of memory and a tenth of a processor | Files up to 50,000 rows and 10 MB. A large import takes some minutes |
+| Supabase sends sign-in emails only to members of the project's team, two an hour | **Other people cannot sign up yet.** Connect an email service under Authentication, Emails, SMTP |
+| Supabase pauses a project after about a week without use | Start it again on its dashboard |
+| The free plan does not include backups | Make your own before real data goes in |
+
+## Before a real company uses it
+
+- A paid plan on both services, an own domain and an own email service.
+- A security test by somebody outside the project.
+- A privacy policy and terms. A qualified person has to say which data-protection law applies.

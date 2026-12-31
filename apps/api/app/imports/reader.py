@@ -154,7 +154,8 @@ def _data_rows(rows: Iterator[Row], width: int) -> Iterator[Row]:
 # --- CSV ----------------------------------------------------------------------
 
 
-def _decode(content: bytes) -> str:
+def _decode(content: bytes) -> tuple[str, str]:
+    """The text, and the encoding that fits it."""
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
         encodings = ("utf-16",)
     else:
@@ -165,7 +166,7 @@ def _decode(content: bytes) -> str:
         except UnicodeDecodeError:
             continue
         if "\x00" not in text:
-            return text
+            return text, encoding
     raise FileProblem("This file is not readable text. Export it again as CSV (UTF-8).")
 
 
@@ -183,11 +184,14 @@ def _delimiter(text: str) -> str:
 
 
 def _open_csv(content: bytes) -> Book:
-    text = _decode(content)
+    text, encoding = _decode(content)
     delimiter = _delimiter(text)
+    del text  # read again piece by piece, because a whole text takes four times the file
 
     def rows(_: str | None) -> Iterator[Row]:
-        reader = csv.reader(io.StringIO(text, newline=""), delimiter=delimiter)
+        reader = csv.reader(
+            io.TextIOWrapper(io.BytesIO(content), encoding, newline=""), delimiter=delimiter
+        )
         try:
             for number, cells in enumerate(reader, start=1):
                 yield number, list(cells)

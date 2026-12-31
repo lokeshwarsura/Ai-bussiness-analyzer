@@ -14,6 +14,11 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine
 ENV API_UPSTREAM=http://api:8000 \
     AUTH_UPSTREAM=http://auth:9999 \
     AUTH_ORIGIN= \
+    PORT=8080 \
+    ACCESS_LOG=/var/log/nginx/access.log \
+    TRUSTED_PROXIES=127.0.0.1 \
+    REAL_IP_HEADER=X-Real-IP \
+    STRICT_TRANSPORT_SECURITY= \
     NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /web/dist /usr/share/nginx/html

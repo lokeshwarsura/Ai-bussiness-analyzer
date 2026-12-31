@@ -19,6 +19,8 @@ const ACTIONS: Record<string, string> = {
   report_made: 'Made a report',
   report_downloaded: 'Downloaded a report as',
   report_deleted: 'Deleted a report',
+  assistant_on: 'Turned the assistant on',
+  assistant_off: 'Turned the assistant off',
 }
 
 const FORMATS: Record<string, string> = { pdf: 'PDF', xlsx: 'Excel' }

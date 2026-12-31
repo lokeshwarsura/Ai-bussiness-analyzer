@@ -1,11 +1,21 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { isOwner, meQuery, ROLES, useCompany } from '../../app/company'
-import { Button, Dialog, Field, Panel, Problem } from '../../components/basics'
+import {
+  Button,
+  Dialog,
+  ErrorBox,
+  Field,
+  Loading,
+  Panel,
+  Problem,
+} from '../../components/basics'
 import { Page } from '../../components/page'
 import { api, call, download } from '../../lib/api'
 import type { Schemas } from '../../lib/api'
+import { assistant } from '../../lib/assistant'
+import { AssistantSwitch } from '../assistant/about'
 import { CompanyForm } from '../companies/company-form'
 import { Activity } from './activity'
 import { People } from './people'
@@ -31,6 +41,7 @@ export function SettingsPage() {
     <Page title="Settings">
       <Details />
       <People />
+      <AssistantPanel />
       <YourData />
       <Activity />
     </Page>
@@ -67,6 +78,21 @@ function Details() {
           extra={save.isSuccess && <span role="status">Changes saved</span>}
         />
       </div>
+    </Panel>
+  )
+}
+
+function AssistantPanel() {
+  const company = useCompany()
+  const state = useQuery(assistant.state(company.id))
+  if (state.data) return <AssistantSwitch title="Assistant" state={state.data} />
+  return (
+    <Panel title="Assistant">
+      {state.isError ? (
+        <ErrorBox error={state.error} retry={() => void state.refetch()} />
+      ) : (
+        <Loading />
+      )}
     </Panel>
   )
 }

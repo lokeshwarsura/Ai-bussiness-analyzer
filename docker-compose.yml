@@ -16,6 +16,9 @@ x-runtime: &runtime
   WORKER_DATABASE_URL: postgresql+psycopg://analyzer_worker:${WORKER_DB_PASSWORD:-local-only-worker}@db:5432/analyzer
   AUTH_ISSUER: ${PUBLIC_URL:-http://localhost:5173}/auth/v1
   AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-only-sign-in-secret-change-me-please}
+  # Without a key the assistant says that it is not set up. The rest works.
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-opus-5-6}
 
 x-api-image: &api-image
   image: business-analyzer-api

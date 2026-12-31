@@ -1,7 +1,8 @@
 """What goes into a report. No calculation happens in this file.
 
 Every value comes from the function that answers the screen, called with the
-report's dates. A report can therefore never have a figure of its own.
+report's dates. A report can therefore never have a figure of its own. The
+assistant looks things up in the same sections, so neither can it.
 """
 
 from collections.abc import Iterable
@@ -17,7 +18,7 @@ from app.analytics.routes import (
     read_pairs,
     read_reviews,
 )
-from app.insights.actions import actions
+from app.insights.actions import OF_ALL_SALES, actions
 from app.insights.dates import SharedDates
 from app.metrics.customer_routes import (
     LimitsOut,
@@ -29,10 +30,18 @@ from app.metrics.customer_routes import (
 from app.metrics.customers import SegmentKey
 from app.metrics.figure import Figure, Provenance
 from app.metrics.marketing_routes import read_channels, read_marketing
-from app.metrics.routes import Breakdown, Scope, read_breakdown, read_over_time, read_summary
+from app.metrics.routes import (
+    Breakdown,
+    Dates,
+    Scope,
+    read_breakdown,
+    read_over_time,
+    read_summary,
+)
 from app.metrics.sales import Dimension, SalesFilter
+from app.organisations.context import OrgContext
 from app.reports import amounts
-from app.reports.document import MISSING, Column, Document, Section, Table
+from app.reports.document import MISSING, Column, Document, Evidence, Group, Section, Table
 
 MOST_ROWS = 5_000
 
@@ -50,12 +59,12 @@ GROUPS: dict[Dimension, str] = {
     "channel": "Sales channels",
     "campaign": "Campaigns",
 }
-OWN_DAYS = "This does not follow the dates of the report. It covers {days}."
+OWN_DAYS = "This does not follow the chosen dates. It covers {days}."
 
 
 def build(chosen: SharedDates, now: datetime) -> Document:
     organisation = chosen.context.organisation
-    words = _Words(organisation.currency)
+    words = Words(organisation.currency)
     return Document(
         company=organisation.name,
         currency=organisation.currency,
@@ -67,17 +76,17 @@ def build(chosen: SharedDates, now: datetime) -> Document:
         sections=[
             _sales(chosen),
             _products(chosen),
-            _customers(chosen, words),
-            _subscriptions(chosen, words),
-            _reviews(chosen, words),
-            _forecast(chosen, words),
-            _marketing(chosen, words),
-            _suggestions(chosen, words),
+            customers(chosen.sales, words),
+            subscriptions(chosen.context, words),
+            reviews(chosen.context, words),
+            forecast(chosen.context, words),
+            marketing(chosen.marketing, words),
+            suggestions(chosen, words),
         ],
     )
 
 
-class _Words:
+class Words:
     """Values inside a sentence, written with the company's currency."""
 
     def __init__(self, currency: str) -> None:
@@ -118,9 +127,16 @@ def _scope(chosen: SharedDates) -> Scope:
 def _sales(chosen: SharedDates) -> Section:
     scope = _scope(chosen)
     figures = read_summary(scope).figures
-    revenue = figures[0]
+    groups = [
+        breakdown(read_breakdown(dimension, scope, limit=MOST_ROWS, offset=0), title, figures[0])
+        for dimension, title in GROUPS.items()
+    ]
+    return Section("Sales", figures, [over_time(scope, figures[0]), *groups])
+
+
+def over_time(scope: Scope, revenue: Figure) -> Table:
     time = read_over_time(scope)
-    over_time = Table(
+    return Table(
         title="Revenue over time",
         columns=[
             Column("From", "date"),
@@ -138,15 +154,11 @@ def _sales(chosen: SharedDates) -> Section:
         ),
         reason=None if time.buckets else revenue.reason,
         chart=(0, 2),
+        names=2,
     )
-    groups = [
-        _breakdown(read_breakdown(dimension, scope, limit=MOST_ROWS, offset=0), title, revenue)
-        for dimension, title in GROUPS.items()
-    ]
-    return Section("Sales", figures, [over_time, *groups])
 
 
-def _breakdown(found: Breakdown, title: str, revenue: Figure) -> Table:
+def breakdown(found: Breakdown, title: str, revenue: Figure) -> Table:
     product = found.dimension == "product"
     notes = []
     if any(group.gross_profit is not None and not group.fully_costed for group in found.groups):
@@ -196,11 +208,15 @@ def _costs(profit: Decimal | None, complete: bool) -> str | None:
 def _products(chosen: SharedDates) -> Section:
     scope = _scope(chosen)
     revenue = read_summary(scope).figures[0]
-    products = _breakdown(
+    products = breakdown(
         read_breakdown("product", scope, limit=MOST_ROWS, offset=0), "Performance", revenue
     )
-    found = read_pairs(chosen.sales, limit=MOST_ROWS, offset=0)
-    pairs = Table(
+    return Section("Products", [], [products, pairs(chosen.sales)])
+
+
+def pairs(dates: Dates, rows: int = MOST_ROWS) -> Table:
+    found = read_pairs(dates, limit=rows, offset=0)
+    return Table(
         title="Bought together",
         columns=[
             Column("Product"),
@@ -224,14 +240,14 @@ def _products(chosen: SharedDates) -> Section:
         total=found.total,
         origin=found.provenance,
         reason=found.reason,
+        names=2,
     )
-    return Section("Products", [], [products, pairs])
 
 
 # --- Customers and subscriptions ----------------------------------------------
 
 
-def _rule(key: SegmentKey, limits: LimitsOut, words: _Words) -> str:
+def _rule(key: SegmentKey, limits: LimitsOut, words: Words) -> str:
     recent, quiet = (words.plural(days, "day") for days in (limits.recent_days, limits.quiet_days))
     low, high = (
         words.plural(number, "purchase") for number in (limits.purchases_low, limits.purchases_high)
@@ -247,8 +263,7 @@ def _rule(key: SegmentKey, limits: LimitsOut, words: _Words) -> str:
     }[key]
 
 
-def _customers(chosen: SharedDates, words: _Words) -> Section:
-    dates = chosen.sales
+def customers(dates: Dates, words: Words, rows: int = MOST_ROWS) -> Section:
     found = read_segments(dates)
     limits = found.limits
     seen = found.provenance.period
@@ -283,7 +298,7 @@ def _customers(chosen: SharedDates, words: _Words) -> Section:
         ),
         reason=found.reason,
     )
-    late = read_lapsing(dates, sort="revenue", limit=MOST_ROWS, offset=0)
+    late = read_lapsing(dates, sort="revenue", limit=rows, offset=0)
     notes = []
     if late.total and late.revenue is not None:
         have = "customer has" if late.total == 1 else "customers have"
@@ -313,12 +328,13 @@ def _customers(chosen: SharedDates, words: _Words) -> Section:
         origin=late.provenance,
         notes=notes,
         reason=late.reason or (None if late.total else "Every customer is within their usual gap."),
+        people=True,
     )
     return Section("Customers", read_customer_summary(dates).figures, [segments, overdue])
 
 
-def _subscriptions(chosen: SharedDates, words: _Words) -> Section:
-    churn = read_churn(chosen.context)
+def subscriptions(context: OrgContext, words: Words, rows: int = MOST_ROWS) -> Section:
+    churn = read_churn(context)
     if churn.known_until is None:
         return Section("Subscriptions", tables=[Table("Churn", reason=churn.figures[0].reason)])
     latest = churn.figures[-1]
@@ -338,7 +354,7 @@ def _subscriptions(chosen: SharedDates, words: _Words) -> Section:
         origin=latest.provenance,
         reason=None if churn.months else latest.reason,
     )
-    risk = read_churn_risk(chosen.context, limit=MOST_ROWS, offset=0)
+    risk = read_churn_risk(context, limit=rows, offset=0)
     notes = []
     if risk.test:
         test = risk.test
@@ -369,6 +385,7 @@ def _subscriptions(chosen: SharedDates, words: _Words) -> Section:
         origin=risk.provenance,
         notes=notes,
         reason=risk.reason,
+        people=True,
     )
     known = f"Subscriptions are known up to {amounts.day(churn.known_until)}, their own last day."
     return Section("Subscriptions", churn.figures, [months, may_cancel], [known])
@@ -377,8 +394,8 @@ def _subscriptions(chosen: SharedDates, words: _Words) -> Section:
 # --- Reviews ------------------------------------------------------------------
 
 
-def _reviews(chosen: SharedDates, words: _Words) -> Section:
-    found = read_reviews(chosen.context)
+def reviews(context: OrgContext, words: Words) -> Section:
+    found = read_reviews(context)
     if found.reason:
         return Section("Reviews", tables=[Table("What customers write", reason=found.reason)])
     moods = Table(
@@ -414,6 +431,7 @@ def _reviews(chosen: SharedDates, words: _Words) -> Section:
         total=len(themes),
         origin=found.provenance,
         reason=None if themes else "No words stand out.",
+        names=2,
     )
     scale = f" out of {found.rating_scale}" if found.rating_scale else ""
     products = Table(
@@ -443,7 +461,7 @@ def _reviews(chosen: SharedDates, words: _Words) -> Section:
     )
 
 
-def _judged(found: ReviewThemes, words: _Words) -> Iterable[str]:
+def _judged(found: ReviewThemes, words: Words) -> Iterable[str]:
     reviews = words.plural(found.reviews, "review")
     if found.rated == found.reviews:
         have = f"All {reviews} have a rating"
@@ -470,8 +488,8 @@ def _judged(found: ReviewThemes, words: _Words) -> Iterable[str]:
 # --- Forecast -----------------------------------------------------------------
 
 
-def _forecast(chosen: SharedDates, words: _Words) -> Section:
-    found = read_forecast(chosen.context)
+def forecast(context: OrgContext, words: Words) -> Section:
+    found = read_forecast(context)
     title = "Expected revenue"
     if found.reason or found.total is None or found.test is None or not found.weeks:
         table = Table(title, origin=found.provenance, reason=found.reason or MISSING)
@@ -490,6 +508,7 @@ def _forecast(chosen: SharedDates, words: _Words) -> Section:
         total=len(weeks) + 1,
         origin=found.provenance,
         notes=list(_accuracy(found, words)),
+        names=3,
     )
     tests = Table(
         title="Tests on earlier weeks",
@@ -506,11 +525,12 @@ def _forecast(chosen: SharedDates, words: _Words) -> Section:
         ],
         total=len(found.test.rounds),
         origin=found.provenance,
+        names=2,
     )
     return Section("Forecast", tables=[expected, tests])
 
 
-def _accuracy(found: Forecast, words: _Words) -> Iterable[str]:
+def _accuracy(found: Forecast, words: Words) -> Iterable[str]:
     test = found.test
     if test is None:
         return
@@ -551,8 +571,7 @@ def _accuracy(found: Forecast, words: _Words) -> Iterable[str]:
 # --- Marketing and suggestions ------------------------------------------------
 
 
-def _marketing(chosen: SharedDates, words: _Words) -> Section:
-    dates = chosen.marketing
+def marketing(dates: Dates, words: Words) -> Section:
     summary = read_marketing(dates)
     if summary.data is None:
         reason = summary.figures[0].reason
@@ -610,7 +629,7 @@ def _covers_all(item) -> Decimal | None:
     return None if item.return_on_ad_spend is None else Decimal(1)
 
 
-def _suggestions(chosen: SharedDates, words: _Words) -> Section:
+def suggestions(chosen: SharedDates, words: Words) -> Section:
     found = actions(chosen).actions
     rows = [
         (
@@ -627,4 +646,14 @@ def _suggestions(chosen: SharedDates, words: _Words) -> Section:
         notes=["Each comes from a written rule, with the figures that triggered it."],
         reason=None if rows else "None of the rules found something in this period.",
     )
-    return Section("Suggestions", tables=[table])
+    groups = [
+        Group(
+            action.title,
+            [
+                Evidence(item, () if item.key == OF_ALL_SALES else tuple(action.about))
+                for item in action.evidence
+            ],
+        )
+        for action in found
+    ]
+    return Section("Suggestions", tables=[table], groups=groups)

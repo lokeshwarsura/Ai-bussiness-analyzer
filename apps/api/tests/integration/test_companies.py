@@ -73,6 +73,18 @@ def test_deleting_a_company_removes_every_row(asha, shop, owner_sql):
     assert log == ("company_deleted",)
 
 
+def test_deleting_a_company_while_it_has_work_running(asha, shop, owner_sql, monkeypatch):
+    """The worker holds the job. The owner gets an answer instead of a long wait."""
+    monkeypatch.setattr("app.organisations.routes.PATIENCE", "100ms")
+    asha.import_file(shop, "sales", ONE_SALE)
+    path, name = f"/organisations/{shop}/delete", {"confirm_name": "Asha's Shop"}
+    with owner_sql.transaction():
+        owner_sql.execute("select id from job for update")
+        assert "still running" in asha.send("POST", path, 409, json=name)["detail"]
+    assert asha.get(f"/organisations/{shop}")["name"] == "Asha's Shop"
+    asha.send("POST", path, 204, json=name)
+
+
 def test_important_actions_are_logged(asha, ben, shop, owner_sql):
     asha.add_member(shop, ben, "viewer")
     asha.undo(shop, asha.import_file(shop, "sales", ONE_SALE))

@@ -234,6 +234,59 @@ export const reports: Schemas['ReportOut'][] = [
   },
 ]
 
+/** Who asks sees the newest question first. The API sends the oldest first. */
+export const questions: Schemas['QuestionOut'][] = [
+  {
+    id: 'question-1',
+    question: 'Which region sells the most?',
+    status: 'answered',
+    failure: null,
+    created_at: '2026-04-01T09:30:00Z',
+    answer: {
+      paragraphs: [
+        {
+          kind: 'text',
+          parts: [
+            { text: 'North brought in ', figure: null },
+            { text: '₹700.00', figure: 0 },
+            { text: '.', figure: null },
+          ],
+        },
+        { kind: 'item', parts: [{ text: 'South brought in less.', figure: null }] },
+        { kind: 'item', parts: [{ text: 'So did the East.', figure: null }] },
+      ],
+      figures: [{ text: '₹700.00', label: 'Revenue, North', provenance: revenue.provenance }],
+      sources: [{ title: 'Sales by region', screen: 'sales', period: march, only: [] }],
+    },
+  },
+  {
+    id: 'question-2',
+    question: 'And how much mint tea?',
+    status: 'answered',
+    failure: null,
+    created_at: '2026-04-01T09:31:00Z',
+    answer: {
+      paragraphs: [{ kind: 'text', parts: [{ text: 'That is not available.', figure: null }] }],
+      figures: [],
+      sources: [
+        {
+          title: 'Sales figures',
+          screen: 'sales',
+          period: march,
+          only: [{ kind: 'product', name: 'Mint tea', key: 'TEA-2' }],
+        },
+        { title: 'Reviews', screen: 'products', period: null, only: [] },
+      ],
+    },
+  },
+]
+export const assistant: Schemas['Assistant'] = {
+  on: true,
+  set_up: true,
+  model: 'claude-opus-5-6',
+  questions,
+}
+
 export const salesFile: Schemas['DatasetOut'] = {
   key: 'sales',
   label: 'Sales',
@@ -643,6 +696,8 @@ const replies = {
   }),
   '/actions': (): Schemas['Actions'] => actions,
   '/reports': (): Schemas['ReportList'] => ({ total: reports.length, reports }),
+  '/assistant': (): Schemas['Assistant'] => assistant,
+  '/assistant/questions': (): Schemas['QuestionOut'] => questions[0]!,
   '/people': (): Schemas['People'] => ({
     members: [
       { user_id: 'person', email: 'owner@example.test', role: 'owner' },

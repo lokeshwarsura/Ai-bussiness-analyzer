@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createBrowserRouter, Link, Navigate, useRouteError } from 'react-router'
 import { Empty, ErrorBox, Loading } from '../components/basics'
 import { Actions } from '../features/actions/actions'
+import { Assistant } from '../features/assistant/assistant'
 import { Companies } from '../features/companies/companies'
 import { CustomerPage } from '../features/customers/customer'
 import { Customers } from '../features/customers/customers'
@@ -92,6 +93,7 @@ export const routes = [
               { path: 'forecast', element: <Forecast /> },
               { path: 'marketing', element: <Marketing /> },
               { path: 'actions', element: <Actions /> },
+              { path: 'assistant', element: <Assistant /> },
               { path: 'reports', element: <Reports /> },
               { path: 'data', element: <Data /> },
               { path: 'data/new', element: <NewUpload /> },

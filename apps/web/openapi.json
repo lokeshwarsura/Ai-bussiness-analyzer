@@ -4428,6 +4428,208 @@
           }
         }
       }
+    },
+    "/api/v1/organisations/{organisation_id}/assistant": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Read Assistant",
+        "operationId": "read_assistant",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assistant"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Switch Assistant",
+        "operationId": "switch_assistant",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Switch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Assistant"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/assistant/questions": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Ask Question",
+        "operationId": "ask_question",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Start Again",
+        "description": "Deletes your questions and their answers.",
+        "operationId": "start_again",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -4611,6 +4813,37 @@
           "label"
         ],
         "title": "Answer"
+      },
+      "Assistant": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          },
+          "set_up": {
+            "type": "boolean",
+            "title": "Set Up"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionOut"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on",
+          "set_up",
+          "model",
+          "questions"
+        ],
+        "title": "Assistant"
       },
       "AttentionItem": {
         "properties": {
@@ -6826,6 +7059,36 @@
         ],
         "title": "LapsingOut"
       },
+      "Limit": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "product",
+              "category",
+              "region",
+              "channel",
+              "campaign"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "name",
+          "key"
+        ],
+        "title": "Limit"
+      },
       "LimitsOut": {
         "properties": {
           "recent_days": {
@@ -7426,6 +7689,55 @@
         ],
         "title": "Pairs"
       },
+      "Paragraph": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "item"
+            ],
+            "title": "Kind"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "parts"
+        ],
+        "title": "Paragraph"
+      },
+      "Part": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "figure": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Figure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "Part"
+      },
       "People": {
         "properties": {
           "members": {
@@ -7584,6 +7896,80 @@
         ],
         "title": "Question"
       },
+      "QuestionIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "QuestionIn"
+      },
+      "QuestionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "answered",
+              "rejected",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "status",
+          "answer",
+          "failure",
+          "created_at"
+        ],
+        "title": "QuestionOut"
+      },
       "Quote": {
         "properties": {
           "product": {
@@ -7644,6 +8030,38 @@
           "day"
         ],
         "title": "Quote"
+      },
+      "Reply": {
+        "properties": {
+          "paragraphs": {
+            "items": {
+              "$ref": "#/components/schemas/Paragraph"
+            },
+            "type": "array",
+            "title": "Paragraphs"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Shown"
+            },
+            "type": "array",
+            "title": "Figures"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "paragraphs",
+          "figures",
+          "sources"
+        ],
+        "title": "Reply"
       },
       "ReportIn": {
         "properties": {
@@ -8513,6 +8931,28 @@
         ],
         "title": "SheetIn"
       },
+      "Shown": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "label",
+          "provenance"
+        ],
+        "title": "Shown"
+      },
       "SoldWeek": {
         "properties": {
           "start": {
@@ -8538,6 +8978,53 @@
           "revenue"
         ],
         "title": "SoldWeek"
+      },
+      "Source": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "screen": {
+            "type": "string",
+            "enum": [
+              "sales",
+              "customers",
+              "products",
+              "forecast",
+              "marketing",
+              "actions",
+              "data"
+            ],
+            "title": "Screen"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "only": {
+            "items": {
+              "$ref": "#/components/schemas/Limit"
+            },
+            "type": "array",
+            "title": "Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "screen",
+          "period",
+          "only"
+        ],
+        "title": "Source",
+        "description": "One look-up, and the screen that shows the same."
       },
       "SourceUpload": {
         "properties": {
@@ -8703,6 +9190,19 @@
           "figures"
         ],
         "title": "Summary"
+      },
+      "Switch": {
+        "properties": {
+          "on": {
+            "type": "boolean",
+            "title": "On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on"
+        ],
+        "title": "Switch"
       },
       "Theme": {
         "properties": {

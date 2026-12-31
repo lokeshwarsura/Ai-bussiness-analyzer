@@ -84,14 +84,25 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
   )
 }
 
-type PanelProps = { title: string; anchor?: string; aside?: ReactNode; children: ReactNode }
+type PanelProps = {
+  title: string
+  anchor?: string
+  aside?: ReactNode
+  /** Moves focus to the title once this is true. */
+  arrive?: boolean
+  children: ReactNode
+}
 
-export function Panel({ title, anchor, aside, children }: PanelProps) {
+const focus = (element: HTMLElement | null) => element?.focus()
+
+export function Panel({ title, anchor, aside, arrive, children }: PanelProps) {
   const id = useId()
   return (
     <section className="panel" id={anchor} aria-labelledby={id}>
       <header className="panel-head">
-        <h2 id={id}>{title}</h2>
+        <h2 id={id} tabIndex={arrive ? -1 : undefined} ref={arrive ? focus : undefined}>
+          {title}
+        </h2>
         {aside}
       </header>
       {children}

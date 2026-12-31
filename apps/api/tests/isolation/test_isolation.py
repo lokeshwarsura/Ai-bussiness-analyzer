@@ -22,7 +22,12 @@ COMPANY_ROUTES = [
     for method in operations
     if method in METHODS
 ]
-WRITE_ROUTES = [route for route in COMPANY_ROUTES if route[0] != "GET"]
+# What every member may do, because it only touches their own questions.
+OWN_WRITES = [
+    (method, "/organisations/{organisation_id}/assistant/questions")
+    for method in ("POST", "DELETE")
+]
+WRITE_ROUTES = [route for route in COMPANY_ROUTES if route[0] != "GET" and route not in OWN_WRITES]
 OWNER_READS = [
     ("GET", f"/organisations/{{organisation_id}}/{name}")
     for name in ("people", "activity", "export")
@@ -45,6 +50,7 @@ ORG_TABLES = (
     "analysis_run",
     "report",
     "report_file",
+    "question",
 )
 # The worker reads the whole queue, and has no access to the other three.
 NOT_FOR_WORKER = ("membership", "invitation", "audit_log", "job")
@@ -145,6 +151,21 @@ def test_with_no_company_set_the_database_shows_nothing(asha, shop, imported):
     with new_session(app_engine()) as session:
         for table in ("organisation", "app_user", *ORG_TABLES):
             assert session.execute(text(f"select count(*) from {table}")).scalar() == 0, table
+
+
+def test_the_database_hides_questions_from_colleagues(asha, ben, shop, owner_sql):
+    asha.add_member(shop, ben, "owner")
+    owner_sql.execute(
+        "insert into question (id, organisation_id, user_id, question)"
+        " values (gen_random_uuid(), %s, %s, 'What does Ben earn?')",
+        (shop, asha.id),
+    )
+    for person, seen in ((asha, 1), (ben, 0)):
+        company, user = uuid.UUID(shop), uuid.UUID(person.id)
+        with new_session(app_engine(), organisation_id=company, user_id=user) as session:
+            assert session.execute(text("select count(*) from question")).scalar() == seen
+            assert session.execute(text("delete from question")).rowcount == seen
+            session.rollback()
 
 
 def test_the_database_refuses_rows_for_another_company(asha, ben, shop, imported):

@@ -355,11 +355,7 @@ def _sources(pdf: _Pdf, document: Document) -> None:
     pdf.start_section("Where these figures come from")
     pdf.line_of("Where these figures come from", 8)
     for section in document.sections:
-        origins = [
-            *((figure.label, figure.provenance) for figure in section.figures),
-            *((table.title, table.origin) for table in section.tables if table.origin),
-        ]
-        if not origins:
+        if not section.origins:
             continue
         pdf.ln(3)
         pdf.keep_together(25)
@@ -367,7 +363,7 @@ def _sources(pdf: _Pdf, document: Document) -> None:
         pdf.line_of(section.title, 6)
         # Figures that were worked out from the same rows say so once.
         by_rows: dict[str, dict[str, list[str]]] = {}
-        for name, origin in origins:
+        for name, origin in section.origins:
             meanings = by_rows.setdefault(_rows_of(origin, document.currency), {})
             meanings.setdefault(origin.definition, []).append(name)
         for rows, meanings in by_rows.items():

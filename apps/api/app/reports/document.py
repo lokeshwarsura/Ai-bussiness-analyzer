@@ -45,6 +45,29 @@ class Table:
     """Why there are no rows."""
     chart: tuple[int, int] | None = None
     """The columns of the day and the amount, for a table that is drawn."""
+    names: int = 1
+    """How many of the first columns say what a row is about."""
+    people: bool = False
+    """Whether each row is about one customer. Such rows stay in the company."""
+
+
+@dataclass(frozen=True)
+class Evidence:
+    figure: Figure
+    about: tuple[str, ...] = ()
+    """The products or the channel that it is about."""
+
+    @property
+    def label(self) -> str:
+        return self.figure.label + (f" ({', '.join(self.about)})" if self.about else "")
+
+
+@dataclass(frozen=True)
+class Group:
+    """The figures behind one sentence."""
+
+    title: str
+    evidence: list[Evidence]
 
 
 @dataclass(frozen=True)
@@ -53,6 +76,21 @@ class Section:
     figures: list[Figure] = field(default_factory=list)
     tables: list[Table] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    groups: list[Group] = field(default_factory=list)
+    """A report shows these in a table. They are here for their origins."""
+
+    @property
+    def origins(self) -> list[tuple[str, Provenance]]:
+        """What the figures are called, and where they come from."""
+        return [
+            *((figure.label, figure.provenance) for figure in self.figures),
+            *((table.title, table.origin) for table in self.tables if table.origin),
+            *(
+                (item.label, item.figure.provenance)
+                for group in self.groups
+                for item in group.evidence
+            ),
+        ]
 
 
 @dataclass(frozen=True)

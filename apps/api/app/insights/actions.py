@@ -10,7 +10,7 @@ from decimal import Decimal
 from math import exp, lgamma, log
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.analytics.minimums import MINIMUMS
 from app.analytics.routes import read_churn_risk, read_pairs, read_reviews
@@ -28,6 +28,9 @@ MOST = 3
 NOTHING = "Nothing matches in this period."
 NOTHING_AT_ALL = "Nothing matches in your data."
 """For what is worked out from all data, whatever period is chosen."""
+
+OF_ALL_SALES = "discount_rate_all"
+"""The one figure that is not about what the suggestion is about."""
 
 RuleKey = Literal[
     "below_cost_discounted",
@@ -67,6 +70,8 @@ class Action(BaseModel):
     title: str
     evidence: list[Figure]
     link: ActionLink
+    about: list[str] = Field(default_factory=list, exclude=True)
+    """The names of what the evidence is about, for texts that quote it alone."""
 
 
 class Rule(BaseModel):
@@ -131,7 +136,7 @@ def _below_cost(chosen: Dates) -> tuple[Found, Found]:
         missing = Found([], margin.reason, margin.needs_upload)
         return missing, missing
     average = sales.discount_rate(db, organisation, period, SalesFilter()).model_copy(
-        update={"key": "discount_rate_all", "label": "Discount on all sales"}
+        update={"key": OF_ALL_SALES, "label": "Discount on all sales"}
     )
 
     def lost(dimension: Literal["category", "product"]) -> tuple[list[Lost], list[Lost]]:
@@ -154,7 +159,13 @@ def _below_cost(chosen: Dates) -> tuple[Found, Found]:
         else:
             evidence += [sales.discount_rate(db, organisation, period, only), average]
         link = ActionLink(screen="sales", **{dimension: loss.key})
-        return Action(rule=rule, title=f"{title} {loss.name}", evidence=evidence, link=link)
+        return Action(
+            rule=rule,
+            title=f"{title} {loss.name}",
+            evidence=evidence,
+            link=link,
+            about=[loss.name],
+        )
 
     categories, _ = lost("category")
     products, others = lost("product")
@@ -203,6 +214,7 @@ def _channels(chosen: Dates) -> Found:
                 title=f"Review what you spend on {channel.channel}",
                 evidence=[figure for figure in figures if figure.key != "clicks"],
                 link=ActionLink(screen="marketing"),
+                about=[channel.channel],
             )
         )
     return Found(actions)
@@ -325,6 +337,7 @@ def _unhappy(chosen: SharedDates) -> Found:
                 title=f"Find out why customers are unhappy with {name}",
                 evidence=evidence,
                 link=ActionLink(screen="products"),
+                about=[name],
             )
         )
     return Found(actions, NOTHING_AT_ALL)
@@ -354,6 +367,7 @@ def _together(chosen: Dates) -> Found:
                 title=f"Show {second} next to {first}",
                 evidence=evidence,
                 link=ActionLink(screen="products"),
+                about=[first, second],
             )
         )
     return Found(actions)

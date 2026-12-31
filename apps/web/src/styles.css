@@ -188,6 +188,7 @@ h1:focus {
 }
 
 input:not([type='radio'], [type='checkbox'], [type='file']),
+textarea,
 select {
   width: 100%;
   min-height: 2.5rem;
@@ -197,6 +198,14 @@ select {
   background: var(--panel);
   color: var(--ink);
   font: inherit;
+}
+
+textarea {
+  display: block;
+  min-height: 4rem;
+  max-height: 16rem;
+  resize: vertical;
+  field-sizing: content;
 }
 
 input[type='radio'],
@@ -969,6 +978,65 @@ tbody th {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Assistant */
+.answer {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+}
+
+.answer ul:not(.sources) {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.figure-inline {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline dotted 2px var(--edge);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.figure-inline:hover {
+  text-decoration-color: var(--accent);
+}
+
+.sources {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.examples {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sent {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+}
+
+.sent dt {
+  font-weight: 600;
+}
+
+.sent dd + dt {
+  margin-top: 0.75rem;
 }
 
 /* Status: an icon and a word, coloured to match */

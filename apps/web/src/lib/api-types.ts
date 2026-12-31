@@ -861,6 +861,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Assistant */
+        get: operations["read_assistant"];
+        /** Switch Assistant */
+        put: operations["switch_assistant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Question */
+        post: operations["ask_question"];
+        /**
+         * Start Again
+         * @description Deletes your questions and their answers.
+         */
+        delete: operations["start_again"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -924,6 +963,17 @@ export interface components {
             value: string;
             /** Label */
             label: string;
+        };
+        /** Assistant */
+        Assistant: {
+            /** On */
+            on: boolean;
+            /** Set Up */
+            set_up: boolean;
+            /** Model */
+            model: string;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
         };
         /** AttentionItem */
         AttentionItem: {
@@ -1667,6 +1717,18 @@ export interface components {
              */
             revenue: string;
         };
+        /** Limit */
+        Limit: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "product" | "category" | "region" | "channel" | "campaign";
+            /** Name */
+            name: string;
+            /** Key */
+            key: string;
+        };
         /**
          * LimitsOut
          * @description Scores begin where these values end. Fewer days is better.
@@ -1873,6 +1935,23 @@ export interface components {
             /** Pairs */
             pairs: components["schemas"]["PairOut"][];
         };
+        /** Paragraph */
+        Paragraph: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "text" | "item";
+            /** Parts */
+            parts: components["schemas"]["Part"][];
+        };
+        /** Part */
+        Part: {
+            /** Text */
+            text: string;
+            /** Figure */
+            figure?: number | null;
+        };
         /** People */
         People: {
             /** Members */
@@ -1936,6 +2015,34 @@ export interface components {
             /** Options */
             options: components["schemas"]["Answer"][];
         };
+        /** QuestionIn */
+        QuestionIn: {
+            /** Question */
+            question: string;
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "answered" | "rejected" | "failed";
+            answer: components["schemas"]["Reply"] | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** Quote */
         Quote: {
             /** Product */
@@ -1950,6 +2057,15 @@ export interface components {
             scale: number | null;
             /** Day */
             day: string | null;
+        };
+        /** Reply */
+        Reply: {
+            /** Paragraphs */
+            paragraphs: components["schemas"]["Paragraph"][];
+            /** Figures */
+            figures: components["schemas"]["Shown"][];
+            /** Sources */
+            sources: components["schemas"]["Source"][];
         };
         /** ReportIn */
         ReportIn: {
@@ -2282,6 +2398,14 @@ export interface components {
             /** Sheet */
             sheet: string;
         };
+        /** Shown */
+        Shown: {
+            /** Text */
+            text: string;
+            /** Label */
+            label: string;
+            provenance: components["schemas"]["Provenance"];
+        };
         /** SoldWeek */
         SoldWeek: {
             /**
@@ -2299,6 +2423,22 @@ export interface components {
              * Format: decimal
              */
             revenue: string;
+        };
+        /**
+         * Source
+         * @description One look-up, and the screen that shows the same.
+         */
+        Source: {
+            /** Title */
+            title: string;
+            /**
+             * Screen
+             * @enum {string}
+             */
+            screen: "sales" | "customers" | "products" | "forecast" | "marketing" | "actions" | "data";
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Only */
+            only: components["schemas"]["Limit"][];
         };
         /** SourceUpload */
         SourceUpload: {
@@ -2351,6 +2491,11 @@ export interface components {
             period: components["schemas"]["PeriodOut"] | null;
             /** Figures */
             figures: components["schemas"]["Figure"][];
+        };
+        /** Switch */
+        Switch: {
+            /** On */
+            on: boolean;
         };
         /** Theme */
         Theme: {
@@ -4266,6 +4411,136 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_assistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assistant"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_assistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Switch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assistant"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_question: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuestionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuestionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

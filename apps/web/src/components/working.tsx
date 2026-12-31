@@ -2,9 +2,9 @@ import { createContext, useContext, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { TrendingDown, TrendingUp } from 'lucide-react'
-import type { Figure } from '../lib/api'
+import type { Figure, Schemas } from '../lib/api'
 import { count, figure as written, moment, percent, points, range } from '../lib/format'
-import { Dialog } from './basics'
+import { Button, Dialog } from './basics'
 
 type Comparison = NonNullable<Figure['comparisons']>[number]
 
@@ -17,15 +17,25 @@ function distinct(comparisons: Figure['comparisons'] = []) {
 
 const BASIS = { previous_period: 'the period before', last_year: 'last year' } as const
 
-/** A sign, an arrow and words. Colour only repeats what they already say. */
-function Change({ comparison }: { comparison: Comparison }) {
-  if (comparison.change == null) return null
-  const number = Number(comparison.change)
-  const size =
-    comparison.change_unit === 'points' ? points(comparison.change) : percent(comparison.change)
+const LOWER_IS_BETTER = new Set(['churn'])
+
+type ChangeProps = {
+  change: string | null | undefined
+  unit?: Comparison['change_unit']
+  /** Which figure changed: less churn is good news, less revenue is not. */
+  of?: string
+}
+
+/** The sign and the arrow say which way it went, the colour whether that is good. */
+export function Change({ change, unit, of = '' }: ChangeProps) {
+  if (change == null) return null
+  const number = Number(change)
+  const size = unit === 'points' ? points(change) : percent(change)
   const Icon = number < 0 ? TrendingDown : TrendingUp
+  const better = number > 0 !== LOWER_IS_BETTER.has(of)
+  const look = number === 0 ? 'change' : better ? 'change change-better' : 'change change-worse'
   return (
-    <span className={number < 0 ? 'change change-down' : number > 0 ? 'change change-up' : 'change'}>
+    <span className={look}>
       {number !== 0 && <Icon size={16} aria-hidden="true" />}
       {number > 0 ? `+${size}` : size}
     </span>
@@ -33,32 +43,45 @@ function Change({ comparison }: { comparison: Comparison }) {
 }
 
 type Links = {
-  /** Where the orders behind a figure are listed, for the current filters. */
-  ordersLink: string
+  /** Where the orders behind a figure or table are listed, given its dates. Left
+   * out when the figures do not come from orders. */
+  ordersLink?: (period: Schemas['PeriodOut']) => string
   uploadLink: (id: string) => string
   /** Where to add a missing kind of file. Left out for people who cannot. */
   addLink?: (dataset: string) => string
 }
 
-type Show = { open: (figure: Figure) => void; addLink?: Links['addLink'] }
+/** A figure, or a table whose rows all come from the same place. */
+type Explained = { label: string; provenance: Schemas['Provenance']; figure?: Figure }
+type Show = { open: (shown: Explained) => void; addLink?: Links['addLink'] }
 
 const WorkingContext = createContext<Show>({ open: () => {} })
 
 export function WorkingProvider({ children, ...links }: Links & { children: ReactNode }) {
   const { key } = useLocation()
   // Tied to the place it was opened in, so following a link closes the panel.
-  const [shown, setShown] = useState<{ figure: Figure; at: string } | null>(null)
+  const [shown, setShown] = useState<(Explained & { at: string }) | null>(null)
   return (
     <WorkingContext
-      value={{ open: (figure) => setShown({ figure, at: key }), addLink: links.addLink }}
+      value={{ open: (item) => setShown({ ...item, at: key }), addLink: links.addLink }}
     >
       {children}
       {shown?.at === key && (
         <Dialog side title="How this was worked out" close={() => setShown(null)}>
-          <Working figure={shown.figure} {...links} />
+          <Working {...shown} {...links} />
         </Dialog>
       )}
     </WorkingContext>
+  )
+}
+
+/** For a table: the same explanation that a single figure gives when clicked. */
+export function HowItWorks({ label, provenance }: Explained) {
+  const { open } = useContext(WorkingContext)
+  return (
+    <Button look="quiet" onClick={() => open({ label, provenance })}>
+      How this was worked out<span className="visually-hidden">: {label}</span>
+    </Button>
   )
 }
 
@@ -92,7 +115,7 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
       <button
         type="button"
         className={missing ? 'figure-value figure-missing' : 'figure-value'}
-        onClick={() => open(figure)}
+        onClick={() => open({ label: figure.label, provenance: figure.provenance, figure })}
         title="See how this was worked out"
         // Long amounts get smaller instead of breaking over two lines.
         style={{ '--characters': characters ?? text.length } as CSSProperties}
@@ -111,7 +134,8 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
       )}
       {shown.map((item) => (
         <p className="figure-note" key={item.basis}>
-          <Change comparison={item} /> on {BASIS[item.basis]}
+          <Change change={item.change} unit={item.change_unit} of={figure.key} /> on{' '}
+          {BASIS[item.basis]}
         </p>
       ))}
       {!missing && comparisons.length > 0 && shown.length === 0 && (
@@ -121,18 +145,17 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
   )
 }
 
-function Working({ figure, ordersLink, uploadLink }: { figure: Figure } & Links) {
-  const { provenance } = figure
+function Working({ label, provenance, figure, ordersLink, uploadLink }: Explained & Links) {
   return (
     <div className="working">
-      <p className="working-label">{figure.label}</p>
-      <p className="working-value">{shownValue(figure)}</p>
-      {figure.reason && <p>{figure.reason}</p>}
+      <p className="working-label">{label}</p>
+      {figure && <p className="working-value">{shownValue(figure)}</p>}
+      {figure?.reason && <p>{figure.reason}</p>}
       <dl>
         <dt>What it means</dt>
         <dd>{provenance.definition}</dd>
 
-        {figure.value !== null && (
+        {figure && figure.value !== null && (
           <>
             <dt>Exact value</dt>
             <dd>
@@ -185,15 +208,16 @@ function Working({ figure, ordersLink, uploadLink }: { figure: Figure } & Links)
           )}
         </dd>
 
-        {distinct(figure.comparisons).map((item) => (
-          <ComparisonRow key={item.basis} item={item} figure={figure} />
-        ))}
+        {figure &&
+          distinct(figure.comparisons).map((item) => (
+            <ComparisonRow key={item.basis} item={item} figure={figure} />
+          ))}
 
         <dt>Calculated</dt>
         <dd>{moment(provenance.calculated_at)}</dd>
       </dl>
-      {provenance.records_used > 0 && (
-        <Link className="button button-main" to={ordersLink}>
+      {ordersLink && provenance.period && provenance.records_used > 0 && (
+        <Link className="button button-main" to={ordersLink(provenance.period)}>
           See the orders behind it
         </Link>
       )}
@@ -210,7 +234,8 @@ function ComparisonRow({ item, figure }: { item: Comparison; figure: Figure }) {
           item.reason
         ) : (
           <>
-            {written(item.value, figure.unit, figure.currency)} <Change comparison={item} />
+            {written(item.value, figure.unit, figure.currency)}{' '}
+            <Change change={item.change} unit={item.change_unit} of={figure.key} />
           </>
         )}
         <br />

@@ -1,0 +1,296 @@
+"""Pairs, churn risk and review themes over HTTP. No calculation happens here."""
+
+import uuid
+from datetime import UTC, date, datetime
+from typing import Annotated, Any
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+
+from app.analytics import runs
+from app.analytics.minimums import MINIMUMS
+from app.analytics.runs import Kind, State
+from app.core.models import AnalysisRun, Product
+from app.core.numbers import ExactDecimal
+from app.metrics import pairs as pair_metrics
+from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, SourceUpload
+from app.metrics.routes import InDates, period_out
+from app.metrics.sales import line_sources, source_uploads
+from app.organisations.context import Analyst, OrgContext, Viewer
+
+router = APIRouter(prefix="/organisations/{organisation_id}/analyses", tags=["analyses"])
+
+
+class PairOut(BaseModel):
+    first: str
+    first_name: str | None
+    second: str
+    second_name: str | None
+    together: int
+    by_chance: ExactDecimal
+    share_of_first: ExactDecimal
+    share_of_second: ExactDecimal
+
+
+class Pairs(Analysis):
+    total: int = 0
+    pairs: list[PairOut] = Field(default_factory=list)
+
+
+class RiskTest(BaseModel):
+    """How the prediction did on a later period that it had not seen."""
+
+    start: date
+    end: date
+    subscribers: int
+    cancelled: int
+    picked: int
+    found: int
+    found_at_random: ExactDecimal
+    better_than_random: bool
+
+
+class RiskCustomer(BaseModel):
+    customer_id: str
+    chance: ExactDecimal
+    plan: str | None
+    since: date
+    reasons: list[str]
+
+
+class ChurnRisk(Analysis):
+    state: State
+    as_of: date | None = None
+    horizon_days: int | None = None
+    test: RiskTest | None = None
+    already_ending: int = 0
+    total: int = 0
+    customers: list[RiskCustomer] = Field(default_factory=list)
+
+
+class Quote(BaseModel):
+    product: str
+    text: str
+    cut: bool
+    rating: ExactDecimal | None
+    scale: int | None
+    day: date | None
+
+
+class Theme(BaseModel):
+    term: str
+    reviews: int
+    share: ExactDecimal
+    quotes: list[Quote]
+
+
+class ReviewedProduct(BaseModel):
+    product: str
+    name: str | None
+    reviews: int
+    average_rating: ExactDecimal | None
+    unhappy: int
+    unhappy_share: ExactDecimal | None
+
+
+class ReviewThemes(Analysis):
+    state: State
+    reviews: int = 0
+    rating_scale: int | None = None
+    rated: int = 0
+    estimated: int = 0
+    not_judged: int = 0
+    unclear_ratings: int = 0
+    """Ratings that were not used, because their scale is not known."""
+    happy: int = 0
+    mixed: int = 0
+    unhappy: int = 0
+    compared: int = 0
+    """Reviews with both a rating and an estimate from their words."""
+    agreed: int = 0
+    unhappy_themes: list[Theme] = Field(default_factory=list)
+    happy_themes: list[Theme] = Field(default_factory=list)
+    products: list[ReviewedProduct] = Field(default_factory=list)
+
+
+class Started(BaseModel):
+    state: State
+
+
+@router.get("/pairs")
+def read_pairs(
+    chosen: InDates,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Pairs:
+    db, organisation = chosen.context.db, chosen.context.organisation
+    provenance = Provenance(
+        definition=pair_metrics.DEFINITION,
+        period=period_out(chosen.period),
+        records_used=0,
+        record_name="orders",
+        excluded=[],
+        uploads=[],
+        calculated_at=datetime.now(UTC),
+    )
+    if chosen.period is None:
+        return Pairs(
+            reason="Upload your sales to see this.", needs_upload="sales", provenance=provenance
+        )
+    found = pair_metrics.pairs(db, organisation, chosen.period, limit, offset)
+    provenance.uploads, provenance.excluded = line_sources(db, organisation, chosen.period)
+    provenance.records_used = found.orders
+    if found.too_large:
+        provenance.excluded.append(
+            Exclusion(
+                reason=f"Orders with more than {pair_metrics.MAX_PRODUCTS} different products",
+                count=found.too_large,
+            )
+        )
+    reason = None
+    if found.several_products < MINIMUMS.pairs_multi_item_orders:
+        reason = (
+            f"This needs {MINIMUMS.pairs_multi_item_orders} orders with two or more products. "
+            f"This period has {found.several_products}."
+        )
+    elif not found.total:
+        reason = "No two products are bought together more often than by chance."
+    return Pairs(
+        reason=reason,
+        provenance=provenance,
+        total=found.total,
+        pairs=[PairOut.model_validate(item, from_attributes=True) for item in found.pairs],
+    )
+
+
+_CHURN_RISK = (
+    "A prediction of who will have no subscription {days} days after the last day in your "
+    "subscription data. It learned from earlier days whose outcome is known, and was tested on "
+    "the latest one. Shown is the tenth of subscribers with the highest chance."
+)
+_THEMES = (
+    "Words and pairs of words that are more common in unhappy reviews than in the others, or in "
+    "happy ones. A rating decides whether a review is happy. Without a rating it is estimated "
+    "from English words that show an opinion. Texts in other languages are not judged."
+)
+_STATES = {
+    "not_started": "This has not been worked out for your current data yet.",
+    "waiting": "This is being worked out.",
+}
+
+
+def _latest(
+    context: OrgContext, kind: Kind, definition: str, record_name: str, nothing: str
+) -> tuple[State, dict[str, Any] | None, dict[str, Any]]:
+    """The state, the result if it can be shown, and what every answer has."""
+    db = context.db
+    state, run = runs.latest(db, context.organisation.id, kind)
+    uploads, skipped = _uploads_of(context, run)
+    provenance = Provenance(
+        definition=definition,
+        period=None,
+        records_used=0,
+        record_name=record_name,
+        excluded=(
+            [Exclusion(reason="Rows skipped when these files were imported", count=skipped)]
+            if skipped
+            else []
+        ),
+        uploads=uploads,
+        calculated_at=(run and run.finished_at) or datetime.now(UTC),
+    )
+    result = run.result if run else None
+    reason = result["reason"] if result else (run and run.failure) or _STATES.get(state, nothing)
+    needs = runs.ANALYSES[kind].needs if state == "no_data" else None
+    shared = {"reason": reason, "needs_upload": needs, "provenance": provenance, "state": state}
+    return state, result, shared
+
+
+def _uploads_of(context: OrgContext, run: AnalysisRun | None) -> tuple[list[SourceUpload], int]:
+    ids = frozenset(uuid.UUID(item) for item in run.inputs[1:]) if run else frozenset()
+    return source_uploads(context.db, ids)
+
+
+@router.get("/churn-risk")
+def read_churn_risk(
+    context: Viewer,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> ChurnRisk:
+    _, result, shared = _latest(
+        context,
+        "churn_risk",
+        _CHURN_RISK.format(days=90),
+        "subscribers",
+        "Upload your subscriptions to see who may cancel.",
+    )
+    if not result or not result["test"]:
+        return ChurnRisk(**shared)
+    test = result["test"]
+    provenance: Provenance = shared["provenance"]
+    provenance.period = PeriodOut(start=test["start"], end=test["end"])
+    provenance.records_used = test["subscribers"]
+    if not test["better_than_random"]:
+        shared["reason"] = (
+            "The prediction was not clearly better than picking at random, so nobody is listed."
+        )
+    return ChurnRisk(
+        **shared,
+        as_of=result["as_of"],
+        horizon_days=result["horizon_days"],
+        test=RiskTest(**test),
+        already_ending=result["already_ending"],
+        total=len(result["customers"]),
+        customers=result["customers"][offset : offset + limit],
+    )
+
+
+@router.get("/reviews")
+def read_reviews(context: Viewer) -> ReviewThemes:
+    _, result, shared = _latest(
+        context,
+        "review_themes",
+        _THEMES,
+        "reviews",
+        "Upload your reviews to see what customers write about.",
+    )
+    if not result or result["reason"]:
+        return ReviewThemes(**shared, reviews=result["reviews"] if result else 0)
+    provenance: Provenance = shared["provenance"]
+    provenance.records_used = result["reviews"]
+    if result["first_day"]:
+        provenance.period = PeriodOut(start=result["first_day"], end=result["last_day"])
+    if result["unclear_ratings"]:
+        provenance.excluded.append(
+            Exclusion(
+                reason="Ratings that may be out of 5 or out of 10, or are above 10",
+                count=result["unclear_ratings"],
+            )
+        )
+    names = dict(
+        context.db.execute(
+            select(Product.product_ref, Product.name).where(
+                Product.organisation_id == context.organisation.id, Product.is_current
+            )
+        ).all()
+    )
+    elsewhere = ("reason", "products", "first_day", "last_day")
+    rest = {key: value for key, value in result.items() if key not in elsewhere}
+    return ReviewThemes(
+        **shared,
+        **rest,
+        products=[
+            ReviewedProduct(**item, name=names.get(item["product"])) for item in result["products"]
+        ],
+    )
+
+
+@router.post("/{kind}/start")
+def start_analysis(kind: Kind, context: Analyst) -> Started:
+    """Again after a failure, or for data from before this analysis existed."""
+    state = runs.start_again(context.db, context.organisation.id, kind)
+    if state == "no_data":
+        raise HTTPException(409, "There is no data for this yet.")
+    context.db.commit()
+    return Started(state=state)

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { canImport, companyPath, useCompany } from '../../app/company'
+import { companyPath, useCompany } from '../../app/company'
+import { CompanyWorking } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
-import { FigureStrip, FigureView, WorkingProvider } from '../../components/working'
+import { FigureStrip, FigureView } from '../../components/working'
 import { money, percent } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import { keepPeriod, useScope } from '../../lib/scope'
@@ -41,15 +42,7 @@ export function Overview() {
   const [revenue, ...others] = summary.data.figures
   return (
     <Page title="Overview" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
-      <WorkingProvider
-        ordersLink={companyPath(company, `/sales${keepPeriod(scope.params)}#orders`)}
-        uploadLink={(id) => companyPath(company, `/data/uploads/${id}`)}
-        addLink={
-          canImport(company)
-            ? (dataset) => companyPath(company, `/data/new?dataset=${dataset}`)
-            : undefined
-        }
-      >
+      <CompanyWorking orders={() => `/sales${keepPeriod(scope.params)}#orders`}>
         <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
           <div className="lead">
             {revenue && <FigureView figure={revenue} lead />}
@@ -57,7 +50,7 @@ export function Overview() {
           </div>
           <FigureStrip figures={others} className="strip-below" />
         </div>
-      </WorkingProvider>
+      </CompanyWorking>
       <div className="pair">
         <Attention scope={scope} />
         <TopProducts scope={scope} />
@@ -69,7 +62,7 @@ export function Overview() {
 function TopProducts({ scope }: { scope: Scope }) {
   const company = useCompany()
   const top = useQuery(metrics.breakdown(company.id, 'product', { ...scope.period, limit: 5 }))
-  const all = companyPath(company, `/sales${keepPeriod(scope.params)}`)
+  const all = companyPath(company, `/products${keepPeriod(scope.params)}`)
   return (
     <Panel title="Top products by revenue" aside={<Link to={all}>All products</Link>}>
       {top.isPending && <Loading />}

@@ -3,9 +3,11 @@
 from fastapi import APIRouter, FastAPI, Request, Response
 from sqlalchemy import text
 
+from app.analytics.routes import router as analytics_router
 from app.core.config import get_settings
 from app.core.db import app_engine
 from app.imports.routes import router as imports_router
+from app.metrics.customer_routes import router as customers_router
 from app.metrics.routes import router as metrics_router
 from app.organisations.routes import router as organisations_router
 
@@ -39,7 +41,14 @@ def create_app() -> FastAPI:
             connection.execute(text("select 1"))
         return {"status": "ok"}
 
-    for router in (health, organisations_router, imports_router, metrics_router):
+    for router in (
+        health,
+        organisations_router,
+        imports_router,
+        metrics_router,
+        customers_router,
+        analytics_router,
+    ):
         app.include_router(router, prefix=PREFIX)
     return app
 

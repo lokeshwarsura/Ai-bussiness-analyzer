@@ -16,34 +16,35 @@ from app.metrics import sales
 from app.metrics.attention import AttentionItem, attention
 from app.metrics.figure import Figure, PeriodOut, SourceUpload
 from app.metrics.period import Period, Preset, resolve
-from app.metrics.sales import Dimension, Grain, SalesFilter
+from app.metrics.sales import Dimension, Grain, GroupSort, SalesFilter
 from app.organisations.context import OrgContext, Viewer
 
 router = APIRouter(prefix="/organisations/{organisation_id}/metrics", tags=["metrics"])
+
+# Imports accept no date before 1970. A year outside this is a typing mistake.
+FIRST_DAY, LAST_DAY = date(1970, 1, 1), date(2100, 12, 31)
 
 _FilterValue = Annotated[str | None, Query(max_length=200)]
 
 
 @dataclass(frozen=True)
-class Scope:
+class Dates:
     context: OrgContext
     data: Period | None
     period: Period | None
+
+
+@dataclass(frozen=True)
+class Scope(Dates):
     filters: SalesFilter
 
 
-def scope(
+def dates(
     context: Viewer,
     preset: Preset = "last_12_months",
     start: date | None = None,
     end: date | None = None,
-    product: _FilterValue = None,
-    category: _FilterValue = None,
-    region: _FilterValue = None,
-    channel: _FilterValue = None,
-    campaign: _FilterValue = None,
-) -> Scope:
-    """An empty filter value means "not recorded"."""
+) -> Dates:
     data = sales.data_range(context.db, context.organisation)
     period = None
     if data:
@@ -53,7 +54,26 @@ def scope(
             )
         except ValueError as problem:
             raise HTTPException(422, str(problem)) from None
-    return Scope(context, data, period, SalesFilter(product, category, region, channel, campaign))
+        if preset == "custom" and (period.start < FIRST_DAY or period.end > LAST_DAY):
+            raise HTTPException(422, "Choose dates between 1970 and 2100.")
+    return Dates(context, data, period)
+
+
+InDates = Annotated[Dates, Depends(dates)]
+
+
+def scope(
+    chosen: InDates,
+    product: _FilterValue = None,
+    category: _FilterValue = None,
+    region: _FilterValue = None,
+    channel: _FilterValue = None,
+    campaign: _FilterValue = None,
+    customer: _FilterValue = None,
+) -> Scope:
+    """An empty filter value means "not recorded"."""
+    filters = SalesFilter(product, category, region, channel, campaign, customer)
+    return Scope(chosen.context, chosen.data, chosen.period, filters)
 
 
 InScope = Annotated[Scope, Depends(scope)]
@@ -90,6 +110,8 @@ class GroupOut(BaseModel):
     gross_profit: ExactDecimal | None
     gross_margin: ExactDecimal | None
     fully_costed: bool
+    change: ExactDecimal | None
+    """On the period before. Empty when there is nothing to compare with."""
 
 
 class Breakdown(BaseModel):
@@ -152,7 +174,7 @@ class FilterOptions(BaseModel):
     campaign: list[str | None]
 
 
-def _period_out(period: Period | None) -> PeriodOut | None:
+def period_out(period: Period | None) -> PeriodOut | None:
     return PeriodOut(start=period.start, end=period.end) if period else None
 
 
@@ -161,8 +183,8 @@ def read_summary(scope: InScope) -> Summary:
     context = scope.context
     return Summary(
         currency=context.organisation.currency,
-        data=_period_out(scope.data),
-        period=_period_out(scope.period),
+        data=period_out(scope.data),
+        period=period_out(scope.period),
         figures=sales.summary(
             context.db, context.organisation, scope.period, scope.data, scope.filters
         ),
@@ -200,6 +222,8 @@ def read_breakdown(
     scope: InScope,
     limit: Annotated[int, Query(ge=1, le=200)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
+    search: Annotated[str | None, Query(max_length=200)] = None,
+    sort: GroupSort = "revenue",
 ) -> Breakdown:
     context = scope.context
     currency = context.organisation.currency
@@ -213,11 +237,22 @@ def read_breakdown(
             needs_upload="sales",
         )
     total, groups = sales.breakdown(
-        context.db, context.organisation, scope.period, scope.filters, dimension, limit, offset
+        context.db,
+        context.organisation,
+        scope.period,
+        scope.filters,
+        dimension,
+        limit,
+        offset,
+        search,
+        sort,
+        scope.data,
     )
     reason = needs = None
     wanted = getattr(scope.filters, dimension)
-    if not groups and offset == 0:
+    if not groups and offset == 0 and search:
+        reason = f"No {dimension} matches “{search}” in this period."
+    elif not groups and offset == 0:
         reason = "There are no orders in this period."
     elif total == 1 and offset == 0 and groups[0].key is None and wanted is None:
         reason, needs = _NOTHING_RECORDED[dimension]

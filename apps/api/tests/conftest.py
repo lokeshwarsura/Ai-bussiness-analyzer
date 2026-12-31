@@ -4,6 +4,7 @@ production, so the isolation rules are tested for real.
 Set TEST_DB_NAME to run several groups of tests at the same time.
 """
 
+import dataclasses
 import os
 
 HOST = os.environ.get("TEST_DB_HOST", "127.0.0.1:55432")
@@ -25,6 +26,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import app.demo  # noqa: E402, F401
+from app.analytics.minimums import MINIMUMS  # noqa: E402
 from app.auth import identity  # noqa: E402
 from app.core import setup_db  # noqa: E402
 from tests.helpers import Person  # noqa: E402
@@ -78,3 +80,18 @@ def ben(person) -> Person:
 @pytest.fixture
 def shop(asha: Person) -> str:
     return asha.create_company("Asha's Shop")
+
+
+@pytest.fixture
+def minimum():
+    """Lowers a minimum, so that a test can stay small enough to check by hand."""
+    before = dataclasses.asdict(MINIMUMS)
+
+    def change(**values: int) -> None:
+        for name, value in values.items():
+            assert name in before
+            object.__setattr__(MINIMUMS, name, value)
+
+    yield change
+    for name, value in before.items():
+        object.__setattr__(MINIMUMS, name, value)

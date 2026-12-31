@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { canImport, companyPath, useCompany } from '../../app/company'
+import { useCompany } from '../../app/company'
+import { CompanyWorking } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
-import { FigureStrip, WorkingProvider } from '../../components/working'
+import { FigureStrip } from '../../components/working'
 import { metrics } from '../../lib/metrics'
 import { useScope } from '../../lib/scope'
 import { NoSales } from '../overview/no-sales'
@@ -40,19 +41,11 @@ export function Sales() {
   return (
     <Page title="Sales" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
       <Filters scope={scope} />
-      <WorkingProvider
-        ordersLink={companyPath(company, `/sales?${scope.params.toString()}#orders`)}
-        uploadLink={(id) => companyPath(company, `/data/uploads/${id}`)}
-        addLink={
-          canImport(company)
-            ? (dataset) => companyPath(company, `/data/new?dataset=${dataset}`)
-            : undefined
-        }
-      >
+      <CompanyWorking orders={() => `/sales?${scope.params.toString()}#orders`}>
         <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
           <FigureStrip figures={summary.data.figures} />
         </div>
-      </WorkingProvider>
+      </CompanyWorking>
       <Panel title="Revenue over time">
         <div className="panel-body">
           <TrendPanel company={company.id} query={scope.query} />

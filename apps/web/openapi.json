@@ -1427,58 +1427,6 @@
             }
           },
           {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
-              ],
-              "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -1561,6 +1509,75 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
             }
           }
         ],
@@ -1612,58 +1629,6 @@
             }
           },
           {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
-              ],
-              "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -1746,6 +1711,75 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
             }
           }
         ],
@@ -1836,55 +1870,36 @@
             }
           },
           {
-            "name": "preset",
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "sort",
             "in": "query",
             "required": false,
             "schema": {
               "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
+                "revenue",
+                "profit",
+                "lowest_margin",
+                "quantity"
               ],
               "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
+              "default": "revenue",
+              "title": "Sort"
             }
           },
           {
@@ -1970,6 +1985,75 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
             }
           }
         ],
@@ -2021,58 +2105,6 @@
             }
           },
           {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
-              ],
-              "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -2155,6 +2187,75 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
             }
           }
         ],
@@ -2243,58 +2344,6 @@
             }
           },
           {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
-              ],
-              "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -2377,6 +2426,75 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
             }
           }
         ],
@@ -2487,58 +2605,6 @@
             }
           },
           {
-            "name": "preset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "enum": [
-                "last_30_days",
-                "last_90_days",
-                "last_12_months",
-                "financial_year",
-                "all",
-                "custom"
-              ],
-              "type": "string",
-              "default": "last_12_months",
-              "title": "Preset"
-            }
-          },
-          {
-            "name": "start",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Start"
-            }
-          },
-          {
-            "name": "end",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "date"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "End"
-            }
-          },
-          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -2622,6 +2688,75 @@
               ],
               "title": "Campaign"
             }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
           }
         ],
         "responses": {
@@ -2635,6 +2770,1033 @@
                     "$ref": "#/components/schemas/AttentionItem"
                   },
                   "title": "Response Read Attention"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/summary": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Customer Summary",
+        "operationId": "read_customer_summary",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/segments": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Segments",
+        "operationId": "read_segments",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Segments"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/list": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "List Customers",
+        "operationId": "list_customers",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "segment",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "best",
+                    "regular",
+                    "new",
+                    "occasional",
+                    "slipping",
+                    "quiet"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Segment"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "revenue",
+                "recent",
+                "purchases"
+              ],
+              "type": "string",
+              "default": "revenue",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/lapsing": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Lapsing",
+        "operationId": "read_lapsing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "revenue",
+                "recent"
+              ],
+              "type": "string",
+              "default": "revenue",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LapsingCustomers"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/cohorts": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Cohorts",
+        "operationId": "read_cohorts",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cohorts"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/churn": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Churn",
+        "description": "Always the latest full months. Subscriptions have their own last day, and\na company may have subscriptions and no sales.",
+        "operationId": "read_churn",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Churn"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/customers/customer": {
+      "get": {
+        "tags": [
+          "customers"
+        ],
+        "summary": "Read Customer",
+        "operationId": "read_customer",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "customer_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/analyses/pairs": {
+      "get": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Read Pairs",
+        "operationId": "read_pairs",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pairs"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/analyses/churn-risk": {
+      "get": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Read Churn Risk",
+        "operationId": "read_churn_risk",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChurnRisk"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/analyses/reviews": {
+      "get": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Read Reviews",
+        "operationId": "read_reviews",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewThemes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/analyses/{kind}/start": {
+      "post": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Start Analysis",
+        "description": "Again after a failure, or for data from before this analysis existed.",
+        "operationId": "start_analysis",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "churn_risk",
+                "review_themes"
+              ],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Started"
                 }
               }
             }
@@ -2968,6 +4130,264 @@
         ],
         "title": "CheckIn"
       },
+      "Churn": {
+        "properties": {
+          "known_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known Until"
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array",
+            "title": "Figures"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ChurnMonthOut"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "known_until",
+          "figures",
+          "months"
+        ],
+        "title": "Churn"
+      },
+      "ChurnMonthOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "subscribers": {
+            "type": "integer",
+            "title": "Subscribers"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "rate": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "subscribers",
+          "cancelled",
+          "rate"
+        ],
+        "title": "ChurnMonthOut"
+      },
+      "ChurnRisk": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_started",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "title": "State"
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "horizon_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon Days"
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "already_ending": {
+            "type": "integer",
+            "title": "Already Ending",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/RiskCustomer"
+            },
+            "type": "array",
+            "title": "Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "state",
+          "as_of",
+          "horizon_days",
+          "test",
+          "already_ending",
+          "total",
+          "customers"
+        ],
+        "title": "ChurnRisk"
+      },
+      "CohortOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "customers": {
+            "type": "integer",
+            "title": "Customers"
+          },
+          "came_back": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "decimal"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Came Back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "customers",
+          "came_back"
+        ],
+        "title": "CohortOut"
+      },
+      "Cohorts": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "windows": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Windows"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/CohortOut"
+            },
+            "type": "array",
+            "title": "Months"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "windows",
+          "months"
+        ],
+        "title": "Cohorts"
+      },
       "CommitIn": {
         "properties": {
           "skip_rejected": {
@@ -3124,6 +4544,347 @@
           "period"
         ],
         "title": "Comparison"
+      },
+      "CustomerDetail": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "title": "Customer Id"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until"
+          },
+          "signup_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signup Date"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "segment_in_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment In File"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "purchases": {
+            "type": "integer",
+            "title": "Purchases"
+          },
+          "first_purchase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Purchase"
+          },
+          "last_purchase": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Purchase"
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "orders_in_other_currencies": {
+            "type": "integer",
+            "title": "Orders In Other Currencies"
+          },
+          "scores": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoresOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "no_scores_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "No Scores Reason"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LapsingOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lapsing": {
+            "type": "boolean",
+            "title": "Lapsing"
+          },
+          "subscribed": {
+            "type": "boolean",
+            "title": "Subscribed"
+          },
+          "subscriptions": {
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionOut"
+            },
+            "type": "array",
+            "title": "Subscriptions"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RiskOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Suggestion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "currency",
+          "until",
+          "signup_date",
+          "region",
+          "segment_in_file",
+          "orders",
+          "purchases",
+          "first_purchase",
+          "last_purchase",
+          "revenue",
+          "orders_in_other_currencies",
+          "scores",
+          "no_scores_reason",
+          "gap",
+          "lapsing",
+          "subscribed",
+          "subscriptions",
+          "risk",
+          "suggestion"
+        ],
+        "title": "CustomerDetail"
+      },
+      "CustomerList": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/CustomerOut"
+            },
+            "type": "array",
+            "title": "Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "reason",
+          "needs_upload",
+          "total",
+          "customers"
+        ],
+        "title": "CustomerList"
+      },
+      "CustomerOut": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "title": "Customer Id"
+          },
+          "first_purchase": {
+            "type": "string",
+            "format": "date",
+            "title": "First Purchase"
+          },
+          "last_purchase": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Purchase"
+          },
+          "purchases": {
+            "type": "integer",
+            "title": "Purchases"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          },
+          "segment": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "best",
+                  "regular",
+                  "new",
+                  "occasional",
+                  "slipping",
+                  "quiet"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "first_purchase",
+          "last_purchase",
+          "purchases",
+          "revenue",
+          "segment"
+        ],
+        "title": "CustomerOut"
+      },
+      "CustomerSummary": {
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array",
+            "title": "Figures"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "period",
+          "figures"
+        ],
+        "title": "CustomerSummary"
       },
       "DatasetCompleteness": {
         "properties": {
@@ -3571,6 +5332,18 @@
           "fully_costed": {
             "type": "boolean",
             "title": "Fully Costed"
+          },
+          "change": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change"
           }
         },
         "type": "object",
@@ -3583,7 +5356,8 @@
           "share",
           "gross_profit",
           "gross_margin",
-          "fully_costed"
+          "fully_costed",
+          "change"
         ],
         "title": "GroupOut"
       },
@@ -3678,6 +5452,176 @@
           "expires_at"
         ],
         "title": "InvitationSent"
+      },
+      "LapsingCustomers": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue"
+          },
+          "subscribers_left_out": {
+            "type": "integer",
+            "title": "Subscribers Left Out",
+            "default": 0
+          },
+          "customers": {
+            "items": {
+              "$ref": "#/components/schemas/LapsingOut"
+            },
+            "type": "array",
+            "title": "Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "currency",
+          "total",
+          "revenue",
+          "subscribers_left_out",
+          "customers"
+        ],
+        "title": "LapsingCustomers"
+      },
+      "LapsingOut": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "title": "Customer Id"
+          },
+          "last_purchase": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Purchase"
+          },
+          "quiet_days": {
+            "type": "integer",
+            "title": "Quiet Days"
+          },
+          "usual_gap": {
+            "type": "integer",
+            "title": "Usual Gap"
+          },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "own",
+              "segment",
+              "all"
+            ],
+            "title": "Basis"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "purchases": {
+            "type": "integer",
+            "title": "Purchases"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "last_purchase",
+          "quiet_days",
+          "usual_gap",
+          "basis",
+          "why",
+          "purchases",
+          "revenue"
+        ],
+        "title": "LapsingOut"
+      },
+      "LimitsOut": {
+        "properties": {
+          "recent_days": {
+            "type": "integer",
+            "title": "Recent Days"
+          },
+          "quiet_days": {
+            "type": "integer",
+            "title": "Quiet Days"
+          },
+          "purchases_low": {
+            "type": "integer",
+            "title": "Purchases Low"
+          },
+          "purchases_high": {
+            "type": "integer",
+            "title": "Purchases High"
+          },
+          "revenue_low": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue Low"
+          },
+          "revenue_high": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recent_days",
+          "quiet_days",
+          "purchases_low",
+          "purchases_high",
+          "revenue_low",
+          "revenue_high"
+        ],
+        "title": "LimitsOut",
+        "description": "Scores begin where these values end. Fewer days is better."
       },
       "LineOut": {
         "properties": {
@@ -4067,6 +6011,121 @@
         ],
         "title": "OverTime"
       },
+      "PairOut": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "title": "First"
+          },
+          "first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Name"
+          },
+          "second": {
+            "type": "string",
+            "title": "Second"
+          },
+          "second_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Name"
+          },
+          "together": {
+            "type": "integer",
+            "title": "Together"
+          },
+          "by_chance": {
+            "type": "string",
+            "format": "decimal",
+            "title": "By Chance"
+          },
+          "share_of_first": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Share Of First"
+          },
+          "share_of_second": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Share Of Second"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "first_name",
+          "second",
+          "second_name",
+          "together",
+          "by_chance",
+          "share_of_first",
+          "share_of_second"
+        ],
+        "title": "PairOut"
+      },
+      "Pairs": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/PairOut"
+            },
+            "type": "array",
+            "title": "Pairs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "total",
+          "pairs"
+        ],
+        "title": "Pairs"
+      },
       "People": {
         "properties": {
           "members": {
@@ -4225,6 +6284,396 @@
         ],
         "title": "Question"
       },
+      "Quote": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "cut": {
+            "type": "boolean",
+            "title": "Cut"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "text",
+          "cut",
+          "rating",
+          "scale",
+          "day"
+        ],
+        "title": "Quote"
+      },
+      "ReviewThemes": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_started",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "title": "State"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews",
+            "default": 0
+          },
+          "rating_scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating Scale"
+          },
+          "rated": {
+            "type": "integer",
+            "title": "Rated",
+            "default": 0
+          },
+          "estimated": {
+            "type": "integer",
+            "title": "Estimated",
+            "default": 0
+          },
+          "not_judged": {
+            "type": "integer",
+            "title": "Not Judged",
+            "default": 0
+          },
+          "unclear_ratings": {
+            "type": "integer",
+            "title": "Unclear Ratings",
+            "default": 0
+          },
+          "happy": {
+            "type": "integer",
+            "title": "Happy",
+            "default": 0
+          },
+          "mixed": {
+            "type": "integer",
+            "title": "Mixed",
+            "default": 0
+          },
+          "unhappy": {
+            "type": "integer",
+            "title": "Unhappy",
+            "default": 0
+          },
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "default": 0
+          },
+          "agreed": {
+            "type": "integer",
+            "title": "Agreed",
+            "default": 0
+          },
+          "unhappy_themes": {
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            },
+            "type": "array",
+            "title": "Unhappy Themes"
+          },
+          "happy_themes": {
+            "items": {
+              "$ref": "#/components/schemas/Theme"
+            },
+            "type": "array",
+            "title": "Happy Themes"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewedProduct"
+            },
+            "type": "array",
+            "title": "Products"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "state",
+          "reviews",
+          "rating_scale",
+          "rated",
+          "estimated",
+          "not_judged",
+          "unclear_ratings",
+          "happy",
+          "mixed",
+          "unhappy",
+          "compared",
+          "agreed",
+          "unhappy_themes",
+          "happy_themes",
+          "products"
+        ],
+        "title": "ReviewThemes"
+      },
+      "ReviewedProduct": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews"
+          },
+          "average_rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rating"
+          },
+          "unhappy": {
+            "type": "integer",
+            "title": "Unhappy"
+          },
+          "unhappy_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unhappy Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "name",
+          "reviews",
+          "average_rating",
+          "unhappy",
+          "unhappy_share"
+        ],
+        "title": "ReviewedProduct"
+      },
+      "RiskCustomer": {
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "title": "Customer Id"
+          },
+          "chance": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Chance"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "title": "Since"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "chance",
+          "plan",
+          "since",
+          "reasons"
+        ],
+        "title": "RiskCustomer"
+      },
+      "RiskOut": {
+        "properties": {
+          "chance": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Chance"
+          },
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "chance",
+          "horizon_days",
+          "reasons"
+        ],
+        "title": "RiskOut"
+      },
+      "RiskTest": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "subscribers": {
+            "type": "integer",
+            "title": "Subscribers"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "picked": {
+            "type": "integer",
+            "title": "Picked"
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found"
+          },
+          "found_at_random": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Found At Random"
+          },
+          "better_than_random": {
+            "type": "boolean",
+            "title": "Better Than Random"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "subscribers",
+          "cancelled",
+          "picked",
+          "found",
+          "found_at_random",
+          "better_than_random"
+        ],
+        "title": "RiskTest",
+        "description": "How the prediction did on a later period that it had not seen."
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -4314,6 +6763,157 @@
         ],
         "title": "RowErrors"
       },
+      "ScoresOut": {
+        "properties": {
+          "recency": {
+            "type": "integer",
+            "title": "Recency"
+          },
+          "frequency": {
+            "type": "integer",
+            "title": "Frequency"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "segment": {
+            "type": "string",
+            "enum": [
+              "best",
+              "regular",
+              "new",
+              "occasional",
+              "slipping",
+              "quiet"
+            ],
+            "title": "Segment"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recency",
+          "frequency",
+          "value",
+          "segment",
+          "limits"
+        ],
+        "title": "ScoresOut"
+      },
+      "SegmentOut": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "best",
+              "regular",
+              "new",
+              "occasional",
+              "slipping",
+              "quiet"
+            ],
+            "title": "Key"
+          },
+          "customers": {
+            "type": "integer",
+            "title": "Customers"
+          },
+          "share": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Share"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          },
+          "revenue_share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "customers",
+          "share",
+          "revenue",
+          "revenue_share"
+        ],
+        "title": "SegmentOut"
+      },
+      "Segments": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LimitsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SegmentOut"
+            },
+            "type": "array",
+            "title": "Segments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "currency",
+          "limits",
+          "segments"
+        ],
+        "title": "Segments"
+      },
       "SheetIn": {
         "properties": {
           "sheet": {
@@ -4350,6 +6950,104 @@
           "version"
         ],
         "title": "SourceUpload"
+      },
+      "Started": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_started",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "title": "State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "Started"
+      },
+      "SubscriptionOut": {
+        "properties": {
+          "start_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start_date",
+          "end_date",
+          "plan",
+          "price",
+          "currency"
+        ],
+        "title": "SubscriptionOut"
+      },
+      "Suggestion": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "because": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Because"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "because"
+        ],
+        "title": "Suggestion"
       },
       "Summary": {
         "properties": {
@@ -4393,6 +7091,38 @@
           "figures"
         ],
         "title": "Summary"
+      },
+      "Theme": {
+        "properties": {
+          "term": {
+            "type": "string",
+            "title": "Term"
+          },
+          "reviews": {
+            "type": "integer",
+            "title": "Reviews"
+          },
+          "share": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Share"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/Quote"
+            },
+            "type": "array",
+            "title": "Quotes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "term",
+          "reviews",
+          "share",
+          "quotes"
+        ],
+        "title": "Theme"
       },
       "UploadDetail": {
         "properties": {

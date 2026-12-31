@@ -98,6 +98,10 @@ def generate(end: date) -> Iterator[File]:
     yield "reviews", "reviews.csv", _csv(
         ["Product ID", "Rating", "Date", "Review text"], _reviews(rng, start)
     )
+    # Last, so that it does not change the files above.
+    yield "subscriptions", "candle club.csv", _csv(
+        ["Customer ID", "Start date", "End date", "Plan", "Price"], _club(rng, end, customers)
+    )
 
 
 def _sales(rng: random.Random, start: date, customers: list[tuple]) -> list[list]:
@@ -176,6 +180,30 @@ def _reviews(rng: random.Random, start: date) -> list[list]:
             rating, text = rng.choice([4, 5, 5]), rng.choice(GOOD)
         day = start + timedelta(days=rng.randrange(DAYS))
         rows.append([product[0], rating, day.isoformat(), text])
+    return rows
+
+
+def _club(rng: random.Random, end: date, customers: list[tuple]) -> list[list]:
+    """A candle by post. Most people who leave do so in their first months."""
+    rows = []
+    for ref, signup, *_ in customers:
+        if rng.random() > 0.65:
+            continue
+        joined = signup + timedelta(days=rng.randrange(45))
+        if joined > end:
+            continue
+        yearly = rng.random() < 0.25
+        left, day, months = None, joined, 0
+        while (day := day + timedelta(days=30)) <= end and left is None:
+            months += 1
+            if yearly:
+                chance = 0.3 if months % 12 == 0 else 0
+            else:
+                chance = 0.16 if months <= 3 else 0.04
+            if rng.random() < chance:
+                left = day
+        rows.append([ref, joined.isoformat(), left.isoformat() if left else "",
+                     "Yearly" if yearly else "Monthly", 4900 if yearly else 490])
     return rows
 
 

@@ -9,7 +9,7 @@ import { FigureView, WorkingProvider } from './working'
 const show = (figure: Figure, addLink?: (dataset: string) => string) =>
   render(
     <MemoryRouter>
-      <WorkingProvider ordersLink="/orders" uploadLink={(id) => `/files/${id}`} addLink={addLink}>
+      <WorkingProvider ordersLink={() => '/orders'} uploadLink={(id) => `/files/${id}`} addLink={addLink}>
         <FigureView figure={figure} />
       </WorkingProvider>
     </MemoryRouter>,

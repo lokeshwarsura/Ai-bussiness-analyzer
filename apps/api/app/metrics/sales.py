@@ -5,24 +5,38 @@ read the same set of lines, built by `_facts`, so they cannot disagree.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, Date, Select, and_, case, cast, distinct, func, select
+from sqlalchemy import (
+    ColumnElement,
+    Date,
+    Row,
+    Select,
+    and_,
+    case,
+    cast,
+    distinct,
+    func,
+    or_,
+    select,
+    true,
+)
 from sqlalchemy.orm import Session
 
 from app.analytics.minimums import MINIMUMS
 from app.core.models import CustomerOrder, OrderLine, Organisation, Product, Upload
+from app.core.numbers import money_per, ratio
 from app.metrics.figure import (
-    Comparison,
     Exclusion,
     Figure,
     PeriodOut,
     Provenance,
     SourceUpload,
+    compare,
 )
 from app.metrics.period import Period
 
@@ -47,6 +61,7 @@ class SalesFilter:
     region: str | None = None
     channel: str | None = None
     campaign: str | None = None
+    customer: str | None = None
 
     @property
     def active(self) -> bool:
@@ -158,8 +173,25 @@ def _facts(
             *_matches(CustomerOrder.region, filters.region),
             *_matches(CustomerOrder.channel, filters.channel),
             *_matches(CustomerOrder.campaign, filters.campaign),
+            *_matches(CustomerOrder.customer_ref, filters.customer),
         )
     )
+
+
+def paged(
+    db: Session, query: Select, order: Sequence[ColumnElement], limit: int, offset: int
+) -> tuple[int, Sequence[Row]]:
+    """One page of rows, and how many rows there are in all. A page past the end
+    has no row that could carry that number, so it is counted on its own."""
+    rows = db.execute(
+        query.add_columns(func.count().over().label("found"))
+        .order_by(*order)
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    if rows:
+        return rows[0].found, rows
+    return (db.scalar(select(func.count()).select_from(query.subquery())) if offset else 0), rows
 
 
 def _measures(facts: Any) -> dict[str, Any]:
@@ -204,22 +236,11 @@ def totals(db: Session, organisation: Organisation, period: Period, filters: Sal
     )
 
 
-def _divide(top: Decimal, bottom: Decimal | int, places: str) -> Decimal:
-    return (top / bottom).quantize(Decimal(places), rounding=ROUND_HALF_UP)
-
-
-def money_per(top: Decimal, bottom: Decimal | int) -> Decimal:
-    return _divide(top, bottom, "0.0001")
-
-
-def ratio(top: Decimal, bottom: Decimal | int) -> Decimal:
-    return _divide(top, bottom, "0.000001")
-
-
 # --- Figures ------------------------------------------------------------------
 
 _NO_SALES = "Upload your sales to see this."
 _SKIPPED = "Rows skipped when these files were imported (any date)"
+_COSTS_DIFFER = "Some sales have no unit cost, so the two periods are not comparable."
 _NO_COST = "None of these sales has a unit cost. Add costs to your Products or Sales upload."
 
 
@@ -265,33 +286,6 @@ def _value(metric: _Metric, found: Totals) -> Decimal | str:
     return metric.read(found)
 
 
-def _compare(
-    metric: _Metric, now: Totals, basis: Any, period: Period, before: Totals | None, data: Period
-) -> Comparison | None:
-    """None when this period has no value to compare."""
-    current = _value(metric, now)
-    if isinstance(current, str):
-        return None
-    out = {"basis": basis, "period": PeriodOut(start=period.start, end=period.end)}
-    if before is None:
-        starts = f"{data.start.day} {data.start:%b %Y}"
-        return Comparison(**out, reason=f"Your data starts on {starts}, after that period begins.")
-    earlier = _value(metric, before)
-    if isinstance(earlier, str):
-        return Comparison(**out, reason="There is nothing to compare with in that period.")
-    if metric.needs_costs and not (now.fully_costed and before.fully_costed):
-        return Comparison(
-            **out, reason="Some sales have no unit cost, so the two periods are not comparable."
-        )
-    if metric.unit == "ratio":
-        return Comparison(**out, value=earlier, change=current - earlier, change_unit="points")
-    if earlier <= 0:
-        return Comparison(
-            **out, reason="The earlier value is not above zero, so there is no growth rate."
-        )
-    return Comparison(**out, value=earlier, change=ratio(current - earlier, earlier))
-
-
 def source_uploads(db: Session, ids: frozenset[uuid.UUID]) -> tuple[list[SourceUpload], int]:
     """The uploads behind a figure, and how many of their rows were skipped."""
     if not ids:
@@ -304,6 +298,28 @@ def source_uploads(db: Session, ids: frozenset[uuid.UUID]) -> tuple[list[SourceU
         ],
         sum(item.rejected_count or 0 for item in uploads),
     )
+
+
+def other_currencies(
+    db: Session, organisation: Organisation, period: Period, filters: SalesFilter
+) -> list[Exclusion]:
+    foreign = _facts(organisation, period, filters, other_currencies=True).subquery()
+    count = db.scalar(select(func.count()).select_from(foreign))
+    reason = f"Order lines in a currency other than {organisation.currency}"
+    return [Exclusion(reason=reason, count=count)] if count else []
+
+
+def line_sources(
+    db: Session, organisation: Organisation, period: Period
+) -> tuple[list[SourceUpload], list[Exclusion]]:
+    """The files behind all order lines of a period, and the rows left out."""
+    facts = _facts(organisation, period, SalesFilter()).subquery()
+    found = db.execute(select(facts.c.upload_id, facts.c.order_upload_id).distinct()).all()
+    uploads, skipped = source_uploads(db, frozenset(id_ for row in found for id_ in row))
+    return uploads, [
+        *([Exclusion(reason=_SKIPPED, count=skipped)] if skipped else []),
+        *other_currencies(db, organisation, period, SalesFilter()),
+    ]
 
 
 def summary(
@@ -345,17 +361,7 @@ def summary(
         needs_costs: source_uploads(db, used | found.cost_uploads if needs_costs else used)
         for needs_costs in (False, True)
     }
-    foreign_facts = _facts(organisation, period, filters, other_currencies=True).subquery()
-    foreign = db.scalar(select(func.count()).select_from(foreign_facts))
-
-    excluded = []
-    if foreign:
-        excluded.append(
-            Exclusion(
-                reason=f"Order lines in a currency other than {organisation.currency}",
-                count=foreign,
-            )
-        )
+    excluded = other_currencies(db, organisation, period, filters)
     no_cost = found.lines - found.covered_lines
 
     earlier: list[tuple[str, Period, Totals | None]] = []
@@ -370,7 +376,20 @@ def summary(
         value = _value(metric, found)
         missing = isinstance(value, str)
         comparisons = [
-            _compare(metric, found, basis, other, before, data) for basis, other, before in earlier
+            compare(
+                metric.unit,
+                value,
+                basis,
+                other,
+                before and _value(metric, before),
+                data,
+                _COSTS_DIFFER
+                if metric.needs_costs
+                and before
+                and not (found.fully_costed and before.fully_costed)
+                else None,
+            )
+            for basis, other, before in earlier
         ]
         costs_left_out = metric.needs_costs and no_cost > 0
         uploads, skipped = sources[metric.needs_costs]
@@ -496,6 +515,20 @@ class Group:
     gross_profit: Decimal | None
     gross_margin: Decimal | None
     fully_costed: bool
+    # On the period before. None when there is nothing to compare with.
+    change: Decimal | None = None
+
+
+GroupSort = Literal["revenue", "profit", "lowest_margin", "quantity"]
+
+
+def _escaped(text: str) -> str:
+    """For ILIKE: % and _ in what somebody typed are ordinary characters."""
+    return "".join(f"\\{letter}" if letter in "\\%_" else letter for letter in text)
+
+
+def contains(text: str, *columns: Any) -> ColumnElement:
+    return or_(*(column.ilike(f"%{_escaped(text)}%", escape="\\") for column in columns))
 
 
 def breakdown(
@@ -506,28 +539,59 @@ def breakdown(
     dimension: Dimension,
     limit: int,
     offset: int,
+    search: str | None = None,
+    sort: GroupSort = "revenue",
+    data: Period | None = None,
 ) -> tuple[int, list[Group]]:
-    """Groups by revenue. Rows without a value form their own group, so the
-    groups always add up to the total."""
+    """Rows without a value form their own group, so the groups always add up to
+    the total. Shares are of that total, also when a search hides some groups.
+    With `data`, each group gets its change on the period before."""
     facts = _facts(organisation, period, filters).subquery()
     key = facts.c[dimension]
     measures = _measures(facts)
     name = func.max(facts.c.product_name) if dimension == "product" else func.max(key)
-    revenue = measures["revenue"]
-    rows = db.execute(
+    grouped = (
         select(
             key.label("key"),
             name.label("name"),
             func.sum(facts.c.quantity).label("quantity"),
             *(column.label(label) for label, column in measures.items()),
-            func.count().over().label("groups"),
-            func.sum(revenue).over().label("total"),
+            func.sum(measures["revenue"]).over().label("total"),
         )
         .group_by(key)
-        .order_by(revenue.desc(), key.asc().nulls_last())
-        .limit(limit)
-        .offset(offset)
-    ).all()
+        .subquery()
+    )
+    margin = case(
+        (grouped.c.covered_revenue > 0, grouped.c.gross_profit / grouped.c.covered_revenue)
+    )
+    costed = case((grouped.c.covered_lines > 0, grouped.c.gross_profit))
+    order = {
+        "revenue": grouped.c.revenue.desc(),
+        "profit": costed.desc().nulls_last(),
+        "lowest_margin": margin.asc().nulls_last(),
+        "quantity": grouped.c.quantity.desc(),
+    }[sort]
+    found, rows = paged(
+        db,
+        select(grouped).where(
+            contains(search, grouped.c.key, grouped.c.name) if search else true()
+        ),
+        [order, grouped.c.revenue.desc(), grouped.c.key.asc().nulls_last()],
+        limit,
+        offset,
+    )
+    before: dict[str | None, Decimal] = {}
+    if data and period.previous().start >= data.start:
+        earlier = _facts(organisation, period.previous(), filters).subquery()
+        column = earlier.c[dimension]
+        keys = [row.key for row in rows]
+        before = dict(
+            db.execute(
+                select(column, func.sum(earlier.c.amount))
+                .where(or_(column.in_(keys), column.is_(None)))
+                .group_by(column)
+            ).all()
+        )
     groups = [
         Group(
             key=row.key,
@@ -543,10 +607,15 @@ def breakdown(
                 else None
             ),
             fully_costed=row.covered_lines == row.lines,
+            change=(
+                ratio(row.revenue - before[row.key], before[row.key])
+                if before.get(row.key, 0) > 0
+                else None
+            ),
         )
         for row in rows
     ]
-    return (rows[0].groups if rows else 0), groups
+    return found, groups
 
 
 def filter_values(
@@ -597,19 +666,14 @@ def orders(
         facts.c.region,
         facts.c.channel,
     ]
-    rows = db.execute(
-        select(
-            *keys,
-            func.count().label("lines"),
-            revenue.label("revenue"),
-            func.count().over().label("found"),
-        )
-        .group_by(*keys)
-        .order_by(*order_by)
-        .limit(limit)
-        .offset(offset)
-    ).all()
-    return (rows[0].found if rows else 0), [
+    found, rows = paged(
+        db,
+        select(*keys, func.count().label("lines"), revenue.label("revenue")).group_by(*keys),
+        order_by,
+        limit,
+        offset,
+    )
+    return found, [
         OrderRow(
             order_id=row.order_ref,
             order_date=row.order_date,

@@ -12,6 +12,7 @@ from sqlalchemy import case, delete, func, select
 from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session
 
+from app.analytics import runs
 from app.auth.identity import signed_in
 from app.core import audit
 from app.core.config import get_settings
@@ -348,6 +349,8 @@ def undo_import(upload_id: uuid.UUID, context: Analyst) -> UploadDetail:
         upload_id=str(upload.id),
         filename=upload.filename,
     )
+    db.flush()
+    runs.refresh(db, context.organisation.id)
     db.commit()
     db.refresh(upload)
     return _detail(db, upload)

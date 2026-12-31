@@ -1,25 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { canImport, companyPath, useCompany } from '../../app/company'
+import { useCompany } from '../../app/company'
+import { Reason, Share } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
 import { count, money, percent } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
-import { FILTER_LABELS } from '../../lib/scope'
-import type { FilterName, Scope } from '../../lib/scope'
+import { DIMENSIONS, FILTER_LABELS } from '../../lib/scope'
+import type { Scope } from '../../lib/scope'
 
 const SIZE = 10
-const ORDER: FilterName[] = ['product', 'category', 'region', 'channel', 'campaign']
 
 export function BreakdownPanel({ scope }: { scope: Scope }) {
   const company = useCompany()
-  const by = ORDER.find((name) => name === scope.params.get('by')) ?? 'product'
+  const by = DIMENSIONS.find((name) => name === scope.params.get('by')) ?? 'product'
   const page = Math.max(1, Number(scope.params.get('groups')) || 1)
   const breakdown = useQuery(
     metrics.breakdown(company.id, by, { ...scope.query, limit: SIZE, offset: (page - 1) * SIZE }),
   )
   const { data } = breakdown
-  const missing = data?.needs_upload
 
   return (
     <Panel
@@ -27,8 +25,12 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
       aside={
         <label className="inline-field">
           Group by
-          <select value={by} onChange={(event) => scope.change({ by: event.target.value })}>
-            {ORDER.map((name) => (
+          <select
+            name="by"
+            value={by}
+            onChange={(event) => scope.change({ by: event.target.value })}
+          >
+            {DIMENSIONS.map((name) => (
               <option key={name} value={name}>
                 {FILTER_LABELS[name]}
               </option>
@@ -41,14 +43,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
       {breakdown.isError && (
         <ErrorBox error={breakdown.error} retry={() => void breakdown.refetch()} />
       )}
-      {data?.reason && (
-        <p className="panel-body soft">
-          {data.reason}{' '}
-          {missing && canImport(company) && (
-            <Link to={companyPath(company, `/data/new?dataset=${missing}`)}>Add {missing}</Link>
-          )}
-        </p>
-      )}
+      {data && <Reason reason={data.reason} needs={data.needs_upload} />}
       {data && data.groups.length > 0 && (
         <div className={breakdown.isPlaceholderData ? 'table-wrap old' : 'table-wrap'}>
           <table>
@@ -91,15 +86,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
                   </th>
                   <td className="number">{money(group.revenue, data.currency)}</td>
                   <td className="share">
-                    {group.share ? percent(group.share) : 'Not available'}
-                    <span className="share-track">
-                      <span
-                        className="share-bar"
-                        style={{
-                          width: `${Math.min(100, Math.max(0, Number(group.share) * 100))}%`,
-                        }}
-                      />
-                    </span>
+                    <Share value={group.share} />
                   </td>
                   <td className="number">{count(group.orders)}</td>
                   <td className="number">{count(group.quantity)}</td>
@@ -123,7 +110,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
           label={`Pages of revenue by ${by}`}
           page={page}
           size={SIZE}
-          total={data.groups.length > 0 ? data.total : 0}
+          total={data.reason ? 0 : data.total}
           turn={(next) => scope.change({ groups: String(next) })}
         />
       )}

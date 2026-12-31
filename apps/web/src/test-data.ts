@@ -95,6 +95,147 @@ const order: Schemas['OrderOut'] = {
   revenue: '1250.5',
 }
 
+const origin = { reason: null, needs_upload: null, provenance: revenue.provenance }
+
+export const segments: Schemas['Segments'] = {
+  ...origin,
+  currency: 'INR',
+  limits: {
+    recent_days: 45,
+    quiet_days: 120,
+    purchases_low: 1,
+    purchases_high: 3,
+    revenue_low: '1500',
+    revenue_high: '9000',
+  },
+  segments: [
+    { key: 'best', customers: 20, share: '0.2', revenue: '60000', revenue_share: '0.6' },
+    { key: 'slipping', customers: 80, share: '0.8', revenue: '40000', revenue_share: '0.4' },
+  ],
+}
+
+export const lapsed: Schemas['LapsingOut'] = {
+  customer_id: 'C1',
+  last_purchase: '2026-01-04',
+  quiet_days: 86,
+  usual_gap: 30,
+  basis: 'own',
+  why: 'No purchase for 86 days. Their longest gap between purchases was 30 days.',
+  purchases: 5,
+  revenue: '9100',
+}
+
+export const subscribers: Figure = {
+  ...revenue,
+  key: 'subscribers',
+  label: 'Subscribers',
+  unit: 'count',
+  currency: null,
+  value: '349',
+  provenance: { ...revenue.provenance, record_name: 'subscriptions' },
+}
+
+export const churn: Schemas['Churn'] = {
+  known_until: march.end,
+  figures: [subscribers],
+  months: [{ month: march.start, subscribers: 340, cancelled: 17, rate: '0.05' }],
+}
+
+export const risk: Schemas['ChurnRisk'] = {
+  ...origin,
+  state: 'ready',
+  as_of: march.end,
+  horizon_days: 90,
+  test: {
+    start: '2025-12-31',
+    end: march.end,
+    subscribers: 349,
+    cancelled: 46,
+    picked: 35,
+    found: 15,
+    found_at_random: '4.6',
+    better_than_random: true,
+  },
+  already_ending: 2,
+  total: 1,
+  customers: [
+    {
+      customer_id: 'C1',
+      chance: '0.52',
+      plan: 'Monthly',
+      since: '2026-03-01',
+      reasons: ['Subscribed for 30 days, shorter than most.'],
+    },
+  ],
+}
+
+export const customer: Schemas['CustomerDetail'] = {
+  customer_id: 'C1',
+  currency: 'INR',
+  until: march.end,
+  signup_date: '2025-06-01',
+  region: 'North',
+  segment_in_file: 'Trade',
+  orders: 6,
+  purchases: 5,
+  first_purchase: '2025-06-03',
+  last_purchase: '2026-01-04',
+  revenue: '9100',
+  orders_in_other_currencies: 0,
+  scores: { recency: 2, frequency: 3, value: 3, segment: 'regular', limits: segments.limits! },
+  no_scores_reason: null,
+  gap: lapsed,
+  lapsing: true,
+  subscribed: false,
+  subscriptions: [],
+  risk: null,
+  suggestion: { title: 'Contact them personally', because: [lapsed.why] },
+}
+
+export const reviews: Schemas['ReviewThemes'] = {
+  ...origin,
+  state: 'ready',
+  reviews: 100,
+  rating_scale: 5,
+  rated: 90,
+  estimated: 8,
+  not_judged: 2,
+  unclear_ratings: 0,
+  happy: 70,
+  mixed: 18,
+  unhappy: 10,
+  compared: 80,
+  agreed: 64,
+  unhappy_themes: [
+    {
+      term: 'arrived chipped',
+      reviews: 4,
+      share: '0.4',
+      quotes: [
+        {
+          product: 'TEA',
+          text: 'It arrived chipped.',
+          cut: false,
+          rating: '1',
+          scale: 5,
+          day: '2026-03-02',
+        },
+      ],
+    },
+  ],
+  happy_themes: [],
+  products: [
+    {
+      product: 'TEA',
+      name: 'Assam tea',
+      reviews: 100,
+      average_rating: '4.21',
+      unhappy: 10,
+      unhappy_share: '0.102',
+    },
+  ],
+}
+
 const replies = {
   '/me': (company: Company): Schemas['Me'] => ({
     id: 'person',
@@ -129,6 +270,7 @@ const replies = {
         gross_profit: null,
         gross_margin: null,
         fully_costed: false,
+        change: null,
       },
     ],
     reason: null,
@@ -162,6 +304,65 @@ const replies = {
       },
     ],
   }),
+  '/customers/summary': (): Schemas['CustomerSummary'] => ({
+    data: march,
+    period: march,
+    figures: [
+      { ...revenue, key: 'customers', label: 'Customers', unit: 'count', currency: null, value: '100' },
+    ],
+  }),
+  '/customers/segments': (): Schemas['Segments'] => segments,
+  '/customers/list': (): Schemas['CustomerList'] => ({
+    currency: 'INR',
+    reason: null,
+    needs_upload: null,
+    total: 1,
+    customers: [
+      {
+        customer_id: 'C1',
+        first_purchase: '2025-06-03',
+        last_purchase: '2026-01-04',
+        purchases: 5,
+        revenue: '9100',
+        segment: 'regular',
+      },
+    ],
+  }),
+  '/customers/lapsing': (): Schemas['LapsingCustomers'] => ({
+    ...origin,
+    currency: 'INR',
+    total: 1,
+    revenue: '9100',
+    subscribers_left_out: 3,
+    customers: [lapsed],
+  }),
+  '/customers/cohorts': (): Schemas['Cohorts'] => ({
+    ...origin,
+    windows: [30, 90],
+    months: [{ month: march.start, customers: 40, came_back: ['0.25', null] }],
+  }),
+  '/customers/churn': (): Schemas['Churn'] => churn,
+  '/customers/customer': (): Schemas['CustomerDetail'] => customer,
+  '/analyses/churn-risk': (): Schemas['ChurnRisk'] => risk,
+  '/analyses/pairs': (): Schemas['Pairs'] => ({
+    ...origin,
+    total: 1,
+    pairs: [
+      {
+        first: 'MUG',
+        first_name: 'Stoneware mug',
+        second: 'TEA',
+        second_name: 'Assam tea',
+        together: 300,
+        by_chance: '160.2',
+        share_of_first: '0.75',
+        share_of_second: '0.748130',
+      },
+    ],
+  }),
+  '/analyses/reviews': (): Schemas['ReviewThemes'] => reviews,
+  '/analyses/churn_risk/start': (): Schemas['Started'] => ({ state: 'waiting' }),
+  '/analyses/review_themes/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/metrics/attention': (): Schemas['AttentionItem'][] => [],
   '/completeness': (): Schemas['DatasetCompleteness'][] => [
     {

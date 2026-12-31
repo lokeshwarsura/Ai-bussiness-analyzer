@@ -9,7 +9,15 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router'
-import { FileSpreadsheet, LayoutDashboard, LogOut, ReceiptText, Settings } from 'lucide-react'
+import {
+  FileSpreadsheet,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  ReceiptText,
+  Settings,
+  Users,
+} from 'lucide-react'
 import { Button, Empty, ErrorBox, Loading } from '../components/basics'
 import { keepPeriod } from '../lib/scope'
 import { auth } from '../lib/session'
@@ -19,6 +27,8 @@ import { useSession } from './session'
 const SCREENS = [
   { path: '', name: 'Overview', icon: LayoutDashboard, period: true },
   { path: '/sales', name: 'Sales', icon: ReceiptText, period: true },
+  { path: '/customers', name: 'Customers', icon: Users, period: true },
+  { path: '/products', name: 'Products', icon: Package, period: true },
   { path: '/data', name: 'Data', icon: FileSpreadsheet, period: false },
   { path: '/settings', name: 'Settings', icon: Settings, period: false },
 ]

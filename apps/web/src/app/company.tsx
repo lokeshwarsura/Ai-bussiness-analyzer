@@ -28,3 +28,6 @@ export const ROLES: Record<Role, { name: string; can: string }> = {
 }
 
 export const companyPath = (company: { id: string }, rest = '') => `/c/${company.id}${rest}`
+
+export const customerPath = (company: { id: string }, id: string) =>
+  companyPath(company, `/customers/customer?id=${encodeURIComponent(id)}`)

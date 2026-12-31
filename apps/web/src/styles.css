@@ -571,11 +571,11 @@ legend {
   vertical-align: -0.15em;
 }
 
-.change-up svg {
+.change-better svg {
   color: var(--good);
 }
 
-.change-down svg {
+.change-worse svg {
   color: var(--bad);
 }
 
@@ -587,14 +587,16 @@ legend {
 }
 
 .strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1px;
   overflow: hidden;
   background: var(--line);
 }
 
+/* A last row with fewer figures fills its row, so there is never an empty cell. */
 .strip > .figure {
+  flex: 1 1 11rem;
   padding: 1rem 1.25rem 1.125rem;
   background: var(--panel);
 }
@@ -728,6 +730,11 @@ tbody th {
   font-weight: 500;
 }
 
+/* Names of products, and segments with their rule, which are long. */
+.long-name {
+  min-width: 8.5rem;
+}
+
 .number {
   text-align: right;
   white-space: nowrap;
@@ -742,6 +749,7 @@ tbody th {
 }
 
 .link-button {
+  min-height: 1.5rem;
   padding: 0;
   border: 0;
   background: none;
@@ -786,6 +794,75 @@ tbody th {
 .pager p {
   margin-right: auto;
   color: var(--ink-soft);
+}
+
+/* The darker a cell, the larger its share. The number stays readable on it. */
+.heat {
+  background: color-mix(in srgb, var(--accent) calc(var(--share) * 34%), transparent);
+}
+
+.panel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.search {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0 1.25rem 1rem;
+}
+
+.search > .field {
+  flex: 0 1 20rem;
+}
+
+.reasons {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.bad {
+  color: var(--bad);
+}
+
+/* What reviews say */
+.themes > li {
+  padding: 0.85rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.themes strong {
+  font-weight: 600;
+}
+
+.themes blockquote {
+  margin: 0.4rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.panel-sub {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.by-product {
+  border-top: 1px solid var(--line);
+}
+
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+}
+
+.split > :first-child {
+  border-right: 1px solid var(--line);
 }
 
 /* Lists with an action at the end */
@@ -1024,8 +1101,14 @@ tbody th {
 /* Tablet and phone */
 @media (max-width: 62rem) {
   .lead,
-  .pair {
+  .pair,
+  .split {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split > :first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 }
 

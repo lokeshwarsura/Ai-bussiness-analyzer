@@ -96,6 +96,15 @@ type PagerProps = {
 
 export function Pager({ label, page, size, total, turn }: PagerProps) {
   const last = Math.max(1, Math.ceil(total / size))
+  // From an old address, or after rows were removed.
+  if (page > last && total > 0) {
+    return (
+      <nav className="pager" aria-label={label}>
+        <p>There is no page {count(page)}.</p>
+        <Button onClick={() => turn(last)}>Go to the last page</Button>
+      </nav>
+    )
+  }
   if (last === 1) return null
   const first = (page - 1) * size + 1
   return (

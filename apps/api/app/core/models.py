@@ -124,6 +124,24 @@ class Job(Base):
     finished_at: Mapped[datetime | None]
 
 
+class AnalysisRun(Base):
+    """One result of an analysis, and the imports it was worked out from."""
+
+    __tablename__ = "analysis_run"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = _organisation()
+    kind: Mapped[str]
+    status: Mapped[str]
+    inputs: Mapped[list[Any]]
+    result: Mapped[dict[str, Any] | None]
+    failure: Mapped[str | None]
+    # The clock, not the start of the transaction: a demo company imports all of
+    # its files in one, and the newest run must be the newest.
+    created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    finished_at: Mapped[datetime | None]
+
+
 # --- Imports ------------------------------------------------------------------
 
 

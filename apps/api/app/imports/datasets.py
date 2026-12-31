@@ -36,7 +36,7 @@ SALES = Dataset(
     key="sales",
     label="Sales",
     description="One row for each line of an order.",
-    unlocks=("Overview", "Sales"),
+    unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
     one_of=(("line_number", "product"),),
     fields=(
         Field(
@@ -223,7 +223,7 @@ SUBSCRIPTIONS = Dataset(
     key="subscriptions",
     label="Subscriptions",
     description="One row for each subscription, including ended ones.",
-    unlocks=("Churn (coming in a later release)",),
+    unlocks=("Churn", "Who may cancel next"),
     fields=(
         Field(
             "customer_id",
@@ -288,7 +288,7 @@ REVIEWS = Dataset(
     key="reviews",
     label="Reviews",
     description="One row for each customer review.",
-    unlocks=("Review themes (coming in a later release)",),
+    unlocks=("Review themes",),
     fields=(
         Field(
             "product",

@@ -544,6 +544,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/customers/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Customer Summary */
+        get: operations["read_customer_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/segments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Segments */
+        get: operations["read_segments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Customers */
+        get: operations["list_customers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/lapsing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Lapsing */
+        get: operations["read_lapsing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/cohorts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Cohorts */
+        get: operations["read_cohorts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/churn": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Churn
+         * @description Always the latest full months. Subscriptions have their own last day, and
+         *     a company may have subscriptions and no sales.
+         */
+        get: operations["read_churn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/customers/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Customer */
+        get: operations["read_customer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/analyses/pairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Pairs */
+        get: operations["read_pairs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/analyses/churn-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Churn Risk */
+        get: operations["read_churn_risk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/analyses/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Reviews */
+        get: operations["read_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/analyses/{kind}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Analysis
+         * @description Again after a failure, or for data from before this analysis existed.
+         */
+        post: operations["start_analysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -658,6 +852,86 @@ export interface components {
             /** Decimal Mark */
             decimal_mark?: ("." | ",") | null;
         };
+        /** Churn */
+        Churn: {
+            /** Known Until */
+            known_until: string | null;
+            /** Figures */
+            figures: components["schemas"]["Figure"][];
+            /** Months */
+            months: components["schemas"]["ChurnMonthOut"][];
+        };
+        /** ChurnMonthOut */
+        ChurnMonthOut: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Subscribers */
+            subscribers: number;
+            /** Cancelled */
+            cancelled: number;
+            /**
+             * Rate
+             * Format: decimal
+             */
+            rate: string;
+        };
+        /** ChurnRisk */
+        ChurnRisk: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+            /** As Of */
+            as_of: string | null;
+            /** Horizon Days */
+            horizon_days: number | null;
+            test: components["schemas"]["RiskTest"] | null;
+            /**
+             * Already Ending
+             * @default 0
+             */
+            already_ending: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Customers */
+            customers: components["schemas"]["RiskCustomer"][];
+        };
+        /** CohortOut */
+        CohortOut: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Customers */
+            customers: number;
+            /** Came Back */
+            came_back: (string | null)[];
+        };
+        /** Cohorts */
+        Cohorts: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /** Windows */
+            windows: number[];
+            /** Months */
+            months: components["schemas"]["CohortOut"][];
+        };
         /** CommitIn */
         CommitIn: {
             /**
@@ -716,6 +990,92 @@ export interface components {
             change_unit: "ratio" | "points";
             /** Reason */
             reason?: string | null;
+        };
+        /** CustomerDetail */
+        CustomerDetail: {
+            /** Customer Id */
+            customer_id: string;
+            /** Currency */
+            currency: string;
+            /** Until */
+            until: string | null;
+            /** Signup Date */
+            signup_date: string | null;
+            /** Region */
+            region: string | null;
+            /** Segment In File */
+            segment_in_file: string | null;
+            /** Orders */
+            orders: number;
+            /** Purchases */
+            purchases: number;
+            /** First Purchase */
+            first_purchase: string | null;
+            /** Last Purchase */
+            last_purchase: string | null;
+            /** Revenue */
+            revenue: string | null;
+            /** Orders In Other Currencies */
+            orders_in_other_currencies: number;
+            scores: components["schemas"]["ScoresOut"] | null;
+            /** No Scores Reason */
+            no_scores_reason: string | null;
+            gap: components["schemas"]["LapsingOut"] | null;
+            /** Lapsing */
+            lapsing: boolean;
+            /** Subscribed */
+            subscribed: boolean;
+            /** Subscriptions */
+            subscriptions: components["schemas"]["SubscriptionOut"][];
+            risk: components["schemas"]["RiskOut"] | null;
+            suggestion: components["schemas"]["Suggestion"] | null;
+        };
+        /** CustomerList */
+        CustomerList: {
+            /** Currency */
+            currency: string;
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Customers */
+            customers: components["schemas"]["CustomerOut"][];
+        };
+        /** CustomerOut */
+        CustomerOut: {
+            /** Customer Id */
+            customer_id: string;
+            /**
+             * First Purchase
+             * Format: date
+             */
+            first_purchase: string;
+            /**
+             * Last Purchase
+             * Format: date
+             */
+            last_purchase: string;
+            /** Purchases */
+            purchases: number;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+            /** Segment */
+            segment: ("best" | "regular" | "new" | "occasional" | "slipping" | "quiet") | null;
+        };
+        /** CustomerSummary */
+        CustomerSummary: {
+            data: components["schemas"]["PeriodOut"] | null;
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Figures */
+            figures: components["schemas"]["Figure"][];
         };
         /** DatasetCompleteness */
         DatasetCompleteness: {
@@ -848,6 +1208,8 @@ export interface components {
             gross_margin: string | null;
             /** Fully Costed */
             fully_costed: boolean;
+            /** Change */
+            change: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -891,6 +1253,82 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /** LapsingCustomers */
+        LapsingCustomers: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /** Currency */
+            currency: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Revenue */
+            revenue: string | null;
+            /**
+             * Subscribers Left Out
+             * @default 0
+             */
+            subscribers_left_out: number;
+            /** Customers */
+            customers: components["schemas"]["LapsingOut"][];
+        };
+        /** LapsingOut */
+        LapsingOut: {
+            /** Customer Id */
+            customer_id: string;
+            /**
+             * Last Purchase
+             * Format: date
+             */
+            last_purchase: string;
+            /** Quiet Days */
+            quiet_days: number;
+            /** Usual Gap */
+            usual_gap: number;
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "own" | "segment" | "all";
+            /** Why */
+            why: string;
+            /** Purchases */
+            purchases: number;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+        };
+        /**
+         * LimitsOut
+         * @description Scores begin where these values end. Fewer days is better.
+         */
+        LimitsOut: {
+            /** Recent Days */
+            recent_days: number;
+            /** Quiet Days */
+            quiet_days: number;
+            /** Purchases Low */
+            purchases_low: number;
+            /** Purchases High */
+            purchases_high: number;
+            /**
+             * Revenue Low
+             * Format: decimal
+             */
+            revenue_low: string;
+            /**
+             * Revenue High
+             * Format: decimal
+             */
+            revenue_high: string;
         };
         /** LineOut */
         LineOut: {
@@ -1020,6 +1458,49 @@ export interface components {
             /** Buckets */
             buckets: components["schemas"]["BucketOut"][];
         };
+        /** PairOut */
+        PairOut: {
+            /** First */
+            first: string;
+            /** First Name */
+            first_name: string | null;
+            /** Second */
+            second: string;
+            /** Second Name */
+            second_name: string | null;
+            /** Together */
+            together: number;
+            /**
+             * By Chance
+             * Format: decimal
+             */
+            by_chance: string;
+            /**
+             * Share Of First
+             * Format: decimal
+             */
+            share_of_first: string;
+            /**
+             * Share Of Second
+             * Format: decimal
+             */
+            share_of_second: string;
+        };
+        /** Pairs */
+        Pairs: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Pairs */
+            pairs: components["schemas"]["PairOut"][];
+        };
         /** People */
         People: {
             /** Members */
@@ -1083,6 +1564,169 @@ export interface components {
             /** Options */
             options: components["schemas"]["Answer"][];
         };
+        /** Quote */
+        Quote: {
+            /** Product */
+            product: string;
+            /** Text */
+            text: string;
+            /** Cut */
+            cut: boolean;
+            /** Rating */
+            rating: string | null;
+            /** Scale */
+            scale: number | null;
+            /** Day */
+            day: string | null;
+        };
+        /** ReviewThemes */
+        ReviewThemes: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+            /**
+             * Reviews
+             * @default 0
+             */
+            reviews: number;
+            /** Rating Scale */
+            rating_scale: number | null;
+            /**
+             * Rated
+             * @default 0
+             */
+            rated: number;
+            /**
+             * Estimated
+             * @default 0
+             */
+            estimated: number;
+            /**
+             * Not Judged
+             * @default 0
+             */
+            not_judged: number;
+            /**
+             * Unclear Ratings
+             * @default 0
+             */
+            unclear_ratings: number;
+            /**
+             * Happy
+             * @default 0
+             */
+            happy: number;
+            /**
+             * Mixed
+             * @default 0
+             */
+            mixed: number;
+            /**
+             * Unhappy
+             * @default 0
+             */
+            unhappy: number;
+            /**
+             * Compared
+             * @default 0
+             */
+            compared: number;
+            /**
+             * Agreed
+             * @default 0
+             */
+            agreed: number;
+            /** Unhappy Themes */
+            unhappy_themes: components["schemas"]["Theme"][];
+            /** Happy Themes */
+            happy_themes: components["schemas"]["Theme"][];
+            /** Products */
+            products: components["schemas"]["ReviewedProduct"][];
+        };
+        /** ReviewedProduct */
+        ReviewedProduct: {
+            /** Product */
+            product: string;
+            /** Name */
+            name: string | null;
+            /** Reviews */
+            reviews: number;
+            /** Average Rating */
+            average_rating: string | null;
+            /** Unhappy */
+            unhappy: number;
+            /** Unhappy Share */
+            unhappy_share: string | null;
+        };
+        /** RiskCustomer */
+        RiskCustomer: {
+            /** Customer Id */
+            customer_id: string;
+            /**
+             * Chance
+             * Format: decimal
+             */
+            chance: string;
+            /** Plan */
+            plan: string | null;
+            /**
+             * Since
+             * Format: date
+             */
+            since: string;
+            /** Reasons */
+            reasons: string[];
+        };
+        /** RiskOut */
+        RiskOut: {
+            /**
+             * Chance
+             * Format: decimal
+             */
+            chance: string;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Reasons */
+            reasons: string[];
+        };
+        /**
+         * RiskTest
+         * @description How the prediction did on a later period that it had not seen.
+         */
+        RiskTest: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Subscribers */
+            subscribers: number;
+            /** Cancelled */
+            cancelled: number;
+            /** Picked */
+            picked: number;
+            /** Found */
+            found: number;
+            /**
+             * Found At Random
+             * Format: decimal
+             */
+            found_at_random: string;
+            /** Better Than Random */
+            better_than_random: boolean;
+        };
         /**
          * Role
          * @enum {string}
@@ -1112,6 +1756,56 @@ export interface components {
             /** Items */
             items: components["schemas"]["RowErrorOut"][];
         };
+        /** ScoresOut */
+        ScoresOut: {
+            /** Recency */
+            recency: number;
+            /** Frequency */
+            frequency: number;
+            /** Value */
+            value: number;
+            /**
+             * Segment
+             * @enum {string}
+             */
+            segment: "best" | "regular" | "new" | "occasional" | "slipping" | "quiet";
+            limits: components["schemas"]["LimitsOut"];
+        };
+        /** SegmentOut */
+        SegmentOut: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "best" | "regular" | "new" | "occasional" | "slipping" | "quiet";
+            /** Customers */
+            customers: number;
+            /**
+             * Share
+             * Format: decimal
+             */
+            share: string;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+            /** Revenue Share */
+            revenue_share: string | null;
+        };
+        /** Segments */
+        Segments: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /** Currency */
+            currency: string;
+            limits: components["schemas"]["LimitsOut"] | null;
+            /** Segments */
+            segments: components["schemas"]["SegmentOut"][];
+        };
         /** SheetIn */
         SheetIn: {
             /** Sheet */
@@ -1129,6 +1823,37 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** Started */
+        Started: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+        };
+        /** SubscriptionOut */
+        SubscriptionOut: {
+            /**
+             * Start Date
+             * Format: date
+             */
+            start_date: string;
+            /** End Date */
+            end_date: string | null;
+            /** Plan */
+            plan: string | null;
+            /** Price */
+            price: string | null;
+            /** Currency */
+            currency: string;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /** Title */
+            title: string;
+            /** Because */
+            because: string[];
+        };
         /** Summary */
         Summary: {
             /** Currency */
@@ -1137,6 +1862,20 @@ export interface components {
             period: components["schemas"]["PeriodOut"] | null;
             /** Figures */
             figures: components["schemas"]["Figure"][];
+        };
+        /** Theme */
+        Theme: {
+            /** Term */
+            term: string;
+            /** Reviews */
+            reviews: number;
+            /**
+             * Share
+             * Format: decimal
+             */
+            share: string;
+            /** Quotes */
+            quotes: components["schemas"]["Quote"][];
         };
         /** UploadDetail */
         UploadDetail: {
@@ -2121,14 +2860,15 @@ export interface operations {
     read_summary: {
         parameters: {
             query?: {
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2161,14 +2901,15 @@ export interface operations {
     read_over_time: {
         parameters: {
             query?: {
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2203,14 +2944,17 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
+                search?: string | null;
+                sort?: "revenue" | "profit" | "lowest_margin" | "quantity";
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2244,14 +2988,15 @@ export interface operations {
     read_filters: {
         parameters: {
             query?: {
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2287,14 +3032,15 @@ export interface operations {
                 sort?: "newest" | "largest";
                 limit?: number;
                 offset?: number;
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2360,14 +3106,15 @@ export interface operations {
     read_attention: {
         parameters: {
             query?: {
-                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
-                start?: string | null;
-                end?: string | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
             };
             header?: never;
             path: {
@@ -2384,6 +3131,387 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttentionItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_customer_summary: {
+        parameters: {
+            query?: {
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_segments: {
+        parameters: {
+            query?: {
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Segments"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_customers: {
+        parameters: {
+            query?: {
+                segment?: ("best" | "regular" | "new" | "occasional" | "slipping" | "quiet") | null;
+                search?: string | null;
+                sort?: "revenue" | "recent" | "purchases";
+                limit?: number;
+                offset?: number;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_lapsing: {
+        parameters: {
+            query?: {
+                sort?: "revenue" | "recent";
+                limit?: number;
+                offset?: number;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LapsingCustomers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_cohorts: {
+        parameters: {
+            query?: {
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cohorts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_churn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Churn"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_customer: {
+        parameters: {
+            query: {
+                customer_id: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_pairs: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Pairs"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_churn_risk: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChurnRisk"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_reviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewThemes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_analysis: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "churn_risk" | "review_themes";
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Started"];
                 };
             };
             /** @description Validation Error */

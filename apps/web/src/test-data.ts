@@ -742,7 +742,11 @@ const replies = {
   '/activity': (): Schemas['Activity'][] => [],
 }
 
-export type Path = keyof typeof replies | '/reports/report-1/file/pdf' | '/analyses/review_themes/start'
+export type Path =
+  | keyof typeof replies
+  | '/invitations'
+  | '/reports/report-1/file/pdf'
+  | '/analyses/review_themes/start'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {

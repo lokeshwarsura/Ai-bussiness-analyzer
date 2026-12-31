@@ -4,6 +4,7 @@ decides whether anybody gets to see the answer."""
 import logging
 import time
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
@@ -115,13 +116,15 @@ def answer(
     context: OrgContext,
     now: datetime,
     wanted: Callable[[], bool],
+    waiting: Callable[[float], AbstractContextManager[None]],
 ) -> Outcome:
     """`wanted` is asked before anything is sent, so that nothing leaves the
-    server after an owner turned the assistant off."""
+    server after an owner turned the assistant off. `waiting` is around each
+    request, with the most seconds that it can take."""
     import anthropic
 
     facts = Facts(context.organisation.currency)
-    talk = _Talk(client, model, [_opening(question, earlier, context, now, facts)], wanted)
+    talk = _Talk(client, model, [_opening(question, earlier, context, now, facts)], wanted, waiting)
     try:
         return _answer(talk, context, facts)
     except (anthropic.RateLimitError, anthropic.InternalServerError) as problem:
@@ -144,7 +147,9 @@ def answer(
 
 
 def _failed(message: str, problem: Exception) -> Outcome:
-    log.warning("The model provider: %s: %s", type(problem).__name__, problem)
+    # Without its text, which can quote what was sent.
+    kind, status = type(problem).__name__, getattr(problem, "status_code", None)
+    log.warning("The model provider: %s, status %s", kind, status)
     return Outcome("failed", failure=message)
 
 
@@ -152,9 +157,15 @@ class _Talk:
     """The messages so far. They are only ever added to."""
 
     def __init__(
-        self, client: Any, model: str, messages: list[Any], wanted: Callable[[], bool]
+        self,
+        client: Any,
+        model: str,
+        messages: list[Any],
+        wanted: Callable[[], bool],
+        waiting: Callable[[float], AbstractContextManager[None]],
     ) -> None:
-        self.client, self.model, self.messages, self.wanted = client, model, messages, wanted
+        self.client, self.model, self.messages = client, model, messages
+        self.wanted, self.waiting = wanted, waiting
         self.requests = self.tokens_in = self.tokens_out = 0
         self.end = time.monotonic() + SECONDS
 
@@ -180,19 +191,21 @@ class _Talk:
     def _send(self) -> Any:
         if not self.wanted():
             raise Stopped
-        reply = self.client.beta.messages.create(
-            timeout=min(ONE_REPLY, max(1, self.end - time.monotonic())),
-            model=self.model,
-            max_tokens=LONGEST_REPLY,
-            system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-            tools=TOOLS,
-            messages=self.messages,
-            cache_control={"type": "ephemeral"},
-            output_config={"effort": "medium"},
-            # If the model declines a harmless question, another one answers it.
-            fallbacks="default",
-            betas=["server-side-fallback-2026-07-01"],
-        )
+        seconds = min(ONE_REPLY, max(1, self.end - time.monotonic()))
+        with self.waiting(seconds):
+            reply = self.client.beta.messages.create(
+                timeout=seconds,
+                model=self.model,
+                max_tokens=LONGEST_REPLY,
+                system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
+                tools=TOOLS,
+                messages=self.messages,
+                cache_control={"type": "ephemeral"},
+                output_config={"effort": "medium"},
+                # If the model declines a harmless question, another one answers it.
+                fallbacks="default",
+                betas=["server-side-fallback-2026-07-01"],
+            )
         usage = reply.usage
         self.tokens_in += (
             usage.input_tokens

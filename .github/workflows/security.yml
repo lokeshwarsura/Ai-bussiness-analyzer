@@ -1,0 +1,44 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule: # a new weakness can become known without a change here
+    - cron: "0 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  packages-and-keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # a key that was removed later is still in the history
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.21"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Known weaknesses in the Python packages
+        if: always()
+        working-directory: apps/api
+        # GHSA-rr9w-vmjp-9cg9: see docs/security-review.md
+        run: |
+          uv export --locked --quiet --no-emit-project -o /tmp/requirements.txt
+          uvx pip-audit==2.9.0 --require-hashes --disable-pip -r /tmp/requirements.txt \
+            --ignore-vuln GHSA-rr9w-vmjp-9cg9
+      - name: Known weaknesses in the web packages
+        if: always()
+        working-directory: apps/web
+        run: npm audit --audit-level=moderate
+      - name: Keys and passwords in any version of any file
+        if: always()
+        run: docker run --rm -v "$PWD:/repo:ro" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --redact --no-banner -v

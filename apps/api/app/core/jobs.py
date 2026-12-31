@@ -6,16 +6,21 @@ question to the assistant is not stuck behind a long import.
 Claiming a job adds an attempt and commits first. If the job then takes the
 whole process down, the attempt still counts, so a poisonous file stops after
 MAX_ATTEMPTS instead of looping for ever.
+
+A running job is locked by its transaction. While it waits for somebody outside,
+such as the model provider, it has a lease instead: see `waiting_outside`.
 """
 
 import logging
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.db import enter_organisation, new_session, worker_engine, worker_session
@@ -24,6 +29,7 @@ from app.core.models import Job
 log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
+_MARGIN = 30.0
 
 Handler = Callable[[Session, dict[str, Any]], None]
 FailureHandler = Callable[[Session, dict[str, Any], str], None]
@@ -42,14 +48,46 @@ def register(kind: str, handler: Handler, on_failure: FailureHandler, lane: str 
     _lanes[kind] = lane
 
 
-def enqueue(session: Session, organisation_id: uuid.UUID, kind: str, **payload: Any) -> None:
-    session.add(Job(organisation_id=organisation_id, kind=kind, payload=payload))
+def enqueue(
+    session: Session,
+    organisation_id: uuid.UUID,
+    kind: str,
+    after: timedelta | None = None,
+    **payload: Any,
+) -> None:
+    job = Job(organisation_id=organisation_id, kind=kind, payload=payload)
+    if after is not None:  # nobody can take it before
+        job.leased_until = func.now() + after
+    session.add(job)
 
 
 def _in_lane(lane: str) -> ColumnElement[bool]:
     if lane == MAIN:  # also a kind that this version does not know
         return Job.kind.not_in([kind for kind, other in _lanes.items() if other != MAIN])
     return Job.kind.in_([kind for kind, other in _lanes.items() if other == lane])
+
+
+def _free() -> ColumnElement[bool]:
+    return or_(Job.leased_until.is_(None), Job.leased_until < func.now())
+
+
+@contextmanager
+def waiting_outside(session: Session, seconds: float) -> Iterator[None]:
+    """Ends the transaction of a running job while somebody outside answers.
+
+    What the job wrote so far is saved. The job stays taken, a little longer than
+    the given time. After that somebody else may try, because then this process
+    is no longer there.
+    """
+    job = Job.id == session.info["job_id"]
+    until = func.now() + timedelta(seconds=seconds + _MARGIN)
+    session.execute(update(Job).where(job).values(leased_until=until))
+    session.commit()
+    try:
+        yield
+    finally:
+        # Gone when the company was deleted meanwhile.
+        session.execute(select(Job.id).where(job).with_for_update())
 
 
 @dataclass(frozen=True)
@@ -66,7 +104,7 @@ def _take(lane: str) -> _Taken | None:
     with worker_session() as session:
         job = session.scalars(
             select(Job)
-            .where(Job.status == "queued", _in_lane(lane))
+            .where(Job.status == "queued", _in_lane(lane), _free())
             .order_by(Job.id)
             .limit(1)
             .with_for_update(skip_locked=True)
@@ -85,12 +123,13 @@ def _hold(job: _Taken) -> Session | None:
     session = new_session(worker_engine())
     locked = session.scalars(
         select(Job)
-        .where(Job.id == job.id, Job.status == "queued")
+        .where(Job.id == job.id, Job.status == "queued", _free())
         .with_for_update(skip_locked=True)
     ).first()
     if locked is None:
         session.close()
         return None
+    session.info["job_id"] = job.id
     return session
 
 

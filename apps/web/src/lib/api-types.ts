@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Status */
+        get: operations["read_status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -1741,6 +1758,8 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+            /** Mail */
+            mail: ("waiting" | "sent" | "failed") | null;
         };
         /** LapsingCustomers */
         LapsingCustomers: {
@@ -2797,6 +2816,28 @@ export interface components {
 export type $defs = Record<string, never>;
 export interface operations {
     read_health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+    };
+    read_status: {
         parameters: {
             query?: never;
             header?: never;

@@ -7,6 +7,16 @@ import { api, call } from '../../lib/api'
 import type { Role, Schemas } from '../../lib/api'
 import { moment } from '../../lib/format'
 
+const TELL = 'Tell them to sign in here with that address.'
+
+/** What happened to the email of an invitation. Without one, the owner has to tell them. */
+function mailed(mail: Schemas['InvitationSent']['mail']) {
+  if (mail === 'sent') return 'We sent them an email.'
+  if (mail === 'waiting') return 'We are sending them an email.'
+  if (mail === 'failed') return `The email could not be sent. ${TELL}`
+  return `This server does not send emails. ${TELL}`
+}
+
 const ORDER: Role[] = ['viewer', 'analyst', 'owner']
 
 function RoleOptions() {
@@ -25,6 +35,8 @@ export function People() {
     queryKey: ['people', company.id],
     queryFn: ({ signal }) =>
       call(api.GET('/api/v1/organisations/{organisation_id}/people', { params: { path }, signal })),
+    refetchInterval: ({ state }) =>
+      state.data?.invitations.some((item) => item.mail === 'waiting') ? 5000 : false,
   })
   const refresh = () =>
     Promise.all([
@@ -63,7 +75,8 @@ export function People() {
               <div>
                 <strong>{item.email}</strong>
                 <p className="soft">
-                  Invited as {ROLES[item.role].name.toLowerCase()}, until {moment(item.expires_at)}
+                  Invited as {ROLES[item.role].name.toLowerCase()}, until {moment(item.expires_at)}.{' '}
+                  {mailed(item.mail)}
                 </p>
               </div>
               <Button busy={withdraw.isPending} onClick={() => withdraw.mutate(item.id)}>
@@ -107,8 +120,7 @@ export function People() {
         {invite.error && <Problem>{invite.error.message}</Problem>}
         {invite.data && (
           <p role="status">
-            {invite.data.email} can now join. We do not send an email yet, so tell them to sign in
-            here with that address.
+            {invite.data.email} can now join. {mailed(invite.data.mail)}
           </p>
         )}
         <ul className="soft">

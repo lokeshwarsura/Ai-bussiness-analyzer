@@ -4,6 +4,8 @@ import csv
 import io
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
+from threading import BoundedSemaphore
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile
@@ -18,6 +20,7 @@ from app.core import audit
 from app.core.config import get_settings
 from app.core.jobs import enqueue
 from app.core.models import (
+    AuditLog,
     Customer,
     CustomerOrder,
     MarketingSpend,
@@ -38,9 +41,19 @@ from app.organisations.context import Analyst, OrgContext, Viewer
 
 router = APIRouter(tags=["imports"])
 
+PATIENCE = 5.0
+"""Seconds that a file waits for its turn to be read."""
+
+
+@lru_cache
+def reading() -> BoundedSemaphore:
+    return BoundedSemaphore(get_settings().uploads_at_once)
+
+
 Status = Literal[
     "draft", "checking", "needs_answer", "ready", "committing", "committed", "failed", "undone"
 ]
+_MB = 1024 * 1024
 EDITABLE = ("draft", "needs_answer", "ready", "failed")
 Tax = Literal["included", "excluded", "unknown"]
 
@@ -318,6 +331,17 @@ def _find(context: OrgContext, upload_id: uuid.UUID, *, lock: bool = False) -> U
     return upload
 
 
+def _record(context: OrgContext, action: str, upload: Upload) -> None:
+    audit.record(
+        context.db,
+        action,
+        organisation_id=context.organisation.id,
+        user_id=context.user_id,
+        upload_id=str(upload.id),
+        filename=upload.filename,
+    )
+
+
 @router.get("/organisations/{organisation_id}/uploads")
 def list_uploads(context: Viewer) -> list[UploadOut]:
     uploads = context.db.scalars(
@@ -337,29 +361,48 @@ def upload_file(
     settings = get_settings()
     if dataset is not None and dataset not in DATASETS:
         raise HTTPException(422, "There is no such upload type.")
+    # From the audit log, because a file that was discarded was work as well.
     recent = context.db.scalar(
         select(func.count())
-        .select_from(Upload)
+        .select_from(AuditLog)
         .where(
-            Upload.organisation_id == context.organisation.id,
-            Upload.created_at > datetime.now(UTC) - timedelta(hours=1),
+            AuditLog.organisation_id == context.organisation.id,
+            AuditLog.action == "file_added",
+            AuditLog.created_at > datetime.now(UTC) - timedelta(hours=1),
         )
     )
     if recent >= settings.max_uploads_per_hour:
         raise HTTPException(429, "That is a lot of uploads in one hour. Try again later.")
-    content = file.file.read(settings.max_upload_bytes + 1)
-    if len(content) > settings.max_upload_bytes:
-        limit = settings.max_upload_bytes // (1024 * 1024)
+    size = file.size or 0
+    if size > settings.max_upload_bytes:
+        limit = settings.max_upload_bytes // _MB
         raise HTTPException(413, f"This file is larger than {limit} MB. Split it into parts.")
+    stored = context.db.scalar(
+        select(func.coalesce(func.sum(Upload.file_size), 0)).where(
+            Upload.organisation_id == context.organisation.id
+        )
+    )
+    if stored + size > settings.max_company_bytes:
+        raise HTTPException(
+            413,
+            f"This company has {stored / _MB:.1f} MB of files, which is the most for one company "
+            "with this file added. Discard files that you did not import.",
+        )
     filename = (file.filename or "upload").replace("\\", "/").split("/")[-1][:200]
+    if not reading().acquire(timeout=PATIENCE):
+        raise HTTPException(503, "Other files are being read right now. Try again in a moment.")
     try:
+        content = file.file.read()
         upload = create_upload(
             context.db, context.organisation, dataset, filename, content, context.user_id
         )
+        _record(context, "file_added", upload)
+        context.db.commit()
+        return _detail(context.db, upload)
     except FileProblem as problem:
         raise HTTPException(422, str(problem)) from None
-    context.db.commit()
-    return _detail(context.db, upload)
+    finally:
+        reading().release()
 
 
 @router.get("/organisations/{organisation_id}/uploads/{upload_id}")
@@ -455,14 +498,7 @@ def undo_import(upload_id: uuid.UUID, context: Analyst) -> UploadDetail:
         raise HTTPException(409, "Only a finished import can be undone.")
     db.execute(sql_text("set local statement_timeout = '60s'"))
     store.undo(db, upload)
-    audit.record(
-        db,
-        "import_undone",
-        organisation_id=context.organisation.id,
-        user_id=context.user_id,
-        upload_id=str(upload.id),
-        filename=upload.filename,
-    )
+    _record(context, "import_undone", upload)
     db.flush()
     runs.refresh(db, context.organisation.id)
     db.commit()
@@ -476,6 +512,7 @@ def discard_upload(upload_id: uuid.UUID, context: Analyst) -> None:
     if upload.status not in EDITABLE:
         raise HTTPException(409, "Undo this import instead. Its history is kept.")
     context.db.execute(delete(Upload).where(Upload.id == upload.id))
+    _record(context, "file_discarded", upload)
     context.db.commit()
 
 

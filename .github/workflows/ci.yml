@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up --build --wait --wait-timeout 300
-      - run: curl --fail --silent http://localhost:5173/api/v1/health
+      - run: bash ops/check-site.sh http://localhost:5173
       - run: curl --fail --silent http://localhost:5173/auth/v1/health
       - name: The single container for a small host starts too
         run: |
@@ -78,7 +78,8 @@ jobs:
             -e WORKER_DATABASE_URL=postgresql+psycopg://analyzer_worker:local-only-worker@db:5432/analyzer \
             -e AUTH_ISSUER=http://sign-in.test/auth/v1 -e AUTH_JWKS_URL=http://sign-in.test/keys \
             -e AUTH_ORIGIN=http://sign-in.test -e STRICT_TRANSPORT_SECURITY=max-age=31536000 live
-          curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5180/api/v1/health
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5180/api/v1/status
+          bash ops/check-site.sh http://localhost:5180
           curl --fail --silent --head http://localhost:5180/ | grep -i strict-transport-security
       - if: failure()
         run: docker compose logs --tail 100; docker logs live --tail 100

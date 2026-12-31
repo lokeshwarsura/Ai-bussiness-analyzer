@@ -32,8 +32,8 @@ def worker_engine() -> Engine:
     return create_engine(
         get_settings().worker_database_url,
         pool_pre_ping=True,
-        # The main lane, and one for each question answered at the same time.
-        pool_size=1 + get_settings().questions_at_once,
+        # The main lane, the sign of life, and each question answered at the same time.
+        pool_size=2 + get_settings().questions_at_once,
         hide_parameters=True,
     )
 
@@ -44,12 +44,14 @@ def _apply_context(session: Session, _transaction, connection) -> None:
         text(
             "select set_config('app.user_id', :user_id, true),"
             " set_config('app.user_email', :email, true),"
-            " set_config('app.organisation_id', :organisation_id, true)"
+            " set_config('app.organisation_id', :organisation_id, true),"
+            " set_config('statement_timeout', :patience, true)"
         ),
         {
             "user_id": str(info.get("user_id") or ""),
             "email": info.get("email") or "",
             "organisation_id": str(info.get("organisation_id") or ""),
+            "patience": f"{info['patience']}s",
         },
     )
 
@@ -62,7 +64,14 @@ def new_session(
     organisation_id: uuid.UUID | None = None,
 ) -> Session:
     session = Session(engine, expire_on_commit=False)
-    session.info.update(user_id=user_id, email=email, organisation_id=organisation_id)
+    settings = get_settings()
+    waited_for = engine is app_engine()
+    session.info.update(
+        user_id=user_id,
+        email=email,
+        organisation_id=organisation_id,
+        patience=settings.query_seconds if waited_for else settings.worker_query_seconds,
+    )
     event.listen(session, "after_begin", _apply_context)
     return session
 

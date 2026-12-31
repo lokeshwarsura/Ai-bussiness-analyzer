@@ -94,6 +94,7 @@ def test_important_actions_are_logged(asha, ben, shop, owner_sql):
         "data_exported",
         "import_undone",
         "import_committed",
+        "file_added",
         "member_joined",
         "member_invited",
         "company_created",

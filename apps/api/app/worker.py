@@ -12,9 +12,12 @@ from sqlalchemy.exc import OperationalError
 import app.assistant.tasks
 import app.demo
 import app.imports.tasks
+import app.organisations.mail
 import app.reports.tasks
+from app.core import logs
 from app.core.config import get_settings
 from app.core.jobs import MAIN, run_next
+from app.core.status import BEAT_SECONDS, beat
 
 # The modules with tasks are imported because that registers their jobs.
 
@@ -48,8 +51,19 @@ def work(lane: str, stop: threading.Event) -> None:
             stop.wait(IDLE_SECONDS)
 
 
+def keep_beating(stop: threading.Event) -> None:
+    """Beside the lanes, because a long import would keep them from beating."""
+    while not stop.is_set():
+        try:
+            beat()
+        except OperationalError:
+            log.warning("The database is not reachable. The status page will say so.")
+        stop.wait(BEAT_SECONDS)
+
+
 def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    logging.basicConfig(level=logging.INFO)
+    logs.set_up()
     # Its client writes a line for every request, also when all is well.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
     if get_settings().worker_memory_mb:
@@ -74,6 +88,7 @@ def main() -> None:
     ]
     for thread in threads:
         thread.start()
+    threading.Thread(target=keep_beating, args=(stop,), daemon=True).start()
     log.info("Worker started")
     work(MAIN, stop)
     if broken:

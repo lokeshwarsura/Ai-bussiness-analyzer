@@ -96,6 +96,7 @@ class Invitation(Base):
     )
     created_at: Mapped[datetime] = _created_at()
     expires_at: Mapped[datetime]
+    mail: Mapped[str | None]
 
 
 class AuditLog(Base):
@@ -122,6 +123,7 @@ class Job(Base):
     status: Mapped[str] = mapped_column(server_default="queued")
     attempts: Mapped[int] = mapped_column(Integer, server_default="0")
     error: Mapped[str | None]
+    leased_until: Mapped[datetime | None]
     created_at: Mapped[datetime] = _created_at()
     finished_at: Mapped[datetime | None]
 

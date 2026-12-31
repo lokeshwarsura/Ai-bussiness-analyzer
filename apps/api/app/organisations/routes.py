@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.identity import Current, signed_in
 from app.core import audit
+from app.core.config import get_settings
 from app.core.db import enter_organisation
 from app.core.jobs import enqueue
 from app.core.models import (
@@ -25,6 +26,7 @@ from app.core.models import (
     Organisation,
     Upload,
 )
+from app.organisations import mail
 from app.organisations.context import Owner, Role, Viewer
 from app.organisations.export import export_zip
 
@@ -94,6 +96,8 @@ class InvitationIn(BaseModel):
 class InvitationSent(InvitationIn):
     id: uuid.UUID
     expires_at: datetime
+    mail: Literal["waiting", "sent", "failed"] | None
+    """What happened to the mail. Empty on a server that sends none."""
 
 
 class People(BaseModel):
@@ -177,6 +181,16 @@ def _create(current: Current, body: CompanyIn, *, is_demo: bool = False) -> Orga
 
 @router.post("/organisations", status_code=201)
 def create_company(body: CompanyIn, current: SignedIn) -> Company:
+    most = get_settings().max_companies_per_person
+    owned = current.db.scalar(
+        select(func.count())
+        .select_from(Membership)
+        .join(Organisation, Organisation.id == Membership.organisation_id)
+        .where(Membership.user_id == current.user_id, Membership.role == Role.owner.value)
+        .where(~Organisation.is_demo)
+    )
+    if owned >= most:
+        raise HTTPException(409, f"You own {most} companies, which is the most. Delete one first.")
     organisation = _create(current, body)
     current.db.commit()
     return _company(organisation, Role.owner)
@@ -314,10 +328,13 @@ def list_people(context: Owner) -> People:
     ).all()
     return People(
         members=[Member(user_id=id_, email=email, role=role) for id_, email, role in members],
-        invitations=[
-            InvitationSent(id=item.id, email=item.email, role=item.role, expires_at=item.expires_at)
-            for item in invitations
-        ],
+        invitations=[_sent(item) for item in invitations],
+    )
+
+
+def _sent(item: Invitation) -> InvitationSent:
+    return InvitationSent(
+        id=item.id, email=item.email, role=item.role, expires_at=item.expires_at, mail=item.mail
     )
 
 
@@ -332,18 +349,32 @@ def invite(body: InvitationIn, context: Owner) -> InvitationSent:
     )
     if member:
         raise HTTPException(409, f"{body.email} is already a member.")
+    most = get_settings().max_invitations_per_hour
+    recent = db.scalar(
+        select(func.count())
+        .select_from(AuditLog)
+        .where(
+            AuditLog.organisation_id == organisation_id,
+            AuditLog.action == "member_invited",
+            AuditLog.created_at > datetime.now(UTC) - timedelta(hours=1),
+        )
+    )
+    if recent >= most:
+        raise HTTPException(429, f"You can send {most} invitations in an hour. Try again later.")
     db.execute(
         delete(Invitation).where(
             Invitation.organisation_id == organisation_id, Invitation.email == body.email
         )
     )
     invitation = Invitation(
+        id=uuid.uuid4(),
         organisation_id=organisation_id,
         email=body.email,
         role=body.role.value,
         invited_by=context.user_id,
         expires_at=datetime.now(UTC) + timedelta(days=INVITATION_DAYS),
     )
+    mail.prepare(db, invitation)
     db.add(invitation)
     db.flush()
     audit.record(
@@ -355,9 +386,7 @@ def invite(body: InvitationIn, context: Owner) -> InvitationSent:
         role=body.role.value,
     )
     db.commit()
-    return InvitationSent(
-        id=invitation.id, email=invitation.email, role=body.role, expires_at=invitation.expires_at
-    )
+    return _sent(invitation)
 
 
 @router.delete("/organisations/{organisation_id}/invitations/{invitation_id}", status_code=204)

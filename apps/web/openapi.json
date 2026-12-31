@@ -30,6 +30,31 @@
         }
       }
     },
+    "/api/v1/status": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Read Status",
+        "operationId": "read_status",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Read Status"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me": {
       "get": {
         "tags": [
@@ -7191,6 +7216,22 @@
             "type": "string",
             "format": "date-time",
             "title": "Expires At"
+          },
+          "mail": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "waiting",
+                  "sent",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail"
           }
         },
         "type": "object",
@@ -7198,7 +7239,8 @@
           "email",
           "role",
           "id",
-          "expires_at"
+          "expires_at",
+          "mail"
         ],
         "title": "InvitationSent"
       },

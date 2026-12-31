@@ -1,0 +1,17 @@
+# The least data each analysis needs. Below it, the analysis says so and shows
+# no result. Later analyses read their values from here as they are built.
+
+revenue_orders = 1
+
+segments_customers = 100
+
+churn_full_periods = 2
+churn_risk_subscribers = 500
+churn_risk_cancellations = 50
+lapsing_months = 6
+
+forecast_weeks = 26
+forecast_yearly_season_weeks = 104
+
+pairs_multi_item_orders = 500
+review_themes_reviews = 50

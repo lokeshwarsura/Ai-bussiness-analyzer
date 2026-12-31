@@ -1,0 +1,64 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { expect, it } from 'vitest'
+import type { Figure } from '../lib/api'
+import { profit, revenue } from '../test-data'
+import { FigureView, WorkingProvider } from './working'
+
+const show = (figure: Figure, addLink?: (dataset: string) => string) =>
+  render(
+    <MemoryRouter>
+      <WorkingProvider ordersLink="/orders" uploadLink={(id) => `/files/${id}`} addLink={addLink}>
+        <FigureView figure={figure} />
+      </WorkingProvider>
+    </MemoryRouter>,
+  )
+
+const open = () => userEvent.click(screen.getByRole('button', { name: /see how this was/ }))
+
+it('says a missing figure is not available, why, and what to add', () => {
+  show(profit, (dataset) => `/add/${dataset}`)
+  expect(screen.getByText('Not available')).toBeVisible()
+  expect(screen.getByText('None of these sales has a unit cost.')).toBeVisible()
+  expect(screen.getByRole('link', { name: 'Add products' })).toHaveAttribute('href', '/add/products')
+  expect(document.body).not.toHaveTextContent(/₹|\b0\b/)
+})
+
+it('does not offer adding files to someone who may not', () => {
+  show(profit)
+  expect(screen.queryByRole('link')).toBeNull()
+})
+
+it('explains a figure completely: meaning, dates, rows, files and time', async () => {
+  show(revenue)
+  await open()
+  const panel = within(screen.getByRole('dialog', { name: 'How this was worked out' }))
+  expect(panel.getByText('₹4,450.50')).toBeVisible()
+  expect(panel.getByText('4450.5 INR')).toBeVisible()
+  expect(panel.getByText('Sum of line amounts, after discounts.')).toBeVisible()
+  expect(panel.getByText('1 Mar 2026 to 31 Mar 2026')).toBeVisible()
+  expect(panel.getByText('5 order lines')).toBeVisible()
+  expect(panel.getByText('Rows skipped during import: 2')).toBeVisible()
+  expect(panel.getByRole('link', { name: 'march sales.csv' })).toHaveAttribute(
+    'href',
+    '/files/file-1',
+  )
+  expect(panel.getByText(/1 Apr 2026/)).toBeVisible()
+  expect(panel.getByRole('link', { name: 'See the orders behind it' })).toBeVisible()
+})
+
+it('shows a change with its sign and what it is compared with', () => {
+  const period = { start: '2025-03-01', end: '2025-03-31' }
+  const compared = { period, value: '5000', change_unit: 'ratio', reason: null } as const
+  show({
+    ...revenue,
+    comparisons: [
+      { ...compared, basis: 'previous_period', change: null, value: null, reason: 'No orders.' },
+      { ...compared, basis: 'last_year', change: '-0.1099' },
+    ],
+  })
+  expect(screen.getByText('-11.0%')).toBeVisible()
+  expect(screen.getByText(/on last year/)).toBeVisible()
+  expect(screen.queryByText(/the period before/)).toBeNull()
+})

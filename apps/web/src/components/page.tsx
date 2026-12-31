@@ -1,0 +1,114 @@
+import { useContext } from 'react'
+import type { ReactNode } from 'react'
+import { CompanyContext } from '../app/company'
+import type { Schemas } from '../lib/api'
+import { count, range } from '../lib/format'
+import { PRESETS } from '../lib/scope'
+import type { Preset, Scope } from '../lib/scope'
+import { Button, Field } from './basics'
+
+type PageProps = { title: string; aside?: ReactNode; children: ReactNode }
+
+export function Page({ title, aside, children }: PageProps) {
+  const company = useContext(CompanyContext)
+  return (
+    <>
+      <title>{company ? `${title}, ${company.name}` : `${title}, Business Analyzer`}</title>
+      <div className="page-head">
+        <h1>{title}</h1>
+        {aside}
+      </div>
+      {children}
+    </>
+  )
+}
+
+type PeriodProps = { scope: Scope; shown: Schemas['PeriodOut'] | null | undefined }
+
+export function PeriodPicker({ scope, shown }: PeriodProps) {
+  const { preset, start, end } = scope.period
+  return (
+    <div className="period">
+      <Field label="Period">
+        {(field) => (
+          <select
+            {...field}
+            value={preset}
+            onChange={(event) => {
+              const next = event.target.value as Preset
+              scope.change(
+                next === 'custom'
+                  ? { period: next, from: shown?.start ?? null, to: shown?.end ?? null }
+                  : { period: next, from: null, to: null },
+              )
+            }}
+          >
+            {Object.entries(PRESETS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      {preset === 'custom' ? (
+        <Dates key={`${start} ${end}`} scope={scope} />
+      ) : (
+        shown && <p className="period-dates">{range(shown.start, shown.end)}</p>
+      )}
+    </div>
+  )
+}
+
+/** Dates apply together, so half-typed ones never reach the figures. */
+function Dates({ scope }: { scope: Scope }) {
+  return (
+    <form
+      className="period-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        const form = new FormData(event.currentTarget)
+        scope.change({ from: String(form.get('from')), to: String(form.get('to')) })
+      }}
+    >
+      <Field label="From">
+        {(field) => (
+          <input {...field} type="date" name="from" required defaultValue={scope.period.start} />
+        )}
+      </Field>
+      <Field label="To">
+        {(field) => (
+          <input {...field} type="date" name="to" required defaultValue={scope.period.end} />
+        )}
+      </Field>
+      <Button type="submit">Show</Button>
+    </form>
+  )
+}
+
+type PagerProps = {
+  label: string
+  page: number
+  size: number
+  total: number
+  turn: (page: number) => void
+}
+
+export function Pager({ label, page, size, total, turn }: PagerProps) {
+  const last = Math.max(1, Math.ceil(total / size))
+  if (last === 1) return null
+  const first = (page - 1) * size + 1
+  return (
+    <nav className="pager" aria-label={label}>
+      <p>
+        {count(first)} to {count(Math.min(total, page * size))} of {count(total)}
+      </p>
+      <Button disabled={page <= 1} onClick={() => turn(page - 1)}>
+        Previous
+      </Button>
+      <Button disabled={page >= last} onClick={() => turn(page + 1)}>
+        Next
+      </Button>
+    </nav>
+  )
+}

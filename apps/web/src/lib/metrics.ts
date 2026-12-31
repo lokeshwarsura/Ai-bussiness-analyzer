@@ -1,0 +1,104 @@
+import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { api, call } from './api'
+import type { FilterName, MetricQuery } from './scope'
+
+// Everything here starts with 'metrics', so one import can refresh it all.
+const key = (company: string, ...rest: unknown[]) => ['metrics', company, ...rest]
+
+export const metrics = {
+  summary: (company: string, query: MetricQuery) =>
+    queryOptions({
+      queryKey: key(company, 'summary', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/summary', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  overTime: (company: string, query: MetricQuery) =>
+    queryOptions({
+      queryKey: key(company, 'over-time', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/over-time', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  breakdown: (
+    company: string,
+    dimension: FilterName,
+    query: MetricQuery & { limit: number; offset?: number },
+  ) =>
+    queryOptions({
+      queryKey: key(company, 'breakdown', dimension, query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/breakdown/{dimension}', {
+            params: { path: { organisation_id: company, dimension }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  filters: (company: string) =>
+    queryOptions({
+      queryKey: key(company, 'filters'),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/filters', {
+            params: { path: { organisation_id: company } },
+            signal,
+          }),
+        ),
+    }),
+
+  orders: (
+    company: string,
+    query: MetricQuery & { sort: 'newest' | 'largest'; limit: number; offset: number },
+  ) =>
+    queryOptions({
+      queryKey: key(company, 'orders', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/orders', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  order: (company: string, orderId: string) =>
+    queryOptions({
+      queryKey: key(company, 'order', orderId),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/order', {
+            params: { path: { organisation_id: company }, query: { order_id: orderId } },
+            signal,
+          }),
+        ),
+    }),
+
+  attention: (company: string, query: MetricQuery) =>
+    queryOptions({
+      queryKey: key(company, 'attention', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/attention', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+}

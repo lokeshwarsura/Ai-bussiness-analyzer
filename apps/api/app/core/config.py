@@ -1,0 +1,51 @@
+"""Settings. Every address, secret and limit comes from the environment."""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+LOCAL_ONLY_PREFIX = "local-only"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=None, extra="ignore")
+
+    environment: Literal["development", "test", "production"] = "development"
+
+    # Three connections, three levels of access. Only migrations use the owner.
+    database_url: str
+    worker_database_url: str
+    owner_database_url: str | None = None
+    auth_database_url: str | None = None
+
+    # Sign-in service. Set exactly one of the two verification methods.
+    auth_issuer: str
+    auth_audience: str = "authenticated"
+    auth_jwks_url: str | None = None
+    auth_jwt_secret: str | None = None
+
+    max_upload_bytes: int = 25 * 1024 * 1024
+    max_upload_rows: int = 200_000
+    max_uploads_per_hour: int = 60
+    max_stored_errors: int = 1_000
+
+    @model_validator(mode="after")
+    def check_sign_in(self) -> "Settings":
+        if bool(self.auth_jwks_url) == bool(self.auth_jwt_secret):
+            raise ValueError("Set exactly one of AUTH_JWKS_URL or AUTH_JWT_SECRET.")
+        if self.auth_jwt_secret and len(self.auth_jwt_secret) < 32:
+            raise ValueError("AUTH_JWT_SECRET must be at least 32 characters.")
+        if self.environment == "production":
+            if (self.auth_jwt_secret or "").startswith(LOCAL_ONLY_PREFIX):
+                raise ValueError("The local sign-in secret cannot be used in production.")
+            for url in (self.database_url, self.worker_database_url):
+                if LOCAL_ONLY_PREFIX in url:
+                    raise ValueError("The local database password cannot be used in production.")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

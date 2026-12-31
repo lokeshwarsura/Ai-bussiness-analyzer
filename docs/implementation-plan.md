@@ -275,7 +275,7 @@ Branch: `rebuild/phase-9a-hardening`
 
 | Task | Result |
 |---|---|
-| 1. Security review | 11 points fixed, 7 accepted with a reason: [security review](security-review.md) |
+| 1. Security review | 12 points fixed, 8 accepted with a reason: [security review](security-review.md) |
 | 2. Backups and restore | One encrypted file, restored in 21 seconds in the [drill](restore-drill.md), which runs on each pull request. Nothing makes the backups by itself on free plans |
 | 3. Load test | The target is met with 200,000 order lines and 20 people on this computer. It is not met on the free live server: 95 of 100 visits within 3.9 seconds with five people. See the [runbook](runbook.md#the-load-test). The limits stay at 200,000 rows and 25 MB, and at 50,000 rows and 10 MB on the live server |
 | 4. Monitoring | `/status` turns red when the worker is silent or jobs wait too long. A free service can call it and send a mail; that needs an account of yours |

@@ -209,7 +209,7 @@ function Step({ upload, dataset }: StepProps) {
 
 function Facts({ upload }: { upload: UploadDetail }) {
   const shown = (item: Schemas['PreviewItem']) => {
-    if (item.unit === 'money') return money(item.value, upload.currency)
+    if (item.unit === 'money') return money(item.value, item.currency ?? upload.currency)
     return item.unit === 'date' ? longDay(item.value) : count(item.value)
   }
   return (
@@ -236,6 +236,25 @@ function Facts({ upload }: { upload: UploadDetail }) {
   )
 }
 
+/** What could make the figures wrong although every row is fine. */
+function Warnings({ upload }: { upload: UploadDetail }) {
+  if (upload.warnings.length === 0) return null
+  return (
+    <div className="notice notice-warn">
+      <ul>
+        {upload.warnings.map((warning) => (
+          <li key={warning}>{warning}</li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const TAX: Record<string, string> = {
+  included: ' They include tax.',
+  excluded: ' They are before tax.',
+}
+
 type Steps = ReturnType<typeof useSteps>
 type ReviewProps = {
   upload: UploadDetail
@@ -256,6 +275,7 @@ function Review({ upload, steps, change, children }: ReviewProps) {
           <p>This exact file was imported before. Importing it again will not count it twice.</p>
         </div>
       )}
+      <Warnings upload={upload} />
       <Panel title="Does this look right?">
         <div className="panel-body form">
           <Facts upload={upload} />
@@ -302,12 +322,17 @@ function Imported({ upload, steps, hasMoney }: ImportedProps) {
   const [asking, setAsking] = useState(false)
   return (
     <>
+      <Warnings upload={upload} />
       <Panel title={`Import ${upload.version}`}>
         <div className="panel-body form">
           <Facts upload={upload} />
           <p className="soft">
             {upload.committed_at && `Imported ${moment(upload.committed_at)}. `}
-            {hasMoney && `Amounts are in ${upload.currency}.`}
+            {hasMoney &&
+              (upload.mapping.currency
+                ? `The column ${upload.mapping.currency} gives the currency of the amounts.`
+                : `Amounts are in ${upload.currency}.`)}
+            {hasMoney && upload.tax && TAX[upload.tax]}
           </p>
           <div className="form-actions">
             <Link className="button button-main" to={companyPath(company)}>

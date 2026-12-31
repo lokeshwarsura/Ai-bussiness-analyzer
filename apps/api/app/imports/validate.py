@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
-from decimal import Decimal
+from decimal import Context, Decimal, localcontext
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -25,12 +25,16 @@ from app.core.models import (
     Versioned,
 )
 from app.imports import parsing
-from app.imports.datasets import Dataset, Field
-from app.imports.parsing import Cell, CellError
+from app.imports.datasets import SALES, Dataset, Field
+from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
+from app.imports.parsing import Cell, CellError, Share
 from app.imports.reader import FileProblem, Table
 
 Values = dict[str, Any]
 Records = dict[type[Versioned], list[Values]]
+
+# Two numbers of 15 digits before and 20 after the point multiply without rounding.
+EXACT = Context(prec=100)
 
 
 @dataclass(frozen=True)
@@ -50,6 +54,7 @@ class Options:
     date_format: str | None = None
     decimal_mark: str | None = None
     max_rows: int = 200_000
+    answers: Answers = field(default_factory=Answers)
 
 
 @dataclass
@@ -59,6 +64,8 @@ class Checked:
     rows: list[tuple[int, Values]] = field(default_factory=list)
     records: Records = field(default_factory=dict)
     row_count: int = 0
+    # The columns of the file that hold something.
+    columns: list[str] = field(default_factory=list)
 
     @property
     def rejected_count(self) -> int:
@@ -76,7 +83,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
 
     position = {key: table.headers.index(header) for key, header in options.mapping.items()}
     mapped = [item for item in dataset.fields if item.key in position]
-    result = Checked(row_count=len(rows))
+    result = Checked(row_count=len(rows), columns=_in_use(table.headers, rows))
 
     date_format = options.date_format
     if date_format is None:
@@ -89,7 +96,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     if decimal_mark is None:
         decimal_mark, question = parsing.settle_decimal_mark(
             _cells(rows, position, mapped, {"money", "quantity", "count", "rating"}),
-            options.currency,
+            None if "currency" in position else options.currency,
         )
         if question:
             result.questions.append(question)
@@ -97,29 +104,48 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
         return result
 
     needed = {item.key for item in dataset.fields if item.required}
-    if dataset.one_of:
-        # The first mapped field of the group identifies the row, so it is needed too.
-        needed |= {next(key for key in group if key in position) for group in dataset.one_of}
+    # Of each group, the first mapped field is needed too. A sales line that does
+    # not count can lack its amount, so that is checked later.
+    needed |= {
+        next(key for key in group if key in position)
+        for group in dataset.one_of
+        if "amount" not in group
+    }
 
+    currencies = _currencies(dataset, rows, position)
+    # A currency decides how the amounts beside it are read, so it comes first.
+    mapped.sort(key=lambda item: item.kind != "currency")
+    everything: list[tuple[int, Values]] = []
+    failed: set[int] = set()
     for number, cells in rows:
         values: Values = {item.key: None for item in dataset.fields}
-        failed = False
+        values["currency"] = currencies.get(number, options.currency)
         for item in mapped:
             cell = cells[position[item.key]]
             try:
-                value = _convert(item, cell, date_format, decimal_mark, options)
+                value = _convert(item, cell, values["currency"], date_format, decimal_mark, options)
                 if value is None and item.key in needed:
                     raise CellError("This is empty")
-                values[item.key] = value
+                if value is not None:
+                    values[item.key] = value
             except CellError as problem:
-                failed = True
+                failed.add(number)
                 result.errors.append(
                     RowError(number, options.mapping[item.key], _shown(cell), str(problem))
                 )
-        if not failed:
-            result.rows.append((number, values))
+        everything.append((number, values))
+    if dataset is SALES:
+        _settle_status([values for _, values in everything])
+        result.questions = find_doubts(
+            [values for _, values in everything], options.mapping, options.answers
+        )
+        if result.questions:
+            result.errors = []
+            return result
+    result.rows = [row for row in everything if row[0] not in failed]
 
-    _BUILDERS[dataset.key](result, options)
+    with localcontext(EXACT):
+        _BUILDERS[dataset.key](result, options)
     bad = {error.row_number for error in result.errors}
     result.rows = [row for row in result.rows if row[0] not in bad]
     result.errors.sort(key=lambda error: error.row_number)
@@ -131,11 +157,65 @@ def _cells(rows: list, position: dict[str, int], mapped: list[Field], kinds: set
     return (cells[column] for _, cells in rows for column in columns)
 
 
+def _in_use(headers: list[str], rows: list) -> list[str]:
+    """Exports have many columns that are always empty, or zero in every row. A
+    warning about those would help nobody."""
+    empty = list(range(len(headers)))
+    for _, cells in rows:
+        empty = [
+            place for place in empty if cells[place] is None or not str(cells[place]).strip(" 0.,-")
+        ]
+        if not empty:
+            break
+    return [name for place, name in enumerate(headers) if place not in empty]
+
+
+def _currencies(dataset: Dataset, rows: list, position: dict[str, int]) -> dict[int, str]:
+    """The currency of each row that lacks its own. In many files only the first
+    row of an order has one, and it counts for the whole order."""
+    if dataset is not SALES or "currency" not in position:
+        return {}
+    first: dict[str, str] = {}
+    lacking: list[tuple[int, str]] = []
+    for number, cells in rows:
+        try:
+            order = parsing.as_ref(cells[position["order_id"]])
+            code = parsing.as_currency(cells[position["currency"]])
+        except CellError:
+            continue  # the row is refused later, with the reason
+        if order and code:
+            first.setdefault(order, code)
+        elif order:
+            lacking.append((number, order))
+    return {number: first[order] for number, order in lacking if order in first}
+
+
+def _settle_status(rows: list[Values]) -> None:
+    """A line without a status has the first one of its order, and a cancellation
+    date counts for all lines. Refused rows can still say either."""
+    status: dict[str, str] = {}
+    cancelled: dict[str, date] = {}
+    for values in rows:
+        if values["status"]:
+            status.setdefault(values["order_id"], values["status"])
+        if values["cancelled_on"]:
+            cancelled.setdefault(values["order_id"], values["cancelled_on"])
+    for values in rows:
+        values["status"] = values["status"] or status.get(values["order_id"])
+        values["cancelled_on"] = cancelled.get(values["order_id"])
+
+
 def _shown(cell: Cell) -> str | None:
     return None if cell is None else str(cell)[:200]
 
 
-def _convert(item: Field, cell: Cell, date_format: str, mark: str, options: Options) -> Any:
+def _written(value: Decimal | Share | None) -> str | None:
+    return f"{value.part * 100:f}%" if isinstance(value, Share) else _shown(value)
+
+
+def _convert(
+    item: Field, cell: Cell, currency: str, date_format: str, mark: str, options: Options
+) -> Any:
     match item.kind:
         case "ref":
             return parsing.as_ref(cell)
@@ -148,14 +228,25 @@ def _convert(item: Field, cell: Cell, date_format: str, mark: str, options: Opti
             if found and not item.allow_future and found > parsing.latest_allowed(options.today):
                 raise CellError("This date is in the future")
             return found
-    number = parsing.parse_number(cell, mark, options.currency)
+        case "currency":
+            return parsing.as_currency(cell)
+    whose = parsing.ROW_IS if "currency" in options.mapping else parsing.UPLOAD_IS
+    if item.key == "discount":
+        number = parsing.parse_discount(cell, mark, currency, whose)
+    else:
+        number = parsing.parse_number(cell, mark, currency, whose)
     if number is None:
         return None
-    if item.kind in ("count", "rating") and number < 0:
-        raise CellError("This cannot be negative")
-    if item.key in ("unit_cost", "price", "spend", "discount") and number < 0:
+    size = number.part if isinstance(number, Share) else number
+    never_below_zero = item.kind in ("count", "rating") or item.key in _NEVER_BELOW_ZERO
+    # The cost of a whole returned line can be given with a minus sign.
+    whole_line = item.key == "unit_cost" and options.answers.cost_is == "line"
+    if size < 0 and never_below_zero and not whole_line:
         raise CellError("This cannot be negative")
     return number
+
+
+_NEVER_BELOW_ZERO = {"unit_cost", "unit_price", "price", "spend", "discount"}
 
 
 # --- Building records ---------------------------------------------------------
@@ -215,25 +306,89 @@ _ORDER_FACTS = {
     "region": "region",
     "channel": "channel",
     "campaign": "campaign",
+    "currency": "currency",
 }
 
 
-def _build_sales(result: Checked, options: Options) -> None:
-    for number, values in result.rows:
-        quantity: Decimal = values["quantity"]
-        amount: Decimal = values["amount"]
-        if quantity < 0 < amount:
-            reason = "The quantity is negative but the amount is not. A return needs both negative"
-        elif amount < 0 < quantity:
-            reason = (
-                "The amount is negative but the quantity is not. For a return, make the quantity "
-                "negative. For a refund with nothing sent back, use quantity 0"
-            )
-        else:
-            continue
-        result.errors.append(
-            RowError(number, options.mapping["amount"], _shown(str(amount)), reason)
+class _Refused(ValueError):
+    def __init__(self, key: str, reason: str) -> None:
+        super().__init__(reason)
+        self.key = key
+
+
+def _check_signs(quantity: Decimal, amount: Decimal) -> None:
+    if quantity < 0 < amount:
+        raise _Refused(
+            "amount", "The quantity is negative but the amount is not. A return needs both negative"
         )
+    if amount < 0 < quantity:
+        raise _Refused(
+            "amount",
+            "The amount is negative but the quantity is not. For a return, make the quantity "
+            "negative. For a refund with nothing sent back, use quantity 0",
+        )
+
+
+def _settle_amounts(values: Values, options: Options) -> None:
+    """Fills in the amount, the discount and the cost as the answers say to read
+    them. Each stays None when the file does not give it."""
+    answers = options.answers
+    quantity: Decimal = values["quantity"]
+    discount = discount_as_read(values["discount"], answers)
+    if isinstance(discount, Share) and discount.part > 1:
+        raise _Refused("discount", "A discount cannot be more than 100%")
+
+    if "amount" in options.mapping:
+        amount = values["amount"]
+        if amount is not None:
+            _check_signs(quantity, amount)
+    elif values["unit_price"] is None:
+        amount = None
+    else:
+        amount = quantity * values["unit_price"]
+        if discount is not None and answers.price_is == "before":
+            full = abs(amount)
+            discount = full * discount.part if isinstance(discount, Share) else discount
+            if discount > full:
+                raise _Refused("discount", "This is more than the price of the line")
+            amount = (full - discount).copy_sign(amount)
+        if abs(amount) >= parsing.MAX_MAGNITUDE:
+            raise _Refused("unit_price", "The amount of this line is too large")
+    if amount is None and values["counts"]:
+        raise _Refused("amount" if "amount" in options.mapping else "unit_price", "This is empty")
+
+    if isinstance(discount, Share):
+        if discount.part == 1:
+            raise _Refused(
+                "discount",
+                "A discount of 100% leaves no amount to work from. Give it as an amount",
+            )
+        discount = None if amount is None else share_of(amount, discount.part)
+
+    cost = values["unit_cost"]
+    values["total_cost"] = None
+    if cost is not None and answers.cost_is == "line":
+        if cost < 0 <= quantity:
+            raise _Refused("unit_cost", "This cannot be negative")
+        values["unit_cost"] = None
+        values["total_cost"] = -abs(cost) if quantity < 0 else cost
+    values["amount"], values["discount"] = amount, discount
+
+
+def _build_sales(result: Checked, options: Options) -> None:
+    statuses = options.answers.statuses or {}
+    for number, values in result.rows:
+        values["counts"] = values["cancelled_on"] is None and statuses.get(
+            values["status"] or NO_STATUS, True
+        )
+        given = dict(values)
+        try:
+            _settle_amounts(values, options)
+        except _Refused as problem:
+            column = options.mapping.get(problem.key)
+            result.errors.append(
+                RowError(number, column, _written(given[problem.key]), str(problem))
+            )
 
     _reject_repeats(
         result,
@@ -276,7 +431,8 @@ def _build_sales(result: Checked, options: Options) -> None:
                 "region": facts["region"],
                 "channel": facts["channel"],
                 "campaign": facts["campaign"],
-                "currency": options.currency,
+                "currency": facts["currency"],
+                "cancelled_on": rows[0][1]["cancelled_on"],
             }
         )
         line_records.extend(
@@ -289,7 +445,10 @@ def _build_sales(result: Checked, options: Options) -> None:
                 "quantity": values["quantity"],
                 "amount": values["amount"],
                 "unit_cost": values["unit_cost"],
+                "total_cost": values["total_cost"],
                 "discount": values["discount"],
+                "status": values["status"],
+                "counts": values["counts"],
             }
             for number, values in rows
         )
@@ -331,7 +490,7 @@ def _build_products(result: Checked, options: Options) -> None:
             "name": values["name"],
             "category": values["category"],
             "unit_cost": values["unit_cost"],
-            "currency": options.currency,
+            "currency": values["currency"],
         },
     )
 
@@ -366,7 +525,7 @@ def _build_subscriptions(result: Checked, options: Options) -> None:
             "end_date": values["end_date"],
             "plan": values["plan"],
             "price": values["price"],
-            "currency": options.currency,
+            "currency": values["currency"],
         },
     )
 
@@ -384,7 +543,7 @@ def _build_marketing(result: Checked, options: Options) -> None:
         result,
         MarketingSpend,
         key,
-        lambda values: {**values, "currency": options.currency},
+        dict,
     )
 
 

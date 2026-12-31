@@ -3,6 +3,7 @@
 import uuid
 from dataclasses import dataclass
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -155,8 +156,13 @@ class LineOut(BaseModel):
     product: str | None
     product_name: str | None
     quantity: ExactDecimal
-    amount: ExactDecimal
+    amount: ExactDecimal | None
+    status: str | None
+    counts: bool
+    """False for a cancelled line, or one whose status is not a sale."""
     unit_cost: ExactDecimal | None
+    total_cost: ExactDecimal | None
+    """The cost of the whole line, where the file gives that and not a unit cost."""
     cost_from: SourceUpload | None
     """The products file the cost comes from, if it is not in the sales file."""
     discount: ExactDecimal | None
@@ -174,6 +180,7 @@ class OrderDetail(BaseModel):
     channel: str | None
     campaign: str | None
     currency: str
+    cancelled_on: date | None
     revenue: ExactDecimal
     lines: list[LineOut]
 
@@ -346,6 +353,10 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
         )
         .order_by(Upload.version, OrderLine.row_number)
     ).all()
+
+    def counts(line: OrderLine) -> bool:
+        return line.counts and order.cancelled_on is None
+
     return OrderDetail(
         order_id=order.order_ref,
         order_date=order.order_date,
@@ -354,7 +365,8 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
         channel=order.channel,
         campaign=order.campaign,
         currency=order.currency,
-        revenue=sum(line.amount for line, *_ in rows),
+        cancelled_on=order.cancelled_on,
+        revenue=sum((line.amount for line, *_ in rows if counts(line)), Decimal(0)),
         lines=[
             LineOut(
                 line_number=line.line_number,
@@ -362,7 +374,10 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
                 product_name=name,
                 quantity=line.quantity,
                 amount=line.amount,
+                status=line.status,
+                counts=counts(line),
                 unit_cost=unit_cost,
+                total_cost=line.total_cost,
                 cost_from=cost_file
                 and SourceUpload.model_validate(cost_file, from_attributes=True),
                 discount=line.discount,

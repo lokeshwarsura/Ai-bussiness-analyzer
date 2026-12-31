@@ -43,12 +43,17 @@ from app.metrics.period import Period
 NOT_RECORDED = ""  # filter value for rows where the field is empty
 
 DEFINITIONS = {
-    "revenue": "Sum of line amounts, after discounts. Returns count as negative.",
+    "revenue": (
+        "Sum of line amounts, after discounts. Returns count as negative. If a file has no line "
+        "amounts, each is quantity times unit price. Cancelled orders, and orders with a status "
+        "you said is not a sale, are left out."
+    ),
     "orders": "Number of different order IDs.",
     "average_order_value": "Revenue divided by orders.",
     "gross_profit": (
-        "Revenue minus quantity times unit cost, for lines that have a cost. The cost on the "
-        "sales line is used first, then the cost in your Products upload."
+        "Revenue minus cost, for lines that have a cost. The cost on the sales line is used "
+        "first, then the cost in your Products upload. A cost for one unit is multiplied by the "
+        "quantity."
     ),
     "gross_margin": "Gross profit divided by revenue, for lines that have a cost.",
     "discount_rate": (
@@ -95,16 +100,27 @@ def _counted(organisation: Organisation) -> tuple[ColumnElement[bool], ...]:
         CustomerOrder.organisation_id == organisation.id,
         CustomerOrder.is_current,
         CustomerOrder.currency == organisation.currency,
+        CustomerOrder.cancelled_on.is_(None),
+        select(OrderLine.id)
+        .where(
+            OrderLine.organisation_id == organisation.id,
+            OrderLine.order_ref == CustomerOrder.order_ref,
+            OrderLine.is_current,
+            OrderLine.counts,
+        )
+        .exists(),
     )
 
 
 def data_range(db: Session, organisation: Organisation) -> Period | None:
-    """First and last order date, in the company's currency."""
-    first, last = db.execute(
-        select(func.min(CustomerOrder.order_date), func.max(CustomerOrder.order_date)).where(
-            *_counted(organisation)
-        )
-    ).one()
+    """First and last date with an order that counts, in the company's currency."""
+    # Two short walks along the index on the date. min() and max() would have to
+    # look at the lines of every order.
+    day = CustomerOrder.order_date
+    first, last = (
+        db.scalar(select(day).where(*_counted(organisation)).order_by(order).limit(1))
+        for order in (day.asc(), day.desc())
+    )
     return Period(first, last) if first else None
 
 
@@ -117,10 +133,13 @@ def _matches(column: Any, wanted: str | None) -> list[Any]:
 def line_cost(currency: Any) -> tuple[ColumnElement, ColumnElement]:
     """What one unit of a line cost, and the products file that says so.
 
-    A cost on the sales line wins. Otherwise the cost of the product counts, if
-    it is in the same currency.
+    A cost on the sales line wins, also one for the whole line, and then there is
+    no cost of one unit. Otherwise the cost of the product counts, if it is in the
+    same currency.
     """
-    product_cost = case((Product.currency == currency, Product.unit_cost))
+    product_cost = case(
+        (and_(OrderLine.total_cost.is_(None), Product.currency == currency), Product.unit_cost)
+    )
     from_products = and_(OrderLine.unit_cost.is_(None), product_cost.is_not(None))
     return (
         func.coalesce(OrderLine.unit_cost, product_cost),
@@ -134,10 +153,14 @@ def _facts(
     filters: SalesFilter,
     *,
     other_currencies: bool = False,
+    not_sales: bool = False,
 ) -> Select:
-    """One row per current order line in the period, with its order and product."""
+    """One row per current order line in the period, with its order and product.
+    Two arguments give the lines that every figure leaves out instead."""
     own_currency = CustomerOrder.currency == organisation.currency
-    cost, cost_upload_id = line_cost(organisation.currency)
+    # The date is checked too: a line can come from a file from before it.
+    is_sale = and_(OrderLine.counts, CustomerOrder.cancelled_on.is_(None))
+    unit_cost, cost_upload_id = line_cost(organisation.currency)
     return (
         select(
             OrderLine.order_ref,
@@ -146,7 +169,7 @@ def _facts(
             OrderLine.discount,
             OrderLine.upload_id.label("upload_id"),
             CustomerOrder.upload_id.label("order_upload_id"),
-            cost.label("unit_cost"),
+            func.coalesce(OrderLine.total_cost, OrderLine.quantity * unit_cost).label("cost"),
             cost_upload_id.label("cost_upload_id"),
             Product.upload_id.label("product_upload_id"),
             CustomerOrder.order_date,
@@ -179,6 +202,7 @@ def _facts(
             OrderLine.is_current,
             CustomerOrder.order_date.between(period.start, period.end),
             ~own_currency if other_currencies else own_currency,
+            ~is_sale if not_sales else is_sale,
             *_matches(OrderLine.product_ref, filters.product),
             *_matches(Product.category, filters.category),
             *_matches(CustomerOrder.region, filters.region),
@@ -206,16 +230,16 @@ def paged(
 
 
 def _measures(facts: Any) -> dict[str, Any]:
-    has_cost = facts.c.unit_cost.is_not(None)
+    has_cost = facts.c.cost.is_not(None)
     zero = Decimal(0)
     return {
         "revenue": func.coalesce(func.sum(facts.c.amount), zero),
         "orders": func.count(distinct(facts.c.order_ref)),
         "lines": func.count(),
-        "covered_lines": func.count(facts.c.unit_cost),
+        "covered_lines": func.count(facts.c.cost),
         "covered_revenue": func.coalesce(func.sum(facts.c.amount).filter(has_cost), zero),
         "gross_profit": func.coalesce(
-            func.sum(facts.c.amount - facts.c.quantity * facts.c.unit_cost).filter(has_cost), zero
+            func.sum(facts.c.amount - facts.c.cost).filter(has_cost), zero
         ),
     }
 
@@ -304,20 +328,29 @@ def source_uploads(db: Session, ids: frozenset[uuid.UUID]) -> tuple[list[SourceU
     uploads = db.scalars(select(Upload).where(Upload.id.in_(ids)).order_by(Upload.version)).all()
     return (
         [
-            SourceUpload(id=item.id, filename=item.filename, version=item.version)
+            SourceUpload(id=item.id, filename=item.filename, version=item.version, tax=item.tax)
             for item in uploads
         ],
         sum(item.rejected_count or 0 for item in uploads),
     )
 
 
-def other_currencies(
+def lines_left_out(
     db: Session, organisation: Organisation, period: Period, filters: SalesFilter
 ) -> list[Exclusion]:
-    foreign = _facts(organisation, period, filters, other_currencies=True).subquery()
-    count = db.scalar(select(func.count()).select_from(foreign))
-    reason = f"Order lines in a currency other than {organisation.currency}"
-    return [Exclusion(reason=reason, count=count)] if count else []
+    """Stored order lines that no figure counts."""
+    kinds = {
+        "Order lines that do not count, because of their status or a cancellation": {
+            "not_sales": True
+        },
+        f"Order lines in a currency other than {organisation.currency}": {"other_currencies": True},
+    }
+    found = []
+    for reason, kind in kinds.items():
+        lines = _facts(organisation, period, filters, **kind).subquery()
+        if count := db.scalar(select(func.count()).select_from(lines)):
+            found.append(Exclusion(reason=reason, count=count))
+    return found
 
 
 def line_sources(
@@ -333,7 +366,7 @@ def line_sources(
     uploads, skipped = source_uploads(db, frozenset(id_ for row in found for id_ in row if id_))
     return uploads, [
         *([Exclusion(reason=SKIPPED, count=skipped)] if skipped else []),
-        *other_currencies(db, organisation, period, filters),
+        *lines_left_out(db, organisation, period, filters),
     ]
 
 
@@ -435,7 +468,7 @@ def summary(
         needs_costs: source_uploads(db, used | found.cost_uploads if needs_costs else used)
         for needs_costs in (False, True)
     }
-    excluded = other_currencies(db, organisation, period, filters)
+    excluded = lines_left_out(db, organisation, period, filters)
     no_cost = found.lines - found.covered_lines
 
     earlier: list[tuple[str, Period, Totals | None]] = []

@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-Kind = Literal["ref", "text", "body", "date", "money", "quantity", "count", "rating"]
+Kind = Literal["ref", "text", "body", "date", "money", "currency", "quantity", "count", "rating"]
 
 
 @dataclass(frozen=True)
@@ -32,12 +32,14 @@ class Dataset:
         return next(item for item in self.fields if item.key == key)
 
 
+_CURRENCY = ("currency code", "order currency", "transaction currency")
+
 SALES = Dataset(
     key="sales",
     label="Sales",
     description="One row for each line of an order.",
     unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
-    one_of=(("line_number", "product"),),
+    one_of=(("line_number", "product"), ("amount", "unit_price")),
     fields=(
         Field(
             "order_id",
@@ -107,7 +109,6 @@ SALES = Dataset(
             "amount",
             "Line amount",
             "money",
-            True,
             help="What the customer paid for the line, after discounts. Negative for a return.",
             also_called=(
                 "amount",
@@ -122,6 +123,50 @@ SALES = Dataset(
             ),
         ),
         Field(
+            "unit_price",
+            "Unit price",
+            "money",
+            help="The price of one unit. Used when the file has no line amount.",
+            also_called=(
+                "price",
+                "rate",
+                "price per unit",
+                "price each",
+                "selling price",
+                "sale price",
+                "unit selling price",
+            ),
+        ),
+        Field(
+            "currency",
+            "Currency",
+            "currency",
+            help="Needed if the file has more than one currency. Codes such as INR or USD.",
+            also_called=_CURRENCY,
+        ),
+        Field(
+            "status",
+            "Order status",
+            "text",
+            help="We ask which ones count as sales, so cancelled orders stay out of your figures.",
+            also_called=("status", "financial status", "payment status", "order state"),
+        ),
+        Field(
+            "cancelled_on",
+            "Order cancelled on",
+            "date",
+            help="An order with a date here does not count.",
+            also_called=(
+                "cancelled at",
+                "canceled at",
+                "canceled on",
+                "cancelled on",
+                "cancellation date",
+                "cancelled date",
+                "canceled date",
+            ),
+        ),
+        Field(
             "customer_id",
             "Customer ID",
             "ref",
@@ -131,14 +176,14 @@ SALES = Dataset(
             "unit_cost",
             "Unit cost",
             "money",
-            help="What one unit costs you. Unlocks profit.",
+            help="What the goods cost you. Unlocks profit.",
             also_called=("cost", "cost price", "unit cost price", "cogs", "purchase price"),
         ),
         Field(
             "discount",
             "Discount amount",
             "money",
-            help="The discount on the line, already taken off the line amount.",
+            help="The discount on the line, as an amount or a percentage.",
             also_called=("discount", "discount value"),
         ),
         Field("region", "Region", "text", also_called=("area", "territory", "state", "country")),
@@ -216,6 +261,13 @@ PRODUCTS = Dataset(
             help="Used for profit when a sales line has no cost of its own.",
             also_called=("cost", "cost price", "purchase price", "cogs"),
         ),
+        Field(
+            "currency",
+            "Currency",
+            "currency",
+            help="Only if amounts are in more than one currency. Codes such as INR or USD.",
+            also_called=_CURRENCY,
+        ),
     ),
 )
 
@@ -256,6 +308,13 @@ SUBSCRIPTIONS = Dataset(
             help="Per billing period.",
             also_called=("amount", "mrr", "monthly price", "fee"),
         ),
+        Field(
+            "currency",
+            "Currency",
+            "currency",
+            help="Only if amounts are in more than one currency. Codes such as INR or USD.",
+            also_called=_CURRENCY,
+        ),
     ),
 )
 
@@ -280,6 +339,13 @@ MARKETING = Dataset(
             "money",
             help="Sales your ad platform credits to this spend. Needed for return on spend.",
             also_called=("revenue", "conversion value", "purchase value"),
+        ),
+        Field(
+            "currency",
+            "Currency",
+            "currency",
+            help="Only if amounts are in more than one currency. Codes such as INR or USD.",
+            also_called=_CURRENCY,
         ),
     ),
 )
@@ -316,13 +382,27 @@ DATASETS: dict[str, Dataset] = {
 }
 
 
-def _simplify(text: str) -> str:
+def simplify(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+_TOTALS = {"total", "total amount"}
+_BESIDE_A_TOTAL = "shipping delivery freight tax taxes gst cgst sgst igst vat subtotal lineitem"
+
+
+def total_of_an_order(header: str, headers: list[str]) -> bool:
+    """A column called Total, in a file that lists shipping or tax beside it."""
+    words = {word for name in headers for word in simplify(name).split()}
+    return simplify(header) in _TOTALS and not words.isdisjoint(_BESIDE_A_TOTAL.split())
 
 
 def suggest_mapping(dataset: Dataset, headers: list[str]) -> dict[str, str]:
     """A starting point the user confirms. Exact names only, each header once."""
-    available = {_simplify(header): header for header in reversed(headers)}
+    available = {
+        simplify(header): header
+        for header in reversed(headers)
+        if dataset is not SALES or not total_of_an_order(header, headers)
+    }
     mapping: dict[str, str] = {}
     used: set[str] = set()
     for names_of in (
@@ -333,7 +413,7 @@ def suggest_mapping(dataset: Dataset, headers: list[str]) -> dict[str, str]:
             if item.key in mapping:
                 continue
             for name in names_of(item):
-                header = available.get(_simplify(name))
+                header = available.get(simplify(name))
                 if header and header not in used:
                     mapping[item.key] = header
                     used.add(header)

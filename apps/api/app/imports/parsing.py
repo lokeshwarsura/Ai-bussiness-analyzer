@@ -8,6 +8,7 @@ question for the user when there is none.
 import math
 import re
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -34,6 +35,18 @@ _SYMBOLS: dict[str, set[str]] = {
     "£": {"GBP"},
     "¥": {"JPY", "CNY"},
 }
+
+_CODES = """
+    AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN
+    BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR
+    FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK HTG HUF IDR ILS INR IQD IRR ISK JMD
+    JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK
+    MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN
+    PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL
+    THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XCG XDR
+    XOF XPF XSU YER ZAR ZMW ZWG ZWL
+"""
+_CURRENCIES = frozenset(_CODES.split())
 
 
 class CellError(ValueError):
@@ -74,12 +87,37 @@ def as_ref(value: Cell) -> str | None:
     return text
 
 
+def as_currency(value: Cell) -> str | None:
+    """A code such as INR, or a sign that only one currency uses."""
+    if is_blank(value):
+        return None
+    text = str(value).strip()
+    only = _SYMBOLS.get(text.lower(), set())
+    code = next(iter(only)) if len(only) == 1 else text.upper()
+    if code not in _CURRENCIES:
+        raise CellError("This is not a currency code, such as INR or USD")
+    return code
+
+
 # --- Numbers ------------------------------------------------------------------
+
+# How a message names the currency an amount should be in.
+UPLOAD_IS = "the upload is set to"
+ROW_IS = "the row is in"
+
+
+@dataclass(frozen=True)
+class Share:
+    """A discount written as a part of the price: 0.2 for 20%."""
+
+    part: Decimal
+
 
 _GROUPED = re.compile(r"-?(?:\d+|\d{1,3}(?:,\d{2,3})*,\d{3})?(?:\.\d+)?")
 
 
-def _strip_currency(text: str, currency: str) -> str:
+def _strip_currency(text: str, currency: str | None, whose: str) -> str:
+    """Without a currency to compare with, any known one is taken off."""
     lowered = text.lower()
     for symbol, currencies in _SYMBOLS.items():
         if lowered.startswith(symbol):
@@ -88,19 +126,21 @@ def _strip_currency(text: str, currency: str) -> str:
             found, rest = symbol, text[: -len(symbol)]
         else:
             continue
-        if currency not in currencies:
-            raise CellError(f"This is in {found}, but the upload is set to {currency}")
+        if currency and currency not in currencies:
+            raise CellError(f"This is in {found}, but {whose} {currency}")
         return rest
     code = re.match(r"[A-Za-z]{3}(?=[\d.,(-])", text) or re.search(r"(?<=[\d)])[A-Za-z]{3}$", text)
     if code:
         name = code.group(0).upper()
-        if name != currency:
-            raise CellError(f"This is in {name}, but the upload is set to {currency}")
+        if currency is None and name not in _CURRENCIES:
+            return text
+        if currency and name != currency:
+            raise CellError(f"This is in {name}, but {whose} {currency}")
         return text[: code.start()] + text[code.end() :]
     return text
 
 
-def _clean_number(text: str, currency: str) -> tuple[str, bool]:
+def _clean_number(text: str, currency: str | None, whose: str = UPLOAD_IS) -> tuple[str, bool]:
     text = re.sub(r"[\s\u00a0\u202f\u2009'’]", "", text)
     text = text.replace("\u2212", "-").replace("\u2013", "-")
     negative = False
@@ -108,7 +148,7 @@ def _clean_number(text: str, currency: str) -> tuple[str, bool]:
         negative, text = True, text[1:-1]
     if text.startswith("-"):
         negative, text = not negative, text[1:]
-    text = _strip_currency(text, currency)
+    text = _strip_currency(text, currency, whose)
     if text.startswith("(") and text.endswith(")"):
         negative, text = True, text[1:-1]
     if text.startswith("-"):
@@ -127,7 +167,9 @@ def _read_with_mark(text: str, mark: str) -> Decimal | None:
         return None
 
 
-def parse_number(value: Cell, decimal_mark: str, currency: str) -> Decimal | None:
+def parse_number(
+    value: Cell, decimal_mark: str, currency: str, whose: str = UPLOAD_IS
+) -> Decimal | None:
     if is_blank(value) or _is_empty_word(value):
         return None
     if isinstance(value, bool | date):
@@ -141,7 +183,7 @@ def parse_number(value: Cell, decimal_mark: str, currency: str) -> Decimal | Non
         # 0.30000000000000004 and keeps every digit Excel itself shows.
         number = Decimal(format(value, ".15g"))
     else:
-        text, negative = _clean_number(str(value), currency)
+        text, negative = _clean_number(str(value), currency, whose)
         if "%" in text:
             raise CellError("This is a percentage. An amount is needed")
         if re.fullmatch(r"[\d.,]+[eE][+-]?\d+", text):
@@ -155,6 +197,16 @@ def parse_number(value: Cell, decimal_mark: str, currency: str) -> Decimal | Non
     if -number.as_tuple().exponent > MAX_DECIMALS:
         raise CellError(f"This has more than {MAX_DECIMALS} decimal places")
     return number
+
+
+def parse_discount(value: Cell, decimal_mark: str, currency: str, whose: str) -> Any:
+    """An amount, or a share when the cell says so with a % sign."""
+    if not (isinstance(value, str) and value.strip().endswith("%")):
+        return parse_number(value, decimal_mark, currency, whose)
+    number = parse_number(value.strip()[:-1], decimal_mark, currency, whose)
+    if number is None:
+        raise CellError("This is not a number")
+    return Share(number.scaleb(-2))
 
 
 # --- Dates --------------------------------------------------------------------
@@ -301,14 +353,17 @@ def _date_question(example: tuple[str, str, str] | None, prompt: str) -> dict[st
     }
 
 
-def settle_decimal_mark(values: Iterable[Cell], currency: str) -> tuple[str | None, dict | None]:
+def settle_decimal_mark(
+    values: Iterable[Cell], currency: str | None
+) -> tuple[str | None, dict | None]:
+    """The currency is None when each row can have its own."""
     point = comma = False
     example: tuple[str, Decimal, Decimal] | None = None
     for value in values:
         if not isinstance(value, str) or not re.search(r"[.,]", value):
             continue
         try:
-            text, _ = _clean_number(value, currency)
+            text, _ = _clean_number(value.strip().removesuffix("%"), currency)
         except CellError:
             continue
         with_point, with_comma = _read_with_mark(text, "."), _read_with_mark(text, ",")

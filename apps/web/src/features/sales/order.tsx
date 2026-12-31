@@ -4,7 +4,16 @@ import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page } from '../../components/page'
 import { count, longDay, money } from '../../lib/format'
+import type { Schemas } from '../../lib/api'
 import { metrics } from '../../lib/metrics'
+
+type CostProps = { line: Schemas['LineOut']; currency: string }
+
+function Cost({ line, currency }: CostProps) {
+  if (line.unit_cost) return <>{money(line.unit_cost, currency)} each</>
+  if (line.total_cost) return <>{money(line.total_cost, currency)} for the line</>
+  return <>Not recorded</>
+}
 
 /** One order, each line with the file and row it came from. */
 export function OrderPage() {
@@ -41,7 +50,9 @@ export function OrderPage() {
     ['Region', data.region],
     ['Channel', data.channel],
     ['Campaign', data.campaign],
+    ...(data.cancelled_on ? [['Cancelled on', longDay(data.cancelled_on)] as const] : []),
   ] as const
+  const left = data.lines.filter((line) => !line.counts).length
   return (
     <Page title={`Order ${data.order_id}`} aside={back}>
       <dl className="facts">
@@ -52,6 +63,15 @@ export function OrderPage() {
           </div>
         ))}
       </dl>
+      {left > 0 && (
+        <div className="notice notice-warn">
+          <p>
+            {left === data.lines.length
+              ? 'This order does not count as a sale, so no figure includes it.'
+              : 'Some lines do not count as sales, so no figure includes them.'}
+          </p>
+        </div>
+      )}
       <Panel title="Lines">
         <div className="table-wrap">
           <table>
@@ -62,7 +82,7 @@ export function OrderPage() {
                   Quantity
                 </th>
                 <th scope="col" className="number">
-                  Unit cost
+                  Cost
                 </th>
                 <th scope="col" className="number">
                   Discount
@@ -82,7 +102,7 @@ export function OrderPage() {
                   </th>
                   <td className="number">{count(line.quantity)}</td>
                   <td className="number">
-                    {line.unit_cost ? money(line.unit_cost, data.currency) : 'Not recorded'}
+                    <Cost line={line} currency={data.currency} />
                     {line.cost_from && (
                       <span className="cell-note">
                         From{' '}
@@ -95,7 +115,12 @@ export function OrderPage() {
                   <td className="number">
                     {line.discount ? money(line.discount, data.currency) : 'Not recorded'}
                   </td>
-                  <td className="number">{money(line.amount, data.currency)}</td>
+                  <td className="number">
+                    {line.amount ? money(line.amount, data.currency) : 'Not recorded'}
+                    {!line.counts && (
+                      <span className="cell-note">Left out: {line.status ?? 'cancelled'}</span>
+                    )}
+                  </td>
                   <td>
                     <Link to={companyPath(company, `/data/uploads/${line.upload_id}`)}>
                       {line.filename}

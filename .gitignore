@@ -18,6 +18,8 @@ venv/
 
 # Business data does not belong in the repository
 *.csv
+# except the invented rows that the import tests read
+!apps/api/tests/files/*.csv
 *.xlsx
 *.db
 *.sqlite

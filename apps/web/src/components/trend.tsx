@@ -61,6 +61,8 @@ export function Trend({ data }: { data: OverTime }) {
       <div className="trend-foot">
         <p className="soft">
           Revenue by {grain}.{hasPartial && ` Striped bars cover only part of their ${grain}.`}
+          {data.whole_orders > 0 &&
+            ` ${plural(data.whole_orders, 'order was', 'orders were')} uploaded without products and left out.`}
         </p>
         <Button look="quiet" onClick={() => setAsTable(!asTable)}>
           {asTable ? 'Show as chart' : 'Show as table'}

@@ -1,12 +1,12 @@
 # Business Analyzer: plan for the remaining work
 
-**Status:** all decisions are made. Phases 2A and 2B are built. The rest is built without a stop for approval between the phases, and the owner tests at the end.
+**Status:** all decisions are made. Phases 2A, 2B, 2C and the first live version (9B) are built. The rest is built without a stop for approval between the phases, and the owner tests at the end.
 
 **Goal:** a company that sells products or subscriptions can upload the file its own system exports. The product recognises it, or says exactly what is missing. It never shows a wrong figure from a file that it accepted.
 
 **Design:** [2026-12-31-business-analyzer-redesign-design.md](superpowers/specs/2026-12-31-business-analyzer-redesign-design.md)
 
-**Where we are:** phases 0 to 8 are built. There is one pull request for each finished part, and none is merged. Phase 9 has not started.
+**Where we are:** phases 0 to 8, 2A to 2C and a new design of all screens are built, and the app is [live on free plans](deployment.md). There is one pull request for each finished part, and none is merged. Phase 9A, hardening, comes next.
 
 **Order of the remaining work**
 
@@ -234,7 +234,15 @@ Branch: `rebuild/phase-2b-recognise-files`
 
 ## 7. Phase 2C: one row for each order
 
-Branch: `rebuild/phase-2c-order-rows`. Only with a yes to decision 4.
+Branch: `rebuild/phase-2c-order-rows`. Built.
+
+What is different from the plan below:
+
+- The question is "What is one row of this file?", with "One line of an order" and "One whole order" as answers. It is only answered beforehand when the file has a product or a line number. A quantity does not decide it, because it can be how many items an order has.
+- The amount of a whole order is asked for as "Order amount". When the file also has a tax column or a second total, the app shows both and lets the person choose.
+- A bank statement or a list of bills to pay also has a number, a date and an amount. The app does not call such a file sales by itself.
+- An order without products may hold any product. So the growth of a product or category is not shown when such orders are in one of the two periods, and the app says why.
+- A cost column of a whole order is not read. The profit of such orders is "Not available".
 
 ### Task 1: Import whole orders
 

@@ -993,6 +993,8 @@ export interface components {
             statuses?: {
                 [key: string]: boolean;
             } | null;
+            /** Row Is */
+            row_is?: ("line" | "order") | null;
             /** Amount Is */
             amount_is?: ("line" | "order") | null;
             /** Price Is */
@@ -1056,6 +1058,14 @@ export interface components {
             total: number;
             /** Groups */
             groups: components["schemas"]["GroupOut"][];
+            /**
+             * Whole Orders
+             * @default 0
+             */
+            whole_orders: number;
+            provenance?: components["schemas"]["Provenance"] | null;
+            /** Not Comparable */
+            not_comparable?: string | null;
             /** Reason */
             reason: string | null;
             /** Needs Upload */
@@ -1407,6 +1417,8 @@ export interface components {
             fields: components["schemas"]["FieldOut"][];
             /** One Of */
             one_of: string[][];
+            /** Order Fields */
+            order_fields: components["schemas"]["FieldOut"][] | null;
             /** Uses Currency */
             uses_currency: boolean;
         };
@@ -1663,11 +1675,10 @@ export interface components {
             revenue: string;
             /** Orders */
             orders: number;
-            /**
-             * Quantity
-             * Format: decimal
-             */
-            quantity: string;
+            /** Quantity */
+            quantity: string | null;
+            /** Quantity Complete */
+            quantity_complete: boolean;
             /** Share */
             share: string | null;
             /** Gross Profit */
@@ -1839,11 +1850,8 @@ export interface components {
             product: string | null;
             /** Product Name */
             product_name: string | null;
-            /**
-             * Quantity
-             * Format: decimal
-             */
-            quantity: string;
+            /** Quantity */
+            quantity: string | null;
             /** Amount */
             amount: string | null;
             /** Status */
@@ -1931,6 +1939,8 @@ export interface components {
              * Format: decimal
              */
             revenue: string;
+            /** Whole */
+            whole: boolean;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
         };
@@ -1950,7 +1960,7 @@ export interface components {
             /** Channel */
             channel: string | null;
             /** Lines */
-            lines: number;
+            lines: number | null;
             /**
              * Revenue
              * Format: decimal
@@ -1974,6 +1984,11 @@ export interface components {
             grain: ("day" | "week" | "month") | null;
             /** Buckets */
             buckets: components["schemas"]["BucketOut"][];
+            /**
+             * Whole Orders
+             * @default 0
+             */
+            whole_orders: number;
         };
         /** PairOut */
         PairOut: {

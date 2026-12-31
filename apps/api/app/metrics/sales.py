@@ -6,7 +6,7 @@ read the same set of lines, built by `_facts`, so they cannot disagree.
 
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields, replace
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -41,12 +41,18 @@ from app.metrics.figure import (
 from app.metrics.period import Period
 
 NOT_RECORDED = ""  # filter value for rows where the field is empty
+# Orders that their file gives in one row. They are stored without a quantity.
+WITHOUT_PRODUCTS = "Orders that were uploaded without products"
+UPLOAD_PRODUCTS = (
+    "These orders were uploaded without products. Upload sales with products to see this."
+)
 
 DEFINITIONS = {
     "revenue": (
         "Sum of line amounts, after discounts. Returns count as negative. If a file has no line "
-        "amounts, each is quantity times unit price. Cancelled orders, and orders with a status "
-        "you said is not a sale, are left out."
+        "amounts, each is quantity times unit price. If it has one row for each order, that "
+        "amount counts. Cancelled orders, and orders with a status you said is not a sale, are "
+        "left out."
     ),
     "orders": "Number of different order IDs.",
     "average_order_value": "Revenue divided by orders.",
@@ -71,10 +77,13 @@ class SalesFilter:
     channel: str | None = None
     campaign: str | None = None
     customer: str | None = None
+    # Leaves out orders without products, for figures that are about products.
+    with_products: bool = False
 
     @property
-    def active(self) -> bool:
-        return any(getattr(self, item.name) is not None for item in fields(self))
+    def by_line(self) -> bool:
+        """Whether this is about products, so that it cannot speak of whole orders."""
+        return self.with_products or self.product is not None or self.category is not None
 
 
 @dataclass(frozen=True)
@@ -82,6 +91,8 @@ class Totals:
     revenue: Decimal
     orders: int
     lines: int
+    # Those of the lines that stand for an order without products.
+    whole_orders: int
     covered_lines: int
     covered_revenue: Decimal
     gross_profit: Decimal
@@ -93,6 +104,14 @@ class Totals:
     @property
     def fully_costed(self) -> bool:
         return self.covered_lines == self.lines
+
+    @property
+    def record_name(self) -> str:
+        if not self.whole_orders:
+            return "order lines"
+        if self.whole_orders == self.lines:
+            return "whole orders"
+        return "order lines and whole orders"
 
 
 def _counted(organisation: Organisation) -> tuple[ColumnElement[bool], ...]:
@@ -203,6 +222,7 @@ def _facts(
             CustomerOrder.order_date.between(period.start, period.end),
             ~own_currency if other_currencies else own_currency,
             ~is_sale if not_sales else is_sale,
+            *([OrderLine.quantity.is_not(None)] if filters.by_line else []),
             *_matches(OrderLine.product_ref, filters.product),
             *_matches(Product.category, filters.category),
             *_matches(CustomerOrder.region, filters.region),
@@ -236,6 +256,7 @@ def _measures(facts: Any) -> dict[str, Any]:
         "revenue": func.coalesce(func.sum(facts.c.amount), zero),
         "orders": func.count(distinct(facts.c.order_ref)),
         "lines": func.count(),
+        "whole_orders": func.count().filter(facts.c.quantity.is_(None)),
         "covered_lines": func.count(facts.c.cost),
         "covered_revenue": func.coalesce(func.sum(facts.c.amount).filter(has_cost), zero),
         "gross_profit": func.coalesce(
@@ -262,6 +283,7 @@ def totals(db: Session, organisation: Organisation, period: Period, filters: Sal
         revenue=row.revenue,
         orders=row.orders,
         lines=row.lines,
+        whole_orders=row.whole_orders,
         covered_lines=row.covered_lines,
         covered_revenue=row.covered_revenue,
         gross_profit=row.gross_profit,
@@ -276,6 +298,9 @@ def totals(db: Session, organisation: Organisation, period: Period, filters: Sal
 _NO_SALES = "Upload your sales to see this."
 SKIPPED = "Rows skipped when these files were imported (any date)"
 _COSTS_DIFFER = "Some sales have no unit cost, so the two periods are not comparable."
+PRODUCTS_DIFFER = (
+    "Some orders were uploaded without products, so the two periods are not comparable."
+)
 _NO_COST = "None of these sales has a unit cost. Add costs to your Products or Sales upload."
 
 
@@ -289,13 +314,17 @@ class _Metric:
     needs_costs: bool = False
 
 
+def _no_cost(found: Totals) -> str:
+    return UPLOAD_PRODUCTS if found.whole_orders == found.lines else _NO_COST
+
+
 def _read_profit(found: Totals) -> Decimal | str:
-    return found.gross_profit if found.covered_lines else _NO_COST
+    return found.gross_profit if found.covered_lines else _no_cost(found)
 
 
 def _read_margin(found: Totals) -> Decimal | str:
     if not found.covered_lines:
-        return _NO_COST
+        return _no_cost(found)
     if found.covered_revenue <= 0:
         return "Revenue for these sales is not above zero, so a margin has no meaning."
     return ratio(found.gross_profit, found.covered_revenue)
@@ -332,10 +361,44 @@ def source_uploads(db: Session, ids: frozenset[uuid.UUID]) -> tuple[list[SourceU
     )
 
 
+def whole_orders(
+    db: Session, organisation: Organisation, period: Period, filters: SalesFilter
+) -> int:
+    """Orders without products. Any product could be in them, so a filter on one
+    does not make this number smaller."""
+    everything = replace(filters, product=None, category=None, with_products=False)
+    facts = _facts(organisation, period, everything).where(OrderLine.quantity.is_(None))
+    return db.scalar(select(func.count()).select_from(facts.subquery()))
+
+
+def any_with_products(
+    db: Session, organisation: Organisation, period: Period, filters: SalesFilter
+) -> bool:
+    """Whether some of these sales have products, and not only the one asked about."""
+    others = replace(filters, product=None, category=None, with_products=True)
+    return db.scalar(select(_facts(organisation, period, others).exists()))
+
+
+def not_comparable(
+    db: Session,
+    organisation: Organisation,
+    period: Period,
+    other: Period,
+    filters: SalesFilter,
+) -> str | None:
+    """Why a figure about products says nothing about growth between two periods.
+    An order without products may hold any product, in either of them."""
+    if not filters.by_line:
+        return None
+    periods = (period, other)
+    unknown = any(whole_orders(db, organisation, each, filters) for each in periods)
+    return PRODUCTS_DIFFER if unknown else None
+
+
 def lines_left_out(
     db: Session, organisation: Organisation, period: Period, filters: SalesFilter
 ) -> list[Exclusion]:
-    """Stored order lines that no figure counts."""
+    """Stored order lines that these figures do not count."""
     kinds = {
         "Order lines that do not count, because of their status or a cancellation": {
             "not_sales": True
@@ -347,6 +410,8 @@ def lines_left_out(
         lines = _facts(organisation, period, filters, **kind).subquery()
         if count := db.scalar(select(func.count()).select_from(lines)):
             found.append(Exclusion(reason=reason, count=count))
+    if filters.by_line and (count := whole_orders(db, organisation, period, filters)):
+        found.append(Exclusion(reason=WITHOUT_PRODUCTS, count=count))
     return found
 
 
@@ -367,9 +432,14 @@ def line_sources(
     ]
 
 
+def _sold(facts: Any) -> ColumnElement[bool]:
+    """Not returned. A whole order has no quantity, so its amount shows that."""
+    return func.coalesce(facts.c.quantity > 0, facts.c.amount >= 0)
+
+
 def _discount(facts: Any) -> dict[str, Any]:
     """Returns are left out: they give back a discount that was counted before."""
-    sold, zero = facts.c.quantity > 0, Decimal(0)
+    sold, zero = _sold(facts), Decimal(0)
     return {
         "given": func.coalesce(func.sum(facts.c.discount).filter(sold), zero),
         "paid": func.coalesce(func.sum(facts.c.amount).filter(sold), zero),
@@ -386,12 +456,13 @@ def discount_rate(
     """Files often leave the cell empty when there was no discount. That is only
     believed when some line of the period, of any product, does have one."""
     facts = _facts(organisation, period, filters).subquery()
-    everything = _facts(organisation, period, SalesFilter()).subquery()
-    sold = facts.c.quantity > 0
+    alike = SalesFilter(with_products=filters.by_line)
+    everything = _facts(organisation, period, alike).subquery()
+    sold = _sold(facts)
     lines, returned, given, paid = db.execute(
         select(func.count().filter(sold), func.count().filter(~sold), *_discount(facts).values())
     ).one()
-    recorded = db.scalar(select(func.count(everything.c.discount)).where(everything.c.quantity > 0))
+    recorded = db.scalar(select(func.count(everything.c.discount)).where(_sold(everything)))
     value: Decimal | None = None
     reason = needs = None
     if not lines:
@@ -466,14 +537,24 @@ def summary(
         for needs_costs in (False, True)
     }
     excluded = lines_left_out(db, organisation, period, filters)
-    no_cost = found.lines - found.covered_lines
-
-    earlier: list[tuple[str, Period, Totals | None]] = []
-    for basis, other in (("previous_period", period.previous()), ("last_year", period.last_year())):
-        covered = other.start >= data.start
-        earlier.append(
-            (basis, other, totals(db, organisation, other, filters) if covered else None)
+    no_cost = found.lines - found.whole_orders - found.covered_lines
+    uncosted = [
+        Exclusion(reason=reason, count=count)
+        for reason, count in (
+            ("Order lines with no unit cost", no_cost),
+            (WITHOUT_PRODUCTS, found.whole_orders),
         )
+        if count
+    ]
+
+    earlier: list[tuple[str, Period, Totals | None, str | None]] = []
+    for basis, other in (("previous_period", period.previous()), ("last_year", period.last_year())):
+        if other.start >= data.start:
+            before = totals(db, organisation, other, filters)
+            differ = not_comparable(db, organisation, period, other, filters)
+            earlier.append((basis, other, before, differ))
+        else:
+            earlier.append((basis, other, None, None))
 
     figures = []
     for metric in METRICS:
@@ -491,11 +572,11 @@ def summary(
                 if metric.needs_costs
                 and before
                 and not (found.fully_costed and before.fully_costed)
-                else None,
+                else differ,
             )
-            for basis, other, before in earlier
+            for basis, other, before, differ in earlier
         ]
-        costs_left_out = metric.needs_costs and no_cost > 0
+        costs_left_out = metric.needs_costs and bool(uncosted)
         uploads, skipped = sources[metric.needs_costs]
         figures.append(
             Figure(
@@ -505,7 +586,7 @@ def summary(
                 currency=organisation.currency if metric.unit == "money" else None,
                 value=None if missing else value,
                 reason=value if missing else None,
-                needs_upload="products" if value == _NO_COST else None,
+                needs_upload={_NO_COST: "products", UPLOAD_PRODUCTS: "sales"}.get(value),
                 coverage=(
                     ratio(found.covered_revenue, found.revenue)
                     if costs_left_out and not missing and found.revenue > 0
@@ -515,15 +596,11 @@ def summary(
                     definition=DEFINITIONS[metric.key],
                     period=PeriodOut(start=period.start, end=period.end),
                     records_used=found.covered_lines if metric.needs_costs else found.lines,
-                    record_name="order lines",
+                    record_name="order lines" if metric.needs_costs else found.record_name,
                     excluded=[
                         *([Exclusion(reason=SKIPPED, count=skipped)] if skipped else []),
                         *excluded,
-                        *(
-                            [Exclusion(reason="Order lines with no unit cost", count=no_cost)]
-                            if costs_left_out
-                            else []
-                        ),
+                        *(uncosted if metric.needs_costs else []),
                     ],
                     uploads=uploads,
                     calculated_at=now,
@@ -646,7 +723,9 @@ class Group:
     name: str | None
     revenue: Decimal
     orders: int
-    quantity: Decimal
+    # None when all its orders came without products, and not complete when some did.
+    quantity: Decimal | None
+    quantity_complete: bool
     share: Decimal | None
     gross_profit: Decimal | None
     gross_margin: Decimal | None
@@ -656,6 +735,12 @@ class Group:
 
 
 GroupSort = Literal["revenue", "profit", "lowest_margin", "quantity"]
+
+
+def about(dimension: Dimension, filters: SalesFilter) -> SalesFilter:
+    """The same sales, without the orders that this cannot speak of."""
+    by_line = dimension in ("product", "category")
+    return replace(filters, with_products=True) if by_line else filters
 
 
 def _escaped(text: str) -> str:
@@ -681,7 +766,9 @@ def breakdown(
 ) -> tuple[int, list[Group]]:
     """Rows without a value form their own group, so the groups always add up to
     the total. Shares are of that total, also when a search hides some groups.
-    With `data`, each group gets its change on the period before."""
+    With `data`, each group gets its change on the period before. Products and
+    categories leave out orders that came without products."""
+    filters = about(dimension, filters)
     facts = _facts(organisation, period, filters).subquery()
     key = facts.c[dimension]
     measures = _measures(facts)
@@ -705,7 +792,7 @@ def breakdown(
         "revenue": grouped.c.revenue.desc(),
         "profit": costed.desc().nulls_last(),
         "lowest_margin": margin.asc().nulls_last(),
-        "quantity": grouped.c.quantity.desc(),
+        "quantity": grouped.c.quantity.desc().nulls_last(),
     }[sort]
     found, rows = paged(
         db,
@@ -735,6 +822,7 @@ def breakdown(
             revenue=row.revenue,
             orders=row.orders,
             quantity=row.quantity,
+            quantity_complete=not row.whole_orders,
             share=ratio(row.revenue, row.total) if row.total > 0 else None,
             gross_profit=row.gross_profit if row.covered_lines else None,
             gross_margin=(
@@ -791,7 +879,7 @@ def losses(
 def filter_values(
     db: Session, organisation: Organisation, data: Period, dimension: Dimension
 ) -> list[str | None]:
-    facts = _facts(organisation, data, SalesFilter()).subquery()
+    facts = _facts(organisation, data, about(dimension, SalesFilter())).subquery()
     column = facts.c[dimension]
     return list(
         db.scalars(select(column).distinct().order_by(column.asc().nulls_last()).limit(500))
@@ -808,7 +896,8 @@ class OrderRow:
     customer_id: str | None
     region: str | None
     channel: str | None
-    lines: int
+    # None for an order without products.
+    lines: int | None
     revenue: Decimal
 
 
@@ -838,7 +927,9 @@ def orders(
     ]
     found, rows = paged(
         db,
-        select(*keys, func.count().label("lines"), revenue.label("revenue")).group_by(*keys),
+        select(
+            *keys, func.count(facts.c.quantity).label("lines"), revenue.label("revenue")
+        ).group_by(*keys),
         order_by,
         limit,
         offset,
@@ -850,7 +941,7 @@ def orders(
             customer_id=row.customer_ref,
             region=row.region,
             channel=row.channel,
-            lines=row.lines,
+            lines=row.lines or None,
             revenue=row.revenue,
         )
         for row in rows

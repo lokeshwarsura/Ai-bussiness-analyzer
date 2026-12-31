@@ -93,8 +93,9 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     if not rows:
         raise FileProblem("This file has a heading row but no data.")
 
+    layout = dataset.read_as(options.answers.row_is)
     position = {key: table.headers.index(header) for key, header in options.mapping.items()}
-    mapped = [item for item in dataset.fields if item.key in position]
+    mapped = [item for item in layout.fields if item.key in position]
     result = Checked(row_count=len(rows), columns=_in_use(table.headers, rows))
 
     date_format = options.date_format
@@ -120,7 +121,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     # not count can lack its amount, so that is checked later.
     needed |= {
         next(key for key in group if key in position)
-        for group in dataset.one_of
+        for group in layout.one_of
         if "amount" not in group
     }
 
@@ -320,7 +321,21 @@ def _simple(
 def line_key(values: Values) -> str:
     if values["line_number"] is not None:
         return _key(values["order_id"], "line", values["line_number"])
+    if values["quantity"] is None:
+        return _key(values["order_id"], "whole")
     return _key(values["order_id"], "product", values["product"])
+
+
+def _repeated(values: Values) -> str:
+    order = f"Order {values['order_id']}"
+    if values["line_number"] is not None:
+        return f"{order} has line {values['line_number']} more than once"
+    if values["quantity"] is None:
+        return f"{order} is in more than one row, so a row is not a whole order here"
+    return (
+        f"{order} lists {values['product']} more than once. "
+        "Add a line number column, or combine the rows"
+    )
 
 
 _ORDER_FACTS = {
@@ -354,16 +369,17 @@ def _check_signs(quantity: Decimal, amount: Decimal) -> None:
 
 def _settle_amounts(values: Values, options: Options) -> None:
     """Fills in the amount, the discount and the cost as the answers say to read
-    them. Each stays None when the file does not give it."""
+    them. Each stays None when the file does not give it. A whole order has no
+    quantity, and then its amount is given and it has no cost."""
     answers = options.answers
-    quantity: Decimal = values["quantity"]
+    quantity: Decimal | None = values["quantity"]
     discount = discount_as_read(values["discount"], answers)
     if isinstance(discount, Share) and discount.part > 1:
         raise _Refused("discount", "A discount cannot be more than 100%")
 
     if "amount" in options.mapping:
         amount = values["amount"]
-        if amount is not None:
+        if amount is not None and quantity is not None:
             _check_signs(quantity, amount)
     elif values["unit_price"] is None:
         amount = None
@@ -413,16 +429,7 @@ def _build_sales(result: Checked, options: Options) -> None:
                 RowError(number, column, _written(given[problem.key]), str(problem))
             )
 
-    _reject_repeats(
-        result,
-        line_key,
-        lambda values: (
-            f"Order {values['order_id']} has line {values['line_number']} more than once"
-            if values["line_number"] is not None
-            else f"Order {values['order_id']} lists {values['product']} more than once. "
-            "Add a line number column, or combine the rows"
-        ),
-    )
+    _reject_repeats(result, line_key, _repeated)
 
     orders: dict[str, list[tuple[int, Values]]] = defaultdict(list)
     for row in _good_rows(result):

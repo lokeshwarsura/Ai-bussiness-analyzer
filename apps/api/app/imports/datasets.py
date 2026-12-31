@@ -1,8 +1,8 @@
 """The six kinds of upload: their columns, and what each one unlocks."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
-from typing import Any, Literal
+from dataclasses import dataclass, field, replace
+from typing import Any, Literal, Self
 
 from app.imports.names import same_name, words
 from app.imports.values import fits, multiply
@@ -39,6 +39,12 @@ class Dataset:
     one_of: tuple[tuple[str, ...], ...] = field(default=())
     # The columns that show that a file is of this kind.
     telling: tuple[str, ...] = ()
+    # The same for a file with one row for each order, where that can be.
+    by_order: Self | None = None
+
+    def read_as(self, row_is: str | None) -> Self:
+        """The columns that count once a person said what one row is."""
+        return self.by_order if self.by_order and row_is == "order" else self
 
     def field(self, key: str) -> Field:
         return next(item for item in self.fields if item.key == key)
@@ -50,10 +56,10 @@ _PLACES = {
     "or_else": ("state", "province", "country"),
 }
 
-SALES = Dataset(
+_LINES = Dataset(
     key="sales",
     label="Sales",
-    description="One row for each line of an order.",
+    description="One row for each line of an order, or one row for each order.",
     unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
     one_of=(("line_number", "product"), ("amount", "unit_price")),
     telling=("order_id",),
@@ -521,6 +527,39 @@ REVIEWS = Dataset(
     ),
 )
 
+# What only the line of an order has.
+OF_A_LINE = ("line_number", "product", "quantity", "unit_price", "unit_cost")
+_ORDER_AMOUNT = Field(
+    "amount",
+    "Order amount",
+    "money",
+    help="What the customer paid for the order, after discounts. Negative for a credit note.",
+    also_called=(
+        *("order total", "order value", "invoice amount", "invoice total", "invoice value"),
+        *("bill amount", "bill total", "bill value", "voucher amount", "receipt amount"),
+        *("net amount", "net sales", "net total", "subtotal", "sub total"),
+        *("taxable value", "taxable amount", "grand total", "gross total", "gross amount"),
+        *("gross sales", "total", "total amount", "total price", "total sales", "sales"),
+        *("sales amount", "amount paid", "price paid", "revenue"),
+    ),
+)
+
+
+def _of_an_order(field: Field) -> Field:
+    if field.key == "amount":
+        return _ORDER_AMOUNT
+    return replace(field, help=field.help.replace("on the line", "on the order"))
+
+
+SALES = replace(
+    _LINES,
+    by_order=replace(
+        _LINES,
+        one_of=(("amount",),),
+        fields=tuple(_of_an_order(item) for item in _LINES.fields if item.key not in OF_A_LINE),
+    ),
+)
+
 DATASETS: dict[str, Dataset] = {
     item.key: item for item in (SALES, CUSTOMERS, PRODUCTS, SUBSCRIPTIONS, MARKETING, REVIEWS)
 }
@@ -533,11 +572,16 @@ _BESIDE_A_TOTAL = {
     *("shipping", "delivery", "freight", "tax", "taxes", "gst", "cgst", "sgst", "igst", "vat"),
     *("subtotal", "lineitem"),
 }
+_BEFORE_TAX = {"net", "subtotal", "sub", "taxable"}
 
 
-def total_of_an_order(header: str, headers: list[str]) -> bool:
-    """A column called Total, in a file that lists shipping or tax beside it."""
-    if not any(same_name(header, name) for name in _TOTALS):
+def total_of_an_order(header: str, headers: list[str], *, by_order: bool = False) -> bool:
+    """A column called Total, in a file that lists shipping or tax beside it. With
+    one row for each order, that goes for every amount that is not called net."""
+    if by_order:
+        if not _BEFORE_TAX.isdisjoint(words(header)):
+            return False
+    elif not any(same_name(header, name) for name in _TOTALS):
         return False
     return not _BESIDE_A_TOTAL.isdisjoint(word for name in headers for word in words(name))
 
@@ -611,6 +655,22 @@ def suggest(dataset: Dataset, headers: list[str], rows: Cells = ()) -> Suggestio
             columns[0] and multiply(list(zip(*map(cells_of, columns), strict=True)))
         ):
             unclear["amount"] = [mapping.pop("amount")]
+    if dataset is SALES.by_order:
+        # Several sums of one order, or one that can include tax: a person has to say.
+        mapping.pop("amount", None)
+        unclear.pop("amount", None)
+        item = dataset.field("amount")
+        found = [
+            header
+            for header in headers
+            if header not in mapping.values()
+            and any(same_name(header, name) for name in (item.label, item.key, *item.also_called))
+            and fits(item.kind, cells_of(header))
+        ]
+        if len(found) == 1 and not total_of_an_order(found[0], headers, by_order=True):
+            mapping["amount"] = found[0]
+        elif found:
+            unclear["amount"] = found
     for item in dataset.fields:
         if item.key in mapping or item.key in unclear:
             continue
@@ -634,10 +694,13 @@ def mapping_problems(
     headers: list[str],
     mapping: dict[str, str],
     fixed: dict[str, str] | None = None,
+    row_is: str | None = None,
 ) -> list[str]:
     """`fixed` has the values that a person typed for the whole file."""
     fixed = fixed or {}
     problems = []
+    labels_of_all = {item.key: item.label for item in dataset.fields}
+    dataset = dataset.read_as(row_is)
     known = {item.key for item in dataset.fields}
     typed = {item.key for item in dataset.fields if item.one_value}
     for key in fixed:
@@ -647,7 +710,10 @@ def mapping_problems(
             label = dataset.field(key).label
             problems.append(f"{label} has a column and a value for the whole file. Choose one.")
     for key, header in mapping.items():
-        if key not in known:
+        if key not in known and key in labels_of_all:
+            label = labels_of_all[key]
+            problems.append(f"A file with one row for each order has no {label}. Leave it empty.")
+        elif key not in known:
             problems.append(f"{dataset.label} has no field called {key}.")
         elif header not in headers:
             problems.append(f"The file has no column called {header}.")

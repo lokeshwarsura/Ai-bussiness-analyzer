@@ -4861,6 +4861,21 @@
             ],
             "title": "Statuses"
           },
+          "row_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "order"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Row Is"
+          },
           "amount_is": {
             "anyOf": [
               {
@@ -5085,6 +5100,32 @@
             },
             "type": "array",
             "title": "Groups"
+          },
+          "whole_orders": {
+            "type": "integer",
+            "title": "Whole Orders",
+            "default": 0
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provenance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_comparable": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Not Comparable"
           },
           "reason": {
             "anyOf": [
@@ -6274,6 +6315,20 @@
             "type": "array",
             "title": "One Of"
           },
+          "order_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Fields"
+          },
           "uses_currency": {
             "type": "boolean",
             "title": "Uses Currency"
@@ -6287,6 +6342,7 @@
           "unlocks",
           "fields",
           "one_of",
+          "order_fields",
           "uses_currency"
         ],
         "title": "DatasetOut"
@@ -6944,9 +7000,20 @@
             "title": "Orders"
           },
           "quantity": {
-            "type": "string",
-            "format": "decimal",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Quantity"
+          },
+          "quantity_complete": {
+            "type": "boolean",
+            "title": "Quantity Complete"
           },
           "share": {
             "anyOf": [
@@ -7008,6 +7075,7 @@
           "revenue",
           "orders",
           "quantity",
+          "quantity_complete",
           "share",
           "gross_profit",
           "gross_margin",
@@ -7411,8 +7479,15 @@
             "title": "Product Name"
           },
           "quantity": {
-            "type": "string",
-            "format": "decimal",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Quantity"
           },
           "amount": {
@@ -7716,6 +7791,10 @@
             "format": "decimal",
             "title": "Revenue"
           },
+          "whole": {
+            "type": "boolean",
+            "title": "Whole"
+          },
           "lines": {
             "items": {
               "$ref": "#/components/schemas/LineOut"
@@ -7735,6 +7814,7 @@
           "currency",
           "cancelled_on",
           "revenue",
+          "whole",
           "lines"
         ],
         "title": "OrderDetail"
@@ -7784,7 +7864,14 @@
             "title": "Channel"
           },
           "lines": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Lines"
           },
           "revenue": {
@@ -7859,6 +7946,11 @@
             },
             "type": "array",
             "title": "Buckets"
+          },
+          "whole_orders": {
+            "type": "integer",
+            "title": "Whole Orders",
+            "default": 0
           }
         },
         "type": "object",

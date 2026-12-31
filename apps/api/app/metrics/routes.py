@@ -15,7 +15,7 @@ from app.core.models import CustomerOrder, OrderLine, Product, Upload
 from app.core.numbers import ExactDecimal
 from app.metrics import sales
 from app.metrics.attention import AttentionItem, attention
-from app.metrics.figure import Figure, PeriodOut, SourceUpload
+from app.metrics.figure import Figure, PeriodOut, Provenance, SourceUpload
 from app.metrics.period import Period, Preset, resolve
 from app.metrics.sales import Dimension, Grain, GroupSort, SalesFilter
 from app.organisations.context import OrgContext, Viewer
@@ -110,6 +110,8 @@ class OverTime(BaseModel):
     currency: str
     grain: Grain | None
     buckets: list[BucketOut]
+    whole_orders: int = 0
+    """Orders without products, which a chart of one product or category leaves out."""
 
 
 class GroupOut(BaseModel):
@@ -117,7 +119,9 @@ class GroupOut(BaseModel):
     name: str | None
     revenue: ExactDecimal
     orders: int
-    quantity: ExactDecimal
+    quantity: ExactDecimal | None
+    quantity_complete: bool
+    """False when some of its orders came without products."""
     share: ExactDecimal | None
     gross_profit: ExactDecimal | None
     gross_margin: ExactDecimal | None
@@ -131,6 +135,12 @@ class Breakdown(BaseModel):
     dimension: Dimension
     total: int
     groups: list[GroupOut]
+    whole_orders: int = 0
+    """Orders without products, which a table of products or categories leaves out."""
+    provenance: Provenance | None = None
+    """What the table counts, when that is not the same as the revenue figure."""
+    not_comparable: str | None = None
+    """Why no group has a change on the period before."""
     reason: str | None
     needs_upload: str | None
 
@@ -141,7 +151,8 @@ class OrderOut(BaseModel):
     customer_id: str | None
     region: str | None
     channel: str | None
-    lines: int
+    lines: int | None
+    """Empty for an order that was uploaded without products."""
     revenue: ExactDecimal
 
 
@@ -155,7 +166,7 @@ class LineOut(BaseModel):
     line_number: str | None
     product: str | None
     product_name: str | None
-    quantity: ExactDecimal
+    quantity: ExactDecimal | None
     amount: ExactDecimal | None
     status: str | None
     counts: bool
@@ -182,6 +193,8 @@ class OrderDetail(BaseModel):
     currency: str
     cancelled_on: date | None
     revenue: ExactDecimal
+    whole: bool
+    """Whether it was uploaded as one row, without products. That row is its only line."""
     lines: list[LineOut]
 
 
@@ -222,6 +235,11 @@ def read_over_time(scope: InScope) -> OverTime:
         currency=currency,
         grain=grain,
         buckets=[BucketOut.model_validate(item, from_attributes=True) for item in buckets],
+        whole_orders=(
+            sales.whole_orders(context.db, context.organisation, scope.period, scope.filters)
+            if scope.filters.by_line
+            else 0
+        ),
     )
 
 
@@ -254,22 +272,22 @@ def read_breakdown(
             reason="Upload your sales to see this.",
             needs_upload="sales",
         )
+    chosen = (context.db, context.organisation, scope.period)
+    filters = sales.about(dimension, scope.filters)
+    before = scope.period.previous()
+    differ = None
+    if before.start >= scope.data.start:
+        differ = sales.not_comparable(*chosen, before, filters)
     total, groups = sales.breakdown(
-        context.db,
-        context.organisation,
-        scope.period,
-        scope.filters,
-        dimension,
-        limit,
-        offset,
-        search,
-        sort,
-        scope.data,
+        *chosen, filters, dimension, limit, offset, search, sort, None if differ else scope.data
     )
     reason = needs = None
     wanted = getattr(scope.filters, dimension)
+    whole = sales.whole_orders(*chosen, filters) if filters.by_line else 0
     if not groups and offset == 0 and search:
         reason = f"No {dimension} matches “{search}” in this period."
+    elif not groups and offset == 0 and whole and not sales.any_with_products(*chosen, filters):
+        reason, needs = sales.UPLOAD_PRODUCTS, "sales"
     elif not groups and offset == 0:
         reason = "There are no orders in this period."
     elif total == 1 and offset == 0 and groups[0].key is None and wanted is None:
@@ -280,6 +298,14 @@ def read_breakdown(
         dimension=dimension,
         total=total,
         groups=[GroupOut.model_validate(item, from_attributes=True) for item in groups],
+        whole_orders=whole,
+        # Without earlier data, so that it does not compare anything.
+        provenance=(
+            sales.summary(*chosen, scope.period, filters)[0].provenance
+            if whole and groups
+            else None
+        ),
+        not_comparable=differ if groups else None,
         reason=reason,
         needs_upload=needs,
     )
@@ -367,6 +393,7 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
         currency=order.currency,
         cancelled_on=order.cancelled_on,
         revenue=sum((line.amount for line, *_ in rows if counts(line)), Decimal(0)),
+        whole=any(line.quantity is None for line, *_ in rows),
         lines=[
             LineOut(
                 line_number=line.line_number,

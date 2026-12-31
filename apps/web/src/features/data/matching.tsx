@@ -26,23 +26,31 @@ type Props = {
 const without = (key: string, from: Record<string, string>) =>
   Object.fromEntries(Object.entries(from).filter(([name]) => name !== key))
 
+type Fields = Pick<Dataset, 'fields' | 'one_of'>
+
 /**
  * The fields in the order that needs attention. It is about the file as it was
  * read, not about what is chosen now, so that nothing moves while a person chooses.
  */
-function sorted(upload: UploadDetail, dataset: Dataset) {
+function sorted(upload: UploadDetail, { fields, one_of }: Fields) {
   const known = (key: string) => key in upload.mapping || key in upload.fixed_values
   const needed = ({ key, required }: Schemas['FieldOut']) =>
     required ||
     key in upload.unclear ||
-    dataset.one_of.some((keys) => keys.includes(key) && !keys.some(known))
-  const open = dataset.fields.filter((field) => !known(field.key))
+    one_of.some((keys) => keys.includes(key) && !keys.some(known))
+  const open = fields.filter((field) => !known(field.key))
   return {
     choose: open.filter(needed),
-    found: dataset.fields.filter((field) => known(field.key)),
+    found: fields.filter((field) => known(field.key)),
     missing: open.filter((field) => !needed(field)),
   }
 }
+
+/** A file that shows one of these has a row for each line of an order. A quantity
+ * does not tell: it can be how many items the whole order has. */
+const OF_A_LINE = ['line_number', 'product']
+const showsLines = ({ mapping, unclear }: UploadDetail) =>
+  OF_A_LINE.some((key) => key in mapping || key in unclear)
 
 /** Which column holds what. Starts from what the app found; the person decides. */
 export function Matching(props: Props) {
@@ -53,33 +61,47 @@ export function Matching(props: Props) {
   const [tax, setTax] = useState(upload.tax)
   const [answers, setAnswers] = useState<Answers>({
     ...upload.answers,
+    ...(dataset.order_fields && {
+      row_is: upload.answers.row_is ?? (showsLines(upload) ? 'line' : undefined),
+    }),
     date_format: upload.date_format as Answers['date_format'],
     decimal_mark: upload.decimal_mark as Answers['decimal_mark'],
   })
   const [questions, setQuestions] = useState(upload.questions)
-  const hasMoney = dataset.fields.some((field) => field.money && mapping[field.key])
-  const unused = upload.columns.filter((column) => !Object.values(mapping).includes(column))
-  const { choose: open, found, missing } = sorted(upload, dataset)
+  // Until the person says what a row is, only what both kinds of file have.
+  const shown: Fields =
+    dataset.order_fields && answers.row_is !== 'line'
+      ? { fields: dataset.order_fields, one_of: [] }
+      : dataset
+  const used = Object.fromEntries(
+    Object.entries(mapping).filter(([key]) => shown.fields.some((field) => field.key === key)),
+  )
+  const hasMoney = shown.fields.some((field) => field.money && used[field.key])
+  const unused = upload.columns.filter((column) => !Object.values(used).includes(column))
+  const { choose: open, found, missing } = sorted(upload, shown)
+
+  /** The questions and answers were about the old choices, and the check asks again. */
+  function askAgain(row_is: Answers['row_is'], keepStatuses: boolean) {
+    setQuestions(questions.filter(({ field }) => keepStatuses && field === 'statuses'))
+    setAnswers({ row_is, ...(keepStatuses && { statuses: answers.statuses }) })
+  }
 
   function choose(field: string, column: string) {
     setMapping(column ? { ...mapping, [field]: column } : without(field, mapping))
     setTyped(without(field, typed))
-    // The questions and answers were about the old columns, and the check asks again.
     // Which statuses are sales is long to answer, and only depends on two columns.
-    const kept = ['status', 'order_id'].includes(field) ? [] : ['statuses']
-    setQuestions(questions.filter((question) => kept.includes(question.field)))
-    setAnswers(kept.length > 0 ? { statuses: answers.statuses } : {})
+    askAgain(answers.row_is, !['status', 'order_id'].includes(field))
   }
 
   /** The other columns that would do instead of this one, if there are any. */
   function insteadOf(key: string) {
-    const group = dataset.one_of.find((keys) => keys.length > 1 && keys.includes(key))
+    const group = shown.one_of.find((keys) => keys.length > 1 && keys.includes(key))
     return group && { open: !group.some((item) => mapping[item]), keys: group }
   }
 
   function match(field: Schemas['FieldOut']) {
     const group = insteadOf(field.key)
-    const others = dataset.fields.filter(
+    const others = shown.fields.filter(
       ({ key }) => key !== field.key && group?.keys.includes(key),
     )
     return (
@@ -114,7 +136,7 @@ export function Matching(props: Props) {
           dataset: dataset.key,
           sheet: upload.sheet,
           heading_row: upload.heading_row,
-          mapping,
+          mapping: used,
           fixed_values: typed,
           currency,
           date_format,
@@ -137,6 +159,31 @@ export function Matching(props: Props) {
       <Panel title="Your file">
         <div className="panel-body short-fields">
           <Contents upload={upload} kinds={kinds} busy={busy} change={change} />
+          {dataset.order_fields && (
+            <Field
+              label="What is one row of this file?"
+              hint={
+                answers.row_is === 'order'
+                  ? 'Quantities, profit and product figures will leave these orders out.'
+                  : 'A line has one product and its quantity. An order can have several lines.'
+              }
+            >
+              {(field) => (
+                <select
+                  {...field}
+                  required
+                  value={answers.row_is ?? ''}
+                  onChange={(event) =>
+                    askAgain((event.target.value || undefined) as Answers['row_is'], true)
+                  }
+                >
+                  <option value="">Choose</option>
+                  <option value="line">One line of an order</option>
+                  <option value="order">One whole order</option>
+                </select>
+              )}
+            </Field>
+          )}
           {dataset.uses_currency && (
             <Field
               label="Currency of the amounts"

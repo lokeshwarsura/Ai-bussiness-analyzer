@@ -65,20 +65,30 @@ def attention(db: Session, organisation: Organisation, period: Period) -> list[A
         for row in losses
     ]
 
-    lines, covered, orders, unnamed, unknown = db.execute(
+    lines, whole, covered, orders, unnamed, unknown = db.execute(
         select(
             measures["lines"],
+            measures["whole_orders"],
             measures["covered_lines"],
             measures["orders"],
             func.count(distinct(case((facts.c.customer_ref.is_(None), facts.c.order_ref)))),
             func.count(distinct(case((facts.c.product_name.is_(None), facts.c.product)))),
         )
     ).one()
-    if covered < lines:
+    if whole:
+        items.append(
+            AttentionItem(
+                key="whole_orders",
+                title=f"{_count(whole, 'order was', 'orders were')} uploaded without products",
+                detail="Quantity, profit and everything about products leave them out.",
+                action="open_data",
+            )
+        )
+    if no_cost := lines - whole - covered:
         items.append(
             AttentionItem(
                 key="missing_cost",
-                title=f"{_count(lines - covered, 'line has', 'lines have')} no unit cost",
+                title=f"{_count(no_cost, 'line has', 'lines have')} no unit cost",
                 detail="Profit and margin leave these sales out.",
                 action="upload_products",
             )

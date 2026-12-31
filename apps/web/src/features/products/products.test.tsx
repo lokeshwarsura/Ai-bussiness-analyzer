@@ -12,6 +12,7 @@ const group = {
   revenue: '2167.5',
   orders: 1,
   quantity: '1',
+  quantity_complete: true,
   share: '0.1',
   gross_profit: '-142.5',
   gross_margin: '-0.065744',
@@ -23,6 +24,7 @@ const products = {
   dimension: 'product',
   total: 1,
   groups: [group],
+  whole_orders: 0,
   reason: null,
   needs_upload: null,
 }

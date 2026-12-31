@@ -1,11 +1,29 @@
-import { useEffect, useState, type ComponentType } from 'react'
-import { useRouteError } from 'react-router'
-import { Empty, Loading } from '../components/basics'
+import { useEffect, type ComponentType } from 'react'
+import { Outlet, useNavigation, useRouteError } from 'react-router'
+import { Button, Empty, Loading } from '../components/basics'
 
 const RELOADED = 'analyzer-reloaded'
 const PAUSE = 60_000
 
-class FileGone extends Error {}
+/**
+ * After an update the files of the old version are gone, and whoever still has it
+ * open asks for one of them. A reload brings the new version. Not twice in a row:
+ * if it did not help, the reason is another one.
+ */
+class FileGone extends Error {
+  reload = navigator.onLine && notJustNow()
+}
+
+function notJustNow() {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(RELOADED)) < PAUSE) return false
+    sessionStorage.setItem(RELOADED, String(Date.now()))
+    return true
+  } catch {
+    // The browser keeps no notes for us, so we could not stop a second time.
+    return false
+  }
+}
 
 /** A screen is fetched when somebody opens it, so the first one is there sooner. */
 export function screen<Name extends string>(
@@ -21,35 +39,38 @@ export function screen<Name extends string>(
   }
 }
 
-/**
- * After an update the files of the old version are gone, and whoever still has it
- * open asks for one of them. A reload brings the new version. Not twice in a row:
- * if it did not help, the reason is another one.
- */
-export function Crashed() {
-  const error = useRouteError()
-  const [reloading] = useState(
-    () =>
-      error instanceof FileGone &&
-      navigator.onLine &&
-      Date.now() - Number(sessionStorage.getItem(RELOADED)) > PAUSE,
+/** Every page, and a sign that the next one is on its way. */
+export function Pages() {
+  const { state } = useNavigation()
+  return (
+    <>
+      {state === 'loading' && (
+        <p className="opening" role="status">
+          <span className="visually-hidden">Opening the page</span>
+        </p>
+      )}
+      <Outlet />
+    </>
   )
+}
+
+/** `inside` the frame of a company there already is a main part. */
+export function Crashed({ inside }: { inside?: boolean }) {
+  const error = useRouteError()
+  const reloading = error instanceof FileGone && error.reload
   useEffect(() => {
     console.error(error)
-    if (!reloading) return
-    sessionStorage.setItem(RELOADED, String(Date.now()))
-    window.location.reload()
+    if (reloading) window.location.reload()
   }, [error, reloading])
 
   if (reloading) return <Loading label="Opening the page" />
-  return (
-    <main className="alone">
-      <Empty title="This screen stopped working">
-        <p>Your data is safe. Reload the page to try again.</p>
-        <a className="button button-main" href={window.location.href}>
-          Reload
-        </a>
-      </Empty>
-    </main>
+  const message = (
+    <Empty title="This screen stopped working">
+      <p>Your data is safe. Reload the page to try again.</p>
+      <Button look="main" onClick={() => window.location.reload()}>
+        Reload
+      </Button>
+    </Empty>
   )
+  return inside ? message : <main className="alone">{message}</main>
 }

@@ -39,7 +39,7 @@ export function SettingsPage() {
   }
   return (
     <Page title="Settings">
-      <div className="narrow">
+      <div className="column">
         <Details />
         <People />
         <AssistantPanel />

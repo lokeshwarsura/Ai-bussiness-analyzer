@@ -40,7 +40,7 @@ export function Assistant() {
       {state.isPending && <Loading />}
       {state.isError && <ErrorBox error={state.error} retry={() => void state.refetch()} />}
       {state.data && (
-        <div className="narrow">
+        <div className="column">
           <Questions state={state.data} />
         </div>
       )}

@@ -6,6 +6,7 @@ import {
   Outlet,
   ScrollRestoration,
   useLocation,
+  useNavigation,
   useParams,
   useSearchParams,
 } from 'react-router'
@@ -62,13 +63,20 @@ const IN_BAR = 4
 
 function Navigation({ company }: { company: Company }) {
   const [params] = useSearchParams()
-  const { pathname } = useLocation()
+  const here = useLocation()
+  // The screen that was chosen is marked at once, also while it is on its way.
+  const { location: next } = useNavigation()
+  const { pathname } = next ?? here
   const [open, setOpen] = useState(false)
   const more = useRef<HTMLButtonElement>(null)
   const link = ({ path, name, icon: Icon, period, gap }: Screen, rest: boolean) => (
     <NavLink
       key={name}
-      className={[rest && 'nav-rest', gap && 'nav-gap'].filter(Boolean).join(' ')}
+      className={({ isActive, isPending }) =>
+        [(next ? isPending : isActive) && 'active', rest && 'nav-rest', gap && 'nav-gap']
+          .filter(Boolean)
+          .join(' ')
+      }
       end={path === ''}
       to={companyPath(company, path) + (period ? keepPeriod(params) : '')}
       onClick={() => setOpen(false)}

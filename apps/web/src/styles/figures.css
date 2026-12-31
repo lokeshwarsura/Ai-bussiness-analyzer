@@ -198,8 +198,10 @@
   grid-template-columns: minmax(0, 2.1fr) minmax(17rem, 1fr);
 }
 
+/* The column may be narrower than the chart was, or the chart never shrinks. */
 .statement-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: space-between;
   gap: 1.5rem;
   min-width: 0;

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createBrowserRouter, Link, Navigate } from 'react-router'
 import { Empty, ErrorBox, Loading } from '../components/basics'
 import { companyPath, meQuery } from './company'
-import { Crashed, screen } from './screen'
+import { Crashed, Pages, screen } from './screen'
 import { RequireSession } from './session'
 import { Shell } from './shell'
 
@@ -19,7 +19,13 @@ function Home() {
   }
   const { companies, invitations } = me.data
   const only = companies.length === 1 && invitations.length === 0 ? companies[0] : undefined
-  return <Navigate to={only ? companyPath(only) : '/companies'} replace />
+  return (
+    <>
+      {/* Until the file of that screen is here. */}
+      <Loading label="Opening your company" />
+      <Navigate to={only ? companyPath(only) : '/companies'} replace />
+    </>
+  )
 }
 
 function NotFound() {
@@ -37,8 +43,66 @@ function NotFound() {
 
 const signIn = () => import('../features/sign-in/pages')
 
+const inCompany = [
+  {
+    index: true,
+    lazy: screen(() => import('../features/overview/overview'), 'Overview'),
+  },
+  { path: 'sales', lazy: screen(() => import('../features/sales/sales'), 'Sales') },
+  {
+    path: 'sales/order',
+    lazy: screen(() => import('../features/sales/order'), 'OrderPage'),
+  },
+  {
+    path: 'customers',
+    lazy: screen(() => import('../features/customers/customers'), 'Customers'),
+  },
+  {
+    path: 'customers/customer',
+    lazy: screen(() => import('../features/customers/customer'), 'CustomerPage'),
+  },
+  {
+    path: 'products',
+    lazy: screen(() => import('../features/products/products'), 'Products'),
+  },
+  {
+    path: 'forecast',
+    lazy: screen(() => import('../features/forecast/forecast'), 'Forecast'),
+  },
+  {
+    path: 'marketing',
+    lazy: screen(() => import('../features/marketing/marketing'), 'Marketing'),
+  },
+  {
+    path: 'actions',
+    lazy: screen(() => import('../features/actions/actions'), 'Actions'),
+  },
+  {
+    path: 'assistant',
+    lazy: screen(() => import('../features/assistant/assistant'), 'Assistant'),
+  },
+  {
+    path: 'reports',
+    lazy: screen(() => import('../features/reports/reports'), 'Reports'),
+  },
+  { path: 'data', lazy: screen(() => import('../features/data/data'), 'Data') },
+  {
+    path: 'data/new',
+    lazy: screen(() => import('../features/data/new-upload'), 'NewUpload'),
+  },
+  {
+    path: 'data/uploads/:uploadId',
+    lazy: screen(() => import('../features/data/upload'), 'UploadPage'),
+  },
+  {
+    path: 'settings',
+    lazy: screen(() => import('../features/settings/settings'), 'SettingsPage'),
+  },
+]
+
 export const routes = [
   {
+    element: <Pages />,
     errorElement: <Crashed />,
     hydrateFallbackElement: <Loading label="Opening the page" />,
     children: [
@@ -58,62 +122,7 @@ export const routes = [
           {
             path: '/c/:companyId',
             element: <Shell />,
-            children: [
-              {
-                index: true,
-                lazy: screen(() => import('../features/overview/overview'), 'Overview'),
-              },
-              { path: 'sales', lazy: screen(() => import('../features/sales/sales'), 'Sales') },
-              {
-                path: 'sales/order',
-                lazy: screen(() => import('../features/sales/order'), 'OrderPage'),
-              },
-              {
-                path: 'customers',
-                lazy: screen(() => import('../features/customers/customers'), 'Customers'),
-              },
-              {
-                path: 'customers/customer',
-                lazy: screen(() => import('../features/customers/customer'), 'CustomerPage'),
-              },
-              {
-                path: 'products',
-                lazy: screen(() => import('../features/products/products'), 'Products'),
-              },
-              {
-                path: 'forecast',
-                lazy: screen(() => import('../features/forecast/forecast'), 'Forecast'),
-              },
-              {
-                path: 'marketing',
-                lazy: screen(() => import('../features/marketing/marketing'), 'Marketing'),
-              },
-              {
-                path: 'actions',
-                lazy: screen(() => import('../features/actions/actions'), 'Actions'),
-              },
-              {
-                path: 'assistant',
-                lazy: screen(() => import('../features/assistant/assistant'), 'Assistant'),
-              },
-              {
-                path: 'reports',
-                lazy: screen(() => import('../features/reports/reports'), 'Reports'),
-              },
-              { path: 'data', lazy: screen(() => import('../features/data/data'), 'Data') },
-              {
-                path: 'data/new',
-                lazy: screen(() => import('../features/data/new-upload'), 'NewUpload'),
-              },
-              {
-                path: 'data/uploads/:uploadId',
-                lazy: screen(() => import('../features/data/upload'), 'UploadPage'),
-              },
-              {
-                path: 'settings',
-                lazy: screen(() => import('../features/settings/settings'), 'SettingsPage'),
-              },
-            ],
+            children: [{ errorElement: <Crashed inside />, children: inCompany }],
           },
         ],
       },

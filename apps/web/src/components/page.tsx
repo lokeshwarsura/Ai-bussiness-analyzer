@@ -61,7 +61,12 @@ export function PeriodPicker({ scope, shown }: PeriodProps) {
             }}
           >
             {Object.entries(PRESETS).map(([value, label]) => (
-              <option key={value} value={value}>
+              // Own dates start from the ones on screen, so there must be some.
+              <option
+                key={value}
+                value={value}
+                disabled={value === 'custom' && preset !== 'custom' && !shown}
+              >
                 {label}
               </option>
             ))}

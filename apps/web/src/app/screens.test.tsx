@@ -21,7 +21,8 @@ const DETAILS: Record<string, string> = {
   'data/new': 'data/new?dataset=sales',
   'data/uploads/:uploadId': 'data/uploads/file-1',
 }
-const screens = find(routes, '/c/:companyId')!.children!.map(({ path = '' }) =>
+const leaves = (route: Route): Route[] => route.children?.flatMap(leaves) ?? [route]
+const screens = leaves(find(routes, '/c/:companyId')!).map(({ path = '' }) =>
   path ? `/${DETAILS[path] ?? path}` : '',
 )
 

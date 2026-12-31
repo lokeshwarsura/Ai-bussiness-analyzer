@@ -1,8 +1,9 @@
 import { render, screen as page } from '@testing-library/react'
-import { createMemoryRouter } from 'react-router'
+import userEvent from '@testing-library/user-event'
+import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Crashed, screen } from './screen'
+import { Crashed, Pages, screen } from './screen'
 
 const reload = vi.fn()
 
@@ -44,6 +45,34 @@ it('does not leave the page while there is no connection', async () => {
   open(gone)
   expect(await page.findByText('This screen stopped working')).toBeVisible()
   expect(reload).not.toHaveBeenCalled()
+})
+
+it('shows the message when the browser keeps no notes', async () => {
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('blocked', 'SecurityError')
+  })
+  open(gone)
+  expect(await page.findByText('This screen stopped working')).toBeVisible()
+  expect(reload).not.toHaveBeenCalled()
+})
+
+it('reloads from the button, also at an address with a hash', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  open(gone)
+  await userEvent.click(await page.findByRole('button', { name: 'Reload' }))
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it('says that a screen is on its way', async () => {
+  const slow = screen(() => new Promise<{ Sales: () => null }>(() => {}), 'Sales')
+  const children = [
+    { path: '/', element: <Link to="/sales">Sales</Link> },
+    { path: '/sales', lazy: slow },
+  ]
+  render(<RouterProvider router={createMemoryRouter([{ element: <Pages />, children }])} />)
+  expect(page.queryByRole('status')).toBeNull()
+  await userEvent.click(page.getByRole('link', { name: 'Sales' }))
+  expect(await page.findByRole('status')).toHaveTextContent('Opening the page')
 })
 
 it('does not reload for a fault in the screen itself', async () => {

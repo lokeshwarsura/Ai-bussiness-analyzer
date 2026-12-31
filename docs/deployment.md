@@ -16,6 +16,8 @@ browser ──HTTPS──► Render container: nginx ─► API ─┐
 
 The container is built from [ops/production/Dockerfile](../ops/production/Dockerfile). It starts the API and the worker, waits until the API answers, and only then opens the door. If one of the three programs stops, the container stops and Render starts it again.
 
+The worker runs forecasts and the other analyses in a process of their own, which ends when they are done. Their libraries need about 170 MB. Kept in the worker, they left too little memory for the next import. If memory runs out, only that process is stopped.
+
 ## What protects the data
 
 - **Three database roles.** The container knows only `analyzer_app` and `analyzer_worker`, which cannot get around the row rules of a company. The owner's password is not on the server. It is used only for database changes, from a trusted computer.
@@ -44,7 +46,7 @@ Set these on Render as environment variables. Never write the values into the re
 | `REAL_IP_HEADER` | `CF-Connecting-IP` |
 | `STRICT_TRANSPORT_SECURITY` | `max-age=31536000` |
 | `MAX_UPLOAD_ROWS`, `MAX_UPLOAD_BYTES` | `50000`, `10485760` for 512 MB of memory |
-| `WORKER_MEMORY_MB` | `340` for 512 MB of memory |
+| `WORKER_MEMORY_MB` | `340` for 512 MB of memory. It counts for the worker, and again for the process that runs the analyses |
 | `MAX_COMPANY_BYTES` | `62914560`, so that one company cannot fill the 500 MB of the free database |
 | `UPLOADS_AT_ONCE` | `1` for 512 MB of memory |
 | `QUESTIONS_AT_ONCE` | `1` |
@@ -72,7 +74,8 @@ One change does not fit once it is used: migration `0010`, orders without produc
 | Limit | What people notice |
 |---|---|
 | Render stops the container after 15 minutes without visits | The first page then takes about a minute |
-| 512 MB of memory and a tenth of a processor | Files up to 50,000 rows and 10 MB. A large import takes some minutes |
+| A tenth of a processor | The first visit to a page after an import takes up to 4 seconds, later ones about a second. A large import takes some minutes. The [runbook](runbook.md#on-the-live-server) has the measurements |
+| 512 MB of memory | Files up to 50,000 rows and 10 MB. The analysis of 50,000 subscriptions can fail right after another very large import. The page then says so and offers "Try again" |
 | Supabase sends sign-in emails only to members of the project's team, two an hour | **Other people cannot sign up yet.** Connect an email service under Authentication, Emails, SMTP |
 | Supabase pauses a project after about a week without use | Start it again on its dashboard |
 | The free plan does not include backups | [Make your own](restore-drill.md) before real data goes in, and every day after that |

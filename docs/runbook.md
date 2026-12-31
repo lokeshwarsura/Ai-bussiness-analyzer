@@ -20,6 +20,7 @@ For whoever keeps the service running: how to see that something is wrong, and w
 | `worker_silent` | The worker gave no sign of life for 2 minutes. Imports, reports and answers wait | Right after a start, wait a minute. Otherwise look at the log and start the container again. Nothing is lost: waiting jobs go on |
 | `queue_stuck` | A job has waited for more than 15 minutes, although the worker is there | One company has a very large import, or many at once. Look in the log for the same job again and again. After 3 attempts it is stopped and the person sees a message |
 | `/health` fails, `/status` too | The database cannot be reached | On Supabase's dashboard: is the project paused, or its disk full? A project on the free plan is paused after about a week without use |
+| `The process of the analyses ended with code …` in the log | Forecasts and other analyses run in a process of their own, and it broke down. Code `-9` means that the server ran out of memory. Imports go on, and the analysis is tried again, up to 3 times in all | Nothing, if it happens once. If a page keeps saying that its analysis failed, start the container again and press "Try again" there. If that does not help, the company is too large for this server |
 | People see "This took too long" | A query took more than 30 seconds | See the load test below. A longer period or a larger company needs a larger server |
 | People see "Other files are being read right now" | Several large files arrived at once | Normal for a moment. If it stays, look at the memory and raise `UPLOADS_AT_ONCE` on a larger server |
 | "The email could not be sent" next to an invitation | The mail server refused it, or was away for more than an hour | Look for `An invitation was not mailed` in the log. The invitation works anyway. Withdraw it and invite again to send a new mail |
@@ -43,7 +44,20 @@ The file was imported in 44 seconds, and all analyses were done 10 seconds later
 
 **What makes it fast:** an answer is calculated once and kept in memory until an import, an undone import or a changed setting. The slowest visits are the first ones. Without that, Overview took 4 seconds, because each figure reads all 200,000 lines, which takes 0.3 to 1 second for each request.
 
-**What it does not show:** the live server has one small processor and was not tested with this load. It accepts files of 50,000 rows, and the first visit after an import takes longer there.
+### On the live server
+
+The free server has a tenth of a processor, so it was measured with a smaller load on 31 December 2026: the demo company, and five people opening screens at once.
+
+| What | Time |
+|---|---|
+| Demo company ready, right after another import | 29 s |
+| Forecast and the other analyses of the demo ready | about 93 s |
+| First visit to a screen, while the analyses still ran | 0.4 to 3.8 s |
+| The same screens again | 0.3 to 1.1 s |
+| Five people at once: 95 of 100 visits within | 3.9 s |
+| Slowest of these visits | 4.0 s |
+
+No request failed. **The target of 2 seconds is not met there.** It needs a server with more processor. How much was not measured. 200,000 order lines were never tried on the live server, because it accepts files of 50,000 rows only.
 
 ## The log
 

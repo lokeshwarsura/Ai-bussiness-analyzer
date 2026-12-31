@@ -43,6 +43,7 @@ What was read: every API route, the row rules of the database, sign-in, the read
 | When a company is deleted, the email addresses of its people stay in the table of users, and the log keeps what they did | Somebody has to be able to see who deleted it | A rule for how long the log is kept. This needs the privacy policy |
 | Sign-in works without a second factor | The free sign-in service supports one, but the screens do not offer it yet | Screens to set it up |
 | Files are kept in the database as they were uploaded | Every figure must be traceable to its file | Undoing an import keeps the file. Deleting the company deletes it |
+| On the free server, a crafted Excel file can keep the only place for reading files busy for about half a minute. Until then, other uploads are asked to try again | A tenth of a processor needs that long to refuse it. It takes a signed-in account, uploads are limited per hour, and everything else keeps working | A server with a whole processor, which needs 6 seconds at most |
 | The live container accepts the visitor's address from a header | Only Render's own network reaches the container, and Cloudflare writes the header | Nothing, while it runs there |
 
 ## Before a real company uses it

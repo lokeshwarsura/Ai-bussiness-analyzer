@@ -62,3 +62,16 @@ it('shows a change with its sign and what it is compared with', () => {
   expect(screen.getByText(/on last year/)).toBeVisible()
   expect(screen.queryByText(/the period before/)).toBeNull()
 })
+
+it('does not judge a change that is neither good nor bad', () => {
+  const comparison = {
+    basis: 'last_year',
+    period: { start: '2025-03-01', end: '2025-03-31' },
+    value: '5000',
+    change: '-0.1099',
+    change_unit: 'ratio',
+    reason: null,
+  } as const
+  show({ ...revenue, key: 'spend', label: 'Spend', comparisons: [comparison] })
+  expect(screen.getByText('-11.0%')).toHaveClass('change', { exact: true })
+})

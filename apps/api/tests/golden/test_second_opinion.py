@@ -296,3 +296,31 @@ def test_the_forecast(demo):
     )
     expected = [Decimal(row["expected"]) for row in found["weeks"]]
     assert (len(expected), sum(expected)) == (ahead, Decimal(found["total"]["expected"]))
+
+
+def test_the_marketing_of_every_channel(demo):
+    asha, company, files = demo
+    channels = defaultdict(lambda: [Fraction(0), 0, Fraction(0)])
+    for row in files["marketing"]:
+        for name in (row["Channel"], "all"):
+            channels[name][0] += Fraction(row["Spend"])
+            channels[name][1] += int(row["Clicks"])
+            channels[name][2] += Fraction(row["Attributed revenue"])
+    total = channels.pop("all")
+    rounding = Fraction(1, 2_000_000)
+
+    path = f"/organisations/{company}/metrics/marketing"
+    figures = asha.get(f"{path}/summary", **ALL)["figures"]
+    spend, clicks, revenue, returned = (Fraction(item["value"]) for item in figures)
+    assert [spend, clicks, revenue] == total
+    assert abs(returned - total[2] / total[0]) <= rounding
+
+    found = everything(asha, f"{path}/channels", "channels")
+    assert {row["channel"] for row in found} == set(channels)
+    for row in found:
+        spend, clicks, revenue = channels[row["channel"]]
+        assert Fraction(row["spend"]) == spend
+        assert int(row["clicks"]) == clicks
+        assert Fraction(row["attributed_revenue"]) == revenue
+        assert abs(Fraction(row["return_on_ad_spend"]) - revenue / spend) <= rounding
+        assert abs(Fraction(row["share"]) - spend / total[0]) <= rounding

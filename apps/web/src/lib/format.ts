@@ -63,10 +63,18 @@ export function points(value: string) {
   }).format(Number(value) * 100)} points`
 }
 
-export type Unit = 'money' | 'count' | 'ratio'
+/** How many times over something came back, such as 3.24×. */
+export function times(value: string) {
+  return `${formatter(READER, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    value as Decimal,
+  )}×`
+}
+
+export type Unit = 'money' | 'count' | 'ratio' | 'multiple'
 
 export function figure(value: string, unit: Unit, currency: string | null) {
   if (unit === 'money') return money(value, currency ?? 'INR')
+  if (unit === 'multiple') return times(value)
   return unit === 'ratio' ? percent(value) : count(value)
 }
 

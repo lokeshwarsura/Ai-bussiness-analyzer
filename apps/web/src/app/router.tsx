@@ -8,6 +8,7 @@ import { Data } from '../features/data/data'
 import { NewUpload } from '../features/data/new-upload'
 import { UploadPage } from '../features/data/upload'
 import { Forecast } from '../features/forecast/forecast'
+import { Marketing } from '../features/marketing/marketing'
 import { Overview } from '../features/overview/overview'
 import { Products } from '../features/products/products'
 import { OrderPage } from '../features/sales/order'
@@ -87,6 +88,7 @@ export const routes = [
               { path: 'customers/customer', element: <CustomerPage /> },
               { path: 'products', element: <Products /> },
               { path: 'forecast', element: <Forecast /> },
+              { path: 'marketing', element: <Marketing /> },
               { path: 'data', element: <Data /> },
               { path: 'data/new', element: <NewUpload /> },
               { path: 'data/uploads/:uploadId', element: <UploadPage /> },

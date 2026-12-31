@@ -18,6 +18,8 @@ function distinct(comparisons: Figure['comparisons'] = []) {
 const BASIS = { previous_period: 'the period before', last_year: 'last year' } as const
 
 const LOWER_IS_BETTER = new Set(['churn'])
+// Spending less can be a saving or a lost chance.
+const NEITHER_IS_BETTER = new Set(['spend'])
 
 type ChangeProps = {
   change: string | null | undefined
@@ -33,7 +35,8 @@ export function Change({ change, unit, of = '' }: ChangeProps) {
   const size = unit === 'points' ? points(change) : percent(change)
   const Icon = number < 0 ? TrendingDown : TrendingUp
   const better = number > 0 !== LOWER_IS_BETTER.has(of)
-  const look = number === 0 ? 'change' : better ? 'change change-better' : 'change change-worse'
+  const neutral = number === 0 || NEITHER_IS_BETTER.has(of)
+  const look = neutral ? 'change' : better ? 'change change-better' : 'change change-worse'
   return (
     <span className={look}>
       {number !== 0 && <Icon size={16} aria-hidden="true" />}
@@ -130,7 +133,9 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
         </Link>
       )}
       {figure.coverage && (
-        <p className="figure-note">Covers {percent(figure.coverage)} of revenue</p>
+        <p className="figure-note">
+          Covers {percent(figure.coverage)} of {figure.coverage_of}
+        </p>
       )}
       {shown.map((item) => (
         <p className="figure-note" key={item.basis}>

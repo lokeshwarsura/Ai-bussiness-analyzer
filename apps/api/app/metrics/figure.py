@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from app.core.numbers import ExactDecimal, ratio
 from app.metrics.period import Period
 
-Unit = Literal["money", "count", "ratio"]
+Unit = Literal["money", "count", "ratio", "multiple"]
 
 
 class PeriodOut(BaseModel):
@@ -69,8 +69,9 @@ class Figure(BaseModel):
     value: ExactDecimal | None
     reason: str | None = None
     needs_upload: str | None = None
-    # Share of revenue the figure covers, when it cannot cover all of it.
+    # Share of revenue or spend the figure covers, when it cannot cover all of it.
     coverage: ExactDecimal | None = None
+    coverage_of: Literal["revenue", "spend"] = "revenue"
     provenance: Provenance
     comparisons: list[Comparison] = []
 

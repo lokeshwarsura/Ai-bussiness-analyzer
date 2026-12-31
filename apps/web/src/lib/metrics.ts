@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, call } from './api'
-import type { Dimension, MetricQuery } from './scope'
+import type { Dimension, MetricQuery, PeriodQuery } from './scope'
 
 // Everything here starts with 'metrics', so one import can refresh it all.
 export const key = (company: string, ...rest: unknown[]) => ['metrics', company, ...rest]
@@ -96,6 +96,32 @@ export const metrics = {
             signal,
           }),
         ),
+    }),
+
+  marketing: (company: string, query: PeriodQuery) =>
+    queryOptions({
+      queryKey: key(company, 'marketing', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/marketing/summary', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
+  channels: (company: string, query: PeriodQuery & { limit: number; offset: number }) =>
+    queryOptions({
+      queryKey: key(company, 'channels', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/marketing/channels', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
     }),
 
   attention: (company: string, query: MetricQuery) =>

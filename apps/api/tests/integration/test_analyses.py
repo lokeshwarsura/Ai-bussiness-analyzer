@@ -1,13 +1,16 @@
 """When analyses run, whose results are shown, and what the API refuses."""
 
 import random
+import sys
+import threading
 from datetime import date, timedelta
 
 import pytest
 
+from app import worker
 from app.analytics import review_themes, runs
-from app.core.jobs import run_all, run_next
-from tests.helpers import sales_csv
+from app.core.jobs import MAIN, next_lane, run_all, run_next
+from tests.helpers import check_body, sales_csv
 
 TODAY = date.today()
 
@@ -70,6 +73,14 @@ def confirm(person, company, dataset, content):
     return checked
 
 
+def ask_check(person, company):
+    """The check of another file waits behind the analysis."""
+    file = person.upload(company, "products", "Product ID,Name\nMUG,Stoneware mug\n")
+    path = f"/organisations/{company}/uploads/{file['id']}"
+    person.send("POST", f"{path}/check", json=check_body(file))
+    return path
+
+
 def test_no_data_says_what_to_upload(asha, shop):
     found = reviews(asha, shop)
     assert (found["state"], found["needs_upload"]) == ("no_data", "reviews")
@@ -98,6 +109,54 @@ def test_reviews_are_analysed_after_an_import(asha, shop):
     again = asha.send("POST", f"/organisations/{shop}/analyses/review_themes/start")
     assert again == {"state": "ready"}
     assert run_all() == 0
+
+
+def test_the_worker_analyses_in_a_process_that_ends(asha, shop, monkeypatch):
+    """The large libraries would stay in the worker, and leave no memory for imports."""
+
+    def analyse(*_):
+        raise AssertionError("This is the process of the worker.")
+
+    monkeypatch.setattr(runs, "_analyse", analyse)
+    confirm(asha, shop, "reviews", reviews_csv())
+    stop = threading.Event()
+    assert worker.oldest(stop) is True
+    found = reviews(asha, shop)
+    assert (found["state"], found["unhappy"]) == ("ready", 60)
+    assert worker.oldest(stop) is False
+
+
+def test_an_analysis_that_needs_too_much_memory_says_so(asha, shop, monkeypatch):
+    def too_big(*_):
+        raise MemoryError
+
+    confirm(asha, shop, "reviews", reviews_csv())
+    monkeypatch.setattr(runs, "_analyse", too_big)
+    assert run_next(runs.LANE)
+    # Smaller files would not help here, unlike with an import.
+    assert reviews(asha, shop)["reason"] == "This is too much data for the memory of this server."
+
+
+def test_the_oldest_job_is_next(asha, shop):
+    """A report goes behind the analyses that it waits for."""
+    confirm(asha, shop, "reviews", reviews_csv())
+    ask_check(asha, shop)
+    assert next_lane(MAIN, runs.LANE) == runs.LANE
+    assert next_lane(MAIN) == MAIN
+    assert run_next(runs.LANE)
+    assert next_lane(MAIN, runs.LANE) == MAIN
+    assert run_next()
+    assert next_lane(MAIN, runs.LANE) is None
+
+
+def test_analyses_that_break_down_do_not_hold_up_an_import(asha, shop, monkeypatch):
+    confirm(asha, shop, "reviews", reviews_csv())
+    path = ask_check(asha, shop)
+    monkeypatch.setattr(worker, "ANALYSES", [sys.executable, "-c", "raise SystemExit(3)"])
+    monkeypatch.setattr(worker, "AFTER_A_BREAKDOWN", 0)
+    assert worker.oldest(threading.Event()) is True
+    assert asha.get(path)["status"] == "ready"
+    assert reviews(asha, shop)["state"] == "waiting"
 
 
 def test_too_few_reviews(asha, shop):

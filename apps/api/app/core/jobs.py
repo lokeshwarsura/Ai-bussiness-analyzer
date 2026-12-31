@@ -29,6 +29,7 @@ from app.core.models import Job
 log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3
+TOO_LARGE = "This is too much data for the memory of this server."
 _MARGIN = 30.0
 
 Handler = Callable[[Session, dict[str, Any]], None]
@@ -89,6 +90,19 @@ def waiting_outside(session: Session, seconds: float) -> Iterator[None]:
     finally:
         # Gone when the company was deleted meanwhile.
         session.execute(select(Job.id).where(job).with_for_update())
+
+
+def next_lane(*among: str) -> str | None:
+    """Which of these lanes has the oldest job that nobody works on."""
+    with worker_session() as session:
+        kind = session.scalars(
+            select(Job.kind)
+            .where(Job.status == "queued", or_(*map(_in_lane, among)), _free())
+            .order_by(Job.id)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        ).first()
+    return None if kind is None else _lanes.get(kind, MAIN)
 
 
 @dataclass(frozen=True)
@@ -166,9 +180,7 @@ def run_next(lane: str = MAIN) -> bool:
             session.commit()
     except MemoryError:
         log.warning("Job %s (%s) needs more memory than this server has", job.id, job.kind)
-        _fail(
-            job, "This is too much data for the memory of this server. Split it into smaller files."
-        )
+        _fail(job, TOO_LARGE)
     except Exception:
         log.exception("Job %s (%s) failed", job.id, job.kind)
         _fail(job, "Something went wrong on our side. Nothing was changed. Please try again.")

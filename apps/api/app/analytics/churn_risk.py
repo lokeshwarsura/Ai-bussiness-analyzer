@@ -9,6 +9,7 @@ Only what was known on the day itself goes in. A later cancellation, a planned
 end date, and the customer's segment today would all give the answer away.
 """
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -201,17 +202,16 @@ class Columns:
 
 def choose_columns(days: list[Snapshot], reach: int) -> Columns:
     price = np.concatenate([item.price for item in days])
-    plan = np.concatenate([item.plan for item in days])
+    plans = Counter(plan for item in days for plan in item.plan)
     recent = np.concatenate([item.recent for item in days])
     known = price[~np.isnan(price)]
-    names, counts = np.unique(plan.astype(str), return_counts=True)
     common = [
-        str(name)
-        for name, count in zip(names, counts, strict=True)
-        if name and count >= MIN_PLAN_SHARE * len(plan)
+        name
+        for name, count in sorted(plans.items())
+        if name and count >= MIN_PLAN_SHARE * plans.total()
     ]
     return Columns(
-        plans=tuple(common) if len(names) > 1 else (),
+        plans=tuple(common) if len(plans) > 1 else (),
         usual_price=float(np.median(known)) if len(known) and known.min() < known.max() else None,
         purchases=bool(reach and recent.any()),
     )
@@ -237,8 +237,17 @@ def names_of(columns: Columns) -> list[str]:
 
 
 def _fit(days: list[Snapshot], answers: list[np.ndarray], columns: Columns) -> Any:
-    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
-    return model.fit(np.vstack([matrix(item, columns) for item in days]), np.concatenate(answers))
+    # One table, filled day by day and scaled in place. Copies of it are most of
+    # the memory that this analysis needs.
+    table = np.empty((sum(len(item.customer) for item in days), len(names_of(columns))))
+    at = 0
+    for item in days:
+        table[at : at + len(item.customer)] = matrix(item, columns)
+        at += len(item.customer)
+    model = make_pipeline(StandardScaler(copy=False), LogisticRegression(max_iter=1000))
+    model.fit(table, np.concatenate(answers))
+    model[0].copy = True  # what it is asked about later must stay as it is
+    return model
 
 
 def _days(number: int) -> str:

@@ -7,7 +7,7 @@ from openpyxl import load_workbook
 from pypdf import PdfReader
 
 from app.core.config import get_settings
-from app.core.jobs import run_all, run_next
+from app.core.jobs import run_all
 from app.reports import tasks
 from tests.helpers import sales_csv
 
@@ -160,8 +160,7 @@ def test_data_that_changes_while_a_report_is_made(asha, shop, sold, monkeypatch)
 
     monkeypatch.setattr(tasks, "sections_of", undone_meanwhile)
     ask(asha, shop)
-    while run_next():
-        pass
+    run_all()
     (ready,) = listed(asha, shop)
     assert (ready["status"], ready["outdated"], len(calls)) == ("ready", False, 2)
     assert value_of(book(asha, shop, ready), "Revenue") == "Not available"
@@ -182,8 +181,7 @@ def test_a_report_waits_for_the_analyses_of_a_change_while_it_is_made(
 
     monkeypatch.setattr(tasks, "sections_of", undone_meanwhile)
     ask(asha, shop)
-    while run_next():
-        pass
+    run_all()
     (ready,) = listed(asha, shop)
     assert (ready["status"], ready["outdated"]) == ("ready", False)
     found = book(asha, shop, ready)
@@ -196,8 +194,7 @@ def test_data_that_never_stops_changing(asha, shop, sold, monkeypatch):
     monkeypatch.setattr(tasks, "committed_uploads", lambda *_: [object()])
     monkeypatch.setattr(tasks, "LOOKS", 2)
     ask(asha, shop)
-    while run_next():
-        pass
+    run_all()
     monkeypatch.undo()
     assert [report["status"] for report in listed(asha, shop)] == ["failed"]
 

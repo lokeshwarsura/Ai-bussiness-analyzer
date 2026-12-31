@@ -294,7 +294,10 @@ export interface paths {
         /** List Uploads */
         get: operations["list_uploads"];
         put?: never;
-        /** Upload File */
+        /**
+         * Upload File
+         * @description Without a type, the app says what the file seems to be.
+         */
         post: operations["upload_file"];
         delete?: never;
         options?: never;
@@ -320,7 +323,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/sheet": {
+    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/layout": {
         parameters: {
             query?: never;
             header?: never;
@@ -329,8 +332,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Choose Sheet */
-        post: operations["choose_sheet"];
+        /** Choose Layout */
+        post: operations["choose_layout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1015,13 +1018,13 @@ export interface components {
         };
         /** Body_upload_file */
         Body_upload_file: {
-            /** Dataset */
-            dataset: string;
             /**
              * File
              * Format: binary
              */
             file: string;
+            /** Dataset */
+            dataset?: string | null;
         };
         /** Breakdown */
         Breakdown: {
@@ -1103,12 +1106,23 @@ export interface components {
         };
         /** CheckIn */
         CheckIn: {
+            /** Dataset */
+            dataset: string | null;
+            /** Sheet */
+            sheet: string | null;
+            /** Heading Row */
+            heading_row: number;
             /** Mapping */
             mapping: {
                 [key: string]: string;
             };
-            /** Sheet */
-            sheet?: string | null;
+            /**
+             * Fixed Values
+             * @default {}
+             */
+            fixed_values: {
+                [key: string]: string;
+            };
             /** Currency */
             currency: string;
             /** Date Format */
@@ -1461,6 +1475,8 @@ export interface components {
             help: string;
             /** Money */
             money: boolean;
+            /** One Value */
+            one_value: boolean;
         };
         /** Figure */
         Figure: {
@@ -1646,6 +1662,15 @@ export interface components {
             /** Change */
             change: string | null;
         };
+        /** GuessOut */
+        GuessOut: {
+            /** Dataset */
+            dataset: string;
+            /** Missing */
+            missing: string[];
+            /** Fits */
+            fits: boolean;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1740,6 +1765,18 @@ export interface components {
              * Format: decimal
              */
             revenue: string;
+        };
+        /**
+         * LayoutIn
+         * @description What to change. The rest is worked out again from the file.
+         */
+        LayoutIn: {
+            /** Dataset */
+            dataset?: string | null;
+            /** Sheet */
+            sheet?: string | null;
+            /** Heading Row */
+            heading_row?: number | null;
         };
         /** Limit */
         Limit: {
@@ -2429,11 +2466,6 @@ export interface components {
             /** Segments */
             segments: components["schemas"]["SegmentOut"][];
         };
-        /** SheetIn */
-        SheetIn: {
-            /** Sheet */
-            sheet: string;
-        };
         /** Shown */
         Shown: {
             /** Text */
@@ -2489,6 +2521,13 @@ export interface components {
             version: number;
             /** Tax */
             tax?: ("included" | "excluded" | "unknown") | null;
+            /**
+             * Typed
+             * @default {}
+             */
+            typed: {
+                [key: string]: string;
+            };
         };
         /** Started */
         Started: {
@@ -2497,6 +2536,24 @@ export interface components {
              * @enum {string}
              */
             state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+        };
+        /**
+         * StartedFrom
+         * @description An earlier import with the same columns, whose choices were taken over.
+         */
+        StartedFrom: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Filename */
+            filename: string;
+            /**
+             * Committed At
+             * Format: date-time
+             */
+            committed_at: string;
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -2549,6 +2606,13 @@ export interface components {
             /** Quotes */
             quotes: components["schemas"]["Quote"][];
         };
+        /** TopRow */
+        TopRow: {
+            /** Row */
+            row: number;
+            /** Text */
+            text: string;
+        };
         /** UploadDetail */
         UploadDetail: {
             /**
@@ -2557,7 +2621,7 @@ export interface components {
              */
             id: string;
             /** Dataset */
-            dataset: string;
+            dataset: string | null;
             /** Filename */
             filename: string;
             /** File Size */
@@ -2592,12 +2656,27 @@ export interface components {
             sheets: string[];
             /** Sheet */
             sheet: string | null;
+            /** Heading Row */
+            heading_row: number;
+            /** Top Rows */
+            top_rows: components["schemas"]["TopRow"][];
             /** Columns */
             columns: string[];
             /** Sample */
             sample: (string | null)[][];
+            /** Guesses */
+            guesses: components["schemas"]["GuessOut"][];
+            /** Unclear */
+            unclear: {
+                [key: string]: string[];
+            };
+            started_from: components["schemas"]["StartedFrom"] | null;
             /** Mapping */
             mapping: {
+                [key: string]: string;
+            };
+            /** Fixed Values */
+            fixed_values: {
                 [key: string]: string;
             };
             /** Date Format */
@@ -2624,7 +2703,7 @@ export interface components {
              */
             id: string;
             /** Dataset */
-            dataset: string;
+            dataset: string | null;
             /** Filename */
             filename: string;
             /** File Size */
@@ -3329,7 +3408,7 @@ export interface operations {
             };
         };
     };
-    choose_sheet: {
+    choose_layout: {
         parameters: {
             query?: never;
             header?: never;
@@ -3341,7 +3420,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SheetIn"];
+                "application/json": components["schemas"]["LayoutIn"];
             };
         };
         responses: {

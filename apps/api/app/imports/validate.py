@@ -29,12 +29,15 @@ from app.imports.datasets import SALES, Dataset, Field
 from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
 from app.imports.parsing import Cell, CellError, Share
 from app.imports.reader import FileProblem, Table
+from app.imports.values import is_total
 
 Values = dict[str, Any]
 Records = dict[type[Versioned], list[Values]]
 
 # Two numbers of 15 digits before and 20 after the point multiply without rounding.
 EXACT = Context(prec=100)
+
+TOTAL_ROW = "This row adds up others, so it is not an entry of its own"
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,8 @@ class Options:
     decimal_mark: str | None = None
     max_rows: int = 200_000
     answers: Answers = field(default_factory=Answers)
+    # Typed for every row, by field.
+    fixed: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -70,6 +75,13 @@ class Checked:
     @property
     def rejected_count(self) -> int:
         return len({error.row_number for error in self.errors})
+
+
+# The word "total" in one of these means a sum. A product may well be called Total.
+_NAMES_AN_ENTRY = {
+    *("order_id", "line_number", "product", "product_id", "customer_id", "subscription_id"),
+    "channel",
+}
 
 
 def check(dataset: Dataset, table: Table, options: Options) -> Checked:
@@ -103,7 +115,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     if result.questions:
         return result
 
-    needed = {item.key for item in dataset.fields if item.required}
+    needed = {item.key for item in mapped if item.required}
     # Of each group, the first mapped field is needed too. A sales line that does
     # not count can lack its amount, so that is checked later.
     needed |= {
@@ -117,8 +129,10 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     mapped.sort(key=lambda item: item.kind != "currency")
     everything: list[tuple[int, Values]] = []
     failed: set[int] = set()
+    totals: set[int] = set()
     for number, cells in rows:
-        values: Values = {item.key: None for item in dataset.fields}
+        values: Values = {item.key: options.fixed.get(item.key) for item in dataset.fields}
+        before = len(result.errors)
         values["currency"] = currencies.get(number, options.currency)
         for item in mapped:
             cell = cells[position[item.key]]
@@ -133,12 +147,18 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
                 result.errors.append(
                     RowError(number, options.mapping[item.key], _shown(cell), str(problem))
                 )
+        # The sum at the end of a report must not become an order or a customer.
+        if is_total(cells[position[key]] for key in needed & _NAMES_AN_ENTRY) or (
+            number in failed and is_total(cells)
+        ):
+            failed.add(number)
+            totals.add(number)
+            result.errors[before:] = [RowError(number, None, None, TOTAL_ROW)]
         everything.append((number, values))
     if dataset is SALES:
-        _settle_status([values for _, values in everything])
-        result.questions = find_doubts(
-            [values for _, values in everything], options.mapping, options.answers
-        )
+        entries = [values for number, values in everything if number not in totals]
+        _settle_status(entries)
+        result.questions = find_doubts(entries, options.mapping, options.answers)
         if result.questions:
             result.errors = []
             return result
@@ -220,7 +240,7 @@ def _convert(
         case "ref":
             return parsing.as_ref(cell)
         case "text":
-            return parsing.as_text(cell)
+            return parsing.as_text(cell, item.limit)
         case "body":
             return parsing.as_text(cell, parsing.MAX_BODY)
         case "date":

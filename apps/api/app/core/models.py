@@ -200,7 +200,8 @@ class Upload(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = _organisation()
-    dataset: Mapped[str]
+    # None while nobody has said what the file contains.
+    dataset: Mapped[str | None]
     filename: Mapped[str]
     file_size: Mapped[int]
     file_sha256: Mapped[str]
@@ -210,13 +211,19 @@ class Upload(Base):
     sheets: Mapped[list[Any]] = mapped_column(server_default="[]")
     columns: Mapped[list[Any]] = mapped_column(server_default="[]")
     sample: Mapped[list[Any]] = mapped_column(server_default="[]")
+    top_rows: Mapped[list[Any]] = mapped_column(server_default="[]")
+    # What the app made of the file by itself: guesses, unclear, started_from.
+    recognised: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
 
     sheet: Mapped[str | None]
+    heading_row: Mapped[int] = mapped_column(server_default="1")
     mapping: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
     date_format: Mapped[str | None]
     decimal_mark: Mapped[str | None]
     currency: Mapped[str]
     answers: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    # Values typed for every row, such as the channel of an advert export.
+    fixed_values: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
     tax: Mapped[str | None]
 
     questions: Mapped[list[Any]] = mapped_column(server_default="[]")

@@ -7,7 +7,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Query, Response, UploadFile
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import case, delete, func, select
 from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session
@@ -30,10 +30,10 @@ from app.core.models import (
 )
 from app.core.models import UploadFile as StoredFile
 from app.imports import store, tasks
-from app.imports.datasets import DATASETS, mapping_problems, suggest_mapping
+from app.imports.datasets import DATASETS, mapping_problems
 from app.imports.doubts import Answers
-from app.imports.reader import FileProblem, read_table
-from app.imports.service import create_upload, same_file_imported, sample_of
+from app.imports.reader import FileProblem
+from app.imports.service import change_layout, create_upload, same_file_imported
 from app.organisations.context import Analyst, OrgContext, Viewer
 
 router = APIRouter(tags=["imports"])
@@ -51,6 +51,8 @@ class FieldOut(BaseModel):
     required: bool
     help: str
     money: bool
+    # Whether one value can be typed for the whole file.
+    one_value: bool
 
 
 class DatasetOut(BaseModel):
@@ -91,9 +93,29 @@ class PreviewItem(BaseModel):
     currency: str | None = None
 
 
+class TopRow(BaseModel):
+    row: int
+    text: str
+
+
+class GuessOut(BaseModel):
+    dataset: str
+    missing: list[str]
+    fits: bool
+
+
+class StartedFrom(BaseModel):
+    """An earlier import with the same columns, whose choices were taken over."""
+
+    id: uuid.UUID
+    filename: str
+    committed_at: datetime
+
+
 class UploadOut(BaseModel):
     id: uuid.UUID
-    dataset: str
+    # None while nobody has said what the file contains.
+    dataset: str | None
     filename: str
     file_size: int
     status: Status
@@ -111,9 +133,17 @@ class UploadOut(BaseModel):
 class UploadDetail(UploadOut):
     sheets: list[str]
     sheet: str | None
+    heading_row: int
+    top_rows: list[TopRow]
     columns: list[str]
     sample: list[list[str | None]]
+    # Every type, the best first.
+    guesses: list[GuessOut]
+    # Fields for which several columns would do.
+    unclear: dict[str, list[str]]
+    started_from: StartedFrom | None
     mapping: dict[str, str]
+    fixed_values: dict[str, str]
     date_format: str | None
     decimal_mark: str | None
     answers: Answers
@@ -124,9 +154,16 @@ class UploadDetail(UploadOut):
     already_imported: bool
 
 
+Typed = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+
+
 class CheckIn(BaseModel):
+    # The layout that the person has on the screen, which the mapping belongs to.
+    dataset: str | None
+    sheet: str | None
+    heading_row: int
     mapping: dict[str, str]
-    sheet: str | None = None
+    fixed_values: dict[str, Typed] = {}
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
     date_format: Literal["dmy", "mdy"] | None = None
     decimal_mark: Literal[".", ","] | None = None
@@ -135,8 +172,12 @@ class CheckIn(BaseModel):
     tax: Tax | None = None
 
 
-class SheetIn(BaseModel):
-    sheet: str
+class LayoutIn(BaseModel):
+    """What to change. The rest is worked out again from the file."""
+
+    dataset: str | None = None
+    sheet: str | None = None
+    heading_row: Annotated[int, Field(ge=1)] | None = None
 
 
 class CommitIn(BaseModel):
@@ -187,6 +228,7 @@ def list_datasets() -> list[DatasetOut]:
                     required=f.required,
                     help=f.help,
                     money=f.kind == "money",
+                    one_value=f.one_value,
                 )
                 for f in item.fields
             ],
@@ -224,9 +266,15 @@ def _detail(db: Session, upload: Upload) -> UploadDetail:
         **_out(upload).model_dump(),
         sheets=upload.sheets,
         sheet=upload.sheet,
+        heading_row=upload.heading_row,
+        top_rows=upload.top_rows,
         columns=upload.columns,
         sample=upload.sample,
+        guesses=upload.recognised.get("guesses", []),
+        unclear=upload.recognised.get("unclear", {}),
+        started_from=upload.recognised.get("started_from"),
         mapping=upload.mapping,
+        fixed_values=upload.fixed_values,
         date_format=upload.date_format,
         decimal_mark=upload.decimal_mark,
         answers=Answers(**upload.answers),
@@ -263,11 +311,12 @@ def list_uploads(context: Viewer) -> list[UploadOut]:
 
 @router.post("/organisations/{organisation_id}/uploads", status_code=201)
 def upload_file(
-    context: Analyst, dataset: Annotated[str, Form()], file: UploadFile
+    context: Analyst, file: UploadFile, dataset: Annotated[str | None, Form()] = None
 ) -> UploadDetail:
+    """Without a type, the app says what the file seems to be."""
     settings = get_settings()
-    if dataset not in DATASETS:
-        raise HTTPException(422, "Choose what this file contains.")
+    if dataset is not None and dataset not in DATASETS:
+        raise HTTPException(422, "There is no such upload type.")
     recent = context.db.scalar(
         select(func.count())
         .select_from(Upload)
@@ -285,7 +334,7 @@ def upload_file(
     filename = (file.filename or "upload").replace("\\", "/").split("/")[-1][:200]
     try:
         upload = create_upload(
-            context.db, context.organisation, DATASETS[dataset], filename, content, context.user_id
+            context.db, context.organisation, dataset, filename, content, context.user_id
         )
     except FileProblem as problem:
         raise HTTPException(422, str(problem)) from None
@@ -298,22 +347,19 @@ def read_upload(upload_id: uuid.UUID, context: Viewer) -> UploadDetail:
     return _detail(context.db, _find(context, upload_id))
 
 
-@router.post("/organisations/{organisation_id}/uploads/{upload_id}/sheet")
-def choose_sheet(upload_id: uuid.UUID, body: SheetIn, context: Analyst) -> UploadDetail:
+@router.post("/organisations/{organisation_id}/uploads/{upload_id}/layout")
+def choose_layout(upload_id: uuid.UUID, body: LayoutIn, context: Analyst) -> UploadDetail:
     db = context.db
     upload = _find(context, upload_id, lock=True)
     if upload.status not in EDITABLE:
         raise HTTPException(409, "This upload can no longer be changed.")
-    content = db.get_one(StoredFile, upload.id).content
+    if body.dataset is not None and body.dataset not in DATASETS:
+        raise HTTPException(422, "There is no such upload type.")
     try:
-        table = read_table(upload.filename, content, body.sheet)
+        content = db.get_one(StoredFile, upload.id).content
+        change_layout(db, context.organisation, upload, content, **body.model_dump())
     except FileProblem as problem:
         raise HTTPException(422, str(problem)) from None
-    upload.sheet, upload.columns, upload.sample = table.sheet, table.headers, sample_of(table)
-    upload.mapping = suggest_mapping(DATASETS[upload.dataset], table.headers)
-    upload.date_format = upload.decimal_mark = None
-    upload.answers = {}
-    upload.status = "draft"
     db.commit()
     return _detail(db, upload)
 
@@ -324,12 +370,21 @@ def check_file(upload_id: uuid.UUID, body: CheckIn, context: Analyst) -> UploadD
     upload = _find(context, upload_id, lock=True)
     if upload.status not in EDITABLE:
         raise HTTPException(409, "This upload can no longer be changed.")
-    if body.sheet and body.sheet != upload.sheet:
-        raise HTTPException(409, "Choose the sheet first.")
-    problems = mapping_problems(DATASETS[upload.dataset], upload.columns, body.mapping)
+    if upload.dataset is None:
+        raise HTTPException(409, "Choose what this file contains first.")
+    if (body.dataset, body.sheet, body.heading_row) != (
+        upload.dataset,
+        upload.sheet,
+        upload.heading_row,
+    ):
+        raise HTTPException(409, "This file was changed in another window. Load this page again.")
+    problems = mapping_problems(
+        DATASETS[upload.dataset], upload.columns, body.mapping, body.fixed_values
+    )
     if problems:
         raise HTTPException(422, " ".join(problems))
     upload.mapping = body.mapping
+    upload.fixed_values = body.fixed_values
     upload.currency = body.currency
     upload.date_format = body.date_format
     upload.decimal_mark = body.decimal_mark

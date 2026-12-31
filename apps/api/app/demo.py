@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.core.jobs import register
 from app.core.models import Organisation, Upload
 from app.imports import tasks
-from app.imports.datasets import DATASETS
 from app.imports.service import create_upload
 
 SEED = "seed_demo"
@@ -30,7 +29,7 @@ def seed_demo(session: Session, payload: dict[str, Any]) -> None:
         raise RuntimeError("Demo data can only go into a demo company.")
     today = datetime.now(ZoneInfo(organisation.timezone)).date()
     for dataset, filename, content in generate(end=today - timedelta(days=1)):
-        upload = create_upload(session, organisation, DATASETS[dataset], filename, content, None)
+        upload = create_upload(session, organisation, dataset, filename, content, None)
         _run(session, upload, "checking", tasks.check_upload, "ready")
         _run(session, upload, "committing", tasks.commit_upload, "committed")
 

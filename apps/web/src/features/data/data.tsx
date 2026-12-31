@@ -87,7 +87,10 @@ function Files() {
   const company = useCompany()
   const files = useQuery(uploads.list(company.id))
   const kinds = useQuery(datasets)
-  const label = (key: string) => kinds.data?.find((item) => item.key === key)?.label ?? key
+  const label = (key: string | null) =>
+    key === null
+      ? 'Not known yet'
+      : (kinds.data?.find((item) => item.key === key)?.label ?? key)
   return (
     <Panel title="Files">
       {files.isPending && <Loading lines={4} />}

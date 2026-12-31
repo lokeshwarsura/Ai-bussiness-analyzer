@@ -239,6 +239,20 @@ input[type='file']::file-selector-button:hover {
   background: var(--sunken);
 }
 
+.drop {
+  width: 100%;
+  padding: 2rem 1.25rem;
+  border: 1px dashed var(--edge);
+  border-radius: 4px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.drop:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 fieldset {
   margin: 0;
   padding: 0;
@@ -317,6 +331,17 @@ legend {
   border-color: var(--warn-ink);
   background: var(--warn-ground);
   color: var(--warn-ink);
+}
+
+.notice-text {
+  display: grid;
+  flex: 1 1 24rem;
+  gap: 0.35rem;
+}
+
+.bullets {
+  padding-left: 1.1rem;
+  list-style: disc;
 }
 
 .empty {
@@ -1202,8 +1227,14 @@ tbody th {
 }
 
 .matches {
-  margin: 1.25rem 0;
+  margin-bottom: 1.25rem;
   border-bottom: 1px solid var(--line);
+}
+
+.match-unclear {
+  color: var(--warn-ink);
+  font-weight: 500;
+  white-space: normal;
 }
 
 .narrow {

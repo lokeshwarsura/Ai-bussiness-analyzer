@@ -9,12 +9,12 @@ import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
-Cell = str | int | float | datetime | date | bool | None
+Cell = str | int | float | datetime | date | time | timedelta | bool | None
 
 MAX_REF = 200
 MAX_TEXT = 200
@@ -87,14 +87,18 @@ def as_ref(value: Cell) -> str | None:
     return text
 
 
-def as_currency(value: Cell) -> str | None:
+def currency_code(text: str) -> str | None:
     """A code such as INR, or a sign that only one currency uses."""
+    only = _SYMBOLS.get(text.strip().lower(), set())
+    code = next(iter(only)) if len(only) == 1 else text.strip().upper()
+    return code if code in _CURRENCIES else None
+
+
+def as_currency(value: Cell) -> str | None:
     if is_blank(value):
         return None
-    text = str(value).strip()
-    only = _SYMBOLS.get(text.lower(), set())
-    code = next(iter(only)) if len(only) == 1 else text.upper()
-    if code not in _CURRENCIES:
+    code = currency_code(str(value))
+    if code is None:
         raise CellError("This is not a currency code, such as INR or USD")
     return code
 
@@ -168,7 +172,7 @@ def _read_with_mark(text: str, mark: str) -> Decimal | None:
 
 
 def parse_number(
-    value: Cell, decimal_mark: str, currency: str, whose: str = UPLOAD_IS
+    value: Cell, decimal_mark: str, currency: str | None, whose: str = UPLOAD_IS
 ) -> Decimal | None:
     if is_blank(value) or _is_empty_word(value):
         return None
@@ -242,13 +246,22 @@ def _short_date(text: str) -> tuple[int, int, str] | None:
     return int(match.group(1)), int(match.group(2)), match.group(3)
 
 
+def _day(moment: datetime, timezone: ZoneInfo) -> date:
+    try:
+        return moment.astimezone(timezone).date()
+    except OverflowError:
+        raise CellError("There is no such date") from None
+
+
 def parse_date(value: Cell, date_format: str, timezone: ZoneInfo, today: date) -> date | None:
     if is_blank(value) or _is_empty_word(value):
         return None
     if isinstance(value, datetime):
-        found = value.astimezone(timezone).date() if value.tzinfo else value.date()
+        found = _day(value, timezone) if value.tzinfo else value.date()
     elif isinstance(value, date):
         found = value
+    elif isinstance(value, time | timedelta):
+        raise CellError("This is a time, not a date")
     elif isinstance(value, bool | int | float):
         raise CellError("This is a number, not a date. Format the column as a date")
     else:
@@ -262,7 +275,7 @@ def _parse_date_text(text: str, date_format: str, timezone: ZoneInfo, today: dat
     time = _TIME.search(text)
     if time and time.group(1):
         try:
-            return datetime.fromisoformat(text.replace(" ", "T", 1)).astimezone(timezone).date()
+            return _day(datetime.fromisoformat(text.replace(" ", "T", 1)), timezone)
         except ValueError:
             raise CellError("This date and time could not be read") from None
     day_text = _TIME.sub("", text)

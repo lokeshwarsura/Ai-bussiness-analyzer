@@ -1,25 +1,36 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { companyPath, useCompany } from '../../app/company'
 import { Button, Field, Panel, Problem } from '../../components/basics'
 import type { Dataset, Schemas, UploadDetail } from '../../lib/api'
+import { moment } from '../../lib/format'
 import { CURRENCIES } from '../companies/company-form'
+import { Contents } from './contents'
+import { Match } from './match'
+import { Questions, said } from './questions'
+import type { Answers } from './questions'
 
 type CheckIn = Schemas['CheckIn']
-type Question = Schemas['Question']
-type Answers = Pick<CheckIn, 'date_format' | 'decimal_mark'> & NonNullable<CheckIn['answers']>
 
 type Props = {
   upload: UploadDetail
   dataset: Dataset
+  kinds: Dataset[]
   busy: boolean
   problem?: string
-  chooseSheet: (sheet: string) => void
+  change: (layout: Schemas['LayoutIn']) => void
   check: (body: CheckIn) => void
   children?: React.ReactNode
 }
 
-/** Which column holds what. Starts from exact name matches; the person decides. */
-export function Matching({ upload, dataset, busy, problem, chooseSheet, check, children }: Props) {
+const without = (key: string, from: Record<string, string>) =>
+  Object.fromEntries(Object.entries(from).filter(([name]) => name !== key))
+
+/** Which column holds what. Starts from what the app found; the person decides. */
+export function Matching(props: Props) {
+  const { upload, dataset, kinds, busy, problem, change, check, children } = props
   const [mapping, setMapping] = useState(upload.mapping)
+  const [typed, setTyped] = useState(upload.fixed_values)
   const [currency, setCurrency] = useState(upload.currency)
   const [tax, setTax] = useState(upload.tax)
   const [answers, setAnswers] = useState<Answers>({
@@ -32,10 +43,8 @@ export function Matching({ upload, dataset, busy, problem, chooseSheet, check, c
   const unused = upload.columns.filter((column) => !Object.values(mapping).includes(column))
 
   function choose(field: string, column: string) {
-    const next = { ...mapping }
-    if (column) next[field] = column
-    else delete next[field]
-    setMapping(next)
+    setMapping(column ? { ...mapping, [field]: column } : without(field, mapping))
+    setTyped(without(field, typed))
     // The questions and answers were about the old columns, and the check asks again.
     // Which statuses are sales is long to answer, and only depends on two columns.
     const kept = ['status', 'order_id'].includes(field) ? [] : ['statuses']
@@ -56,7 +65,11 @@ export function Matching({ upload, dataset, busy, problem, chooseSheet, check, c
         event.preventDefault()
         const { date_format, decimal_mark, ...others } = answers
         check({
+          dataset: dataset.key,
+          sheet: upload.sheet,
+          heading_row: upload.heading_row,
           mapping,
+          fixed_values: typed,
           currency,
           date_format,
           decimal_mark,
@@ -66,97 +79,63 @@ export function Matching({ upload, dataset, busy, problem, chooseSheet, check, c
       }}
     >
       {upload.status === 'needs_answer' && questions.length > 0 && (
-        <Panel title="What we cannot tell from the file">
-          <div className="panel-body form">
-            {questions.map((question) =>
-              question.field === 'statuses' ? (
-                <Statuses
-                  key={question.field}
-                  question={question}
-                  chosen={answers.statuses ?? {}}
-                  choose={(statuses) => setAnswers({ ...answers, statuses })}
-                />
-              ) : (
-                <fieldset key={question.field}>
-                  <legend className="legend">{question.prompt}</legend>
-                  <Options
-                    name={question.field}
-                    options={question.options}
-                    chosen={answers[question.field]}
-                    choose={(value) => setAnswers({ ...answers, [question.field]: value })}
-                  />
-                </fieldset>
-              ),
-            )}
-            <div className="form-actions">
-              <Button type="submit" look="main" busy={busy}>
-                Check the file with these answers
-              </Button>
-            </div>
-          </div>
-        </Panel>
+        <Questions questions={questions} answers={answers} busy={busy} answer={setAnswers} />
       )}
+      {upload.status === 'draft' &&
+        (upload.started_from ? (
+          <Earlier from={upload.started_from} answers={answers} ask={() => setAnswers({})} />
+        ) : (
+          <Recognised upload={upload} dataset={dataset} kinds={kinds} />
+        ))}
+
+      <Panel title="Your file">
+        <div className="panel-body short-fields">
+          <Contents upload={upload} kinds={kinds} busy={busy} change={change} />
+          {dataset.uses_currency && (
+            <Field
+              label="Currency of the amounts"
+              hint={mapping.currency && `Only for rows where ${mapping.currency} is empty.`}
+            >
+              {(field) => (
+                <select
+                  {...field}
+                  value={currency}
+                  onChange={(event) => setCurrency(event.target.value)}
+                >
+                  {CURRENCIES.map(({ code, name }) => (
+                    <option key={code} value={code}>
+                      {code}, {name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          )}
+          {hasMoney && (
+            <Field
+              label="Do the amounts include tax?"
+              hint="Such as GST or VAT. Files with tax and files without it do not add up."
+            >
+              {(field) => (
+                <select
+                  {...field}
+                  required
+                  value={tax ?? ''}
+                  onChange={(event) => setTax((event.target.value || null) as typeof tax)}
+                >
+                  <option value="">Choose</option>
+                  <option value="included">Yes, tax is included</option>
+                  <option value="excluded">No, they are before tax</option>
+                  <option value="unknown">I do not know</option>
+                </select>
+              )}
+            </Field>
+          )}
+        </div>
+      </Panel>
 
       <Panel title="Match your columns">
         <div className="panel-body">
-          <div className="short-fields">
-            {upload.sheets.length > 1 && (
-              <Field label="Sheet">
-                {(field) => (
-                  <select
-                    {...field}
-                    value={upload.sheet ?? ''}
-                    disabled={busy}
-                    onChange={(event) => chooseSheet(event.target.value)}
-                  >
-                    {upload.sheets.map((sheet) => (
-                      <option key={sheet}>{sheet}</option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            )}
-            {dataset.uses_currency && (
-              <Field
-                label="Currency of the amounts"
-                hint={mapping.currency && `Only for rows where ${mapping.currency} is empty.`}
-              >
-                {(field) => (
-                  <select
-                    {...field}
-                    value={currency}
-                    onChange={(event) => setCurrency(event.target.value)}
-                  >
-                    {CURRENCIES.map(({ code, name }) => (
-                      <option key={code} value={code}>
-                        {code}, {name}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-            )}
-            {hasMoney && (
-              <Field
-                label="Do the amounts include tax?"
-                hint="Such as GST or VAT. Files with tax and files without it do not add up."
-              >
-                {(field) => (
-                  <select
-                    {...field}
-                    required
-                    value={tax ?? ''}
-                    onChange={(event) => setTax((event.target.value || null) as typeof tax)}
-                  >
-                    <option value="">Choose</option>
-                    <option value="included">Yes, tax is included</option>
-                    <option value="excluded">No, they are before tax</option>
-                    <option value="unknown">I do not know</option>
-                  </select>
-                )}
-              </Field>
-            )}
-          </div>
           <div className="matches">
             {dataset.fields.map((field) => {
               const group = insteadOf(field.key)
@@ -175,7 +154,12 @@ export function Matching({ upload, dataset, busy, problem, chooseSheet, check, c
                   }
                   upload={upload}
                   column={mapping[field.key] ?? ''}
+                  typed={typed[field.key]}
                   choose={(column) => choose(field.key, column)}
+                  type={(value) => {
+                    setMapping(without(field.key, mapping))
+                    setTyped({ ...typed, [field.key]: value })
+                  }}
                 />
               )
             })}
@@ -197,99 +181,61 @@ export function Matching({ upload, dataset, busy, problem, chooseSheet, check, c
   )
 }
 
-type OptionsProps = {
-  name: string
-  options: Question['options']
-  chosen: string | null | undefined
-  choose: (value: string) => void
-}
+type RecognisedProps = Pick<Props, 'upload' | 'dataset' | 'kinds'>
 
-/** Nothing is chosen beforehand, so no answer is given by accident. */
-function Options({ name, options, chosen, choose }: OptionsProps) {
-  return options.map((option) => (
-    <label key={option.value} className="choice">
-      <input
-        type="radio"
-        name={name}
-        required
-        checked={chosen === option.value}
-        onChange={() => choose(option.value)}
-      />
-      <span>{option.label}</span>
-    </label>
-  ))
-}
-
-type StatusesProps = {
-  question: Question
-  chosen: Record<string, boolean>
-  choose: (statuses: Record<string, boolean>) => void
-}
-
-function Statuses({ question, chosen, choose }: StatusesProps) {
-  const written = (status: string) => {
-    if (!(status in chosen)) return null
-    return chosen[status] ? 'yes' : 'no'
+function Recognised({ upload, dataset, kinds }: RecognisedProps) {
+  const best = upload.guesses.find((guess) => guess.fits)
+  const name = dataset.label.toLowerCase()
+  const other = kinds.find((kind) => kind.key === best?.dataset)?.label.toLowerCase()
+  if (upload.guesses.some((guess) => guess.fits && guess.dataset === dataset.key)) {
+    return (
+      <div className="notice">
+        <p>
+          This looks like {name}. See if the columns below are right, then check the file. Nothing
+          is imported yet.
+        </p>
+      </div>
+    )
   }
   return (
-    <fieldset>
-      <legend className="legend">{question.prompt}</legend>
-      {question.items.map((item) => (
-        <fieldset key={item.value} className="status-choice">
-          <legend>{item.label}</legend>
-          <Options
-            name={`status ${item.value}`}
-            options={question.options}
-            chosen={written(item.value)}
-            choose={(value) => choose({ ...chosen, [item.value]: value === 'yes' })}
-          />
-        </fieldset>
-      ))}
-    </fieldset>
+    <div className="notice notice-warn">
+      <p>
+        {other
+          ? `This looks more like ${other} than ${name}. `
+          : `We did not find every column that ${name} needs. `}
+        Please choose the columns below, or change what the file contains.
+      </p>
+    </div>
   )
 }
 
-type MatchProps = {
-  field: Schemas['FieldOut']
-  required: boolean
-  note: string | false
-  upload: UploadDetail
-  column: string
-  choose: (column: string) => void
+type EarlierProps = {
+  from: Schemas['StartedFrom']
+  answers: Answers
+  ask: () => void
 }
 
-function Match({ field, required, note, upload, column, choose }: MatchProps) {
-  const id = useId()
-  const position = upload.columns.indexOf(column)
-  const samples = upload.sample.map((row) => row[position]).filter(Boolean)
+/** The choices of the last import with the same columns, for the person to check. */
+function Earlier({ from, answers, ask }: EarlierProps) {
+  const company = useCompany()
+  const lines = said(answers)
   return (
-    <div className="match">
-      <div>
-        <label htmlFor={id}>
-          {field.label}
-          {note && <span className="field-optional"> ({note})</span>}
-        </label>
-        {field.help && (
-          <p className="field-hint" id={`${id}-help`}>
-            {field.help}
-          </p>
+    <div className="notice">
+      <div className="notice-text">
+        <p>
+          This file has the same columns as{' '}
+          <Link to={companyPath(company, `/data/uploads/${from.id}`)}>{from.filename}</Link>,
+          imported {moment(from.committed_at)}, so we start from the same choices.
+        </p>
+        {lines.length > 0 && (
+          <ul className="bullets">
+            {lines.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
         )}
       </div>
-      <select
-        id={id}
-        value={column}
-        required={required}
-        aria-describedby={field.help ? `${id}-help` : undefined}
-        onChange={(event) => choose(event.target.value)}
-      >
-        <option value="">Not in this file</option>
-        {upload.columns.map((name) => (
-          <option key={name}>{name}</option>
-        ))}
-      </select>
-      <p className="match-sample">
-        {column && (samples.length > 0 ? `Such as ${samples.slice(0, 3).join(', ')}` : 'Empty in the first rows')}
-      </p>
+      {lines.length > 0 && <Button onClick={ask}>Ask me again</Button>}
     </div>
   )
 }

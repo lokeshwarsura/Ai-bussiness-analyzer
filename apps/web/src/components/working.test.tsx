@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, it } from 'vitest'
-import type { Figure } from '../lib/api'
+import type { Figure, Schemas } from '../lib/api'
 import { profit, revenue } from '../test-data'
 import { FigureView, WorkingProvider } from './working'
 
@@ -26,15 +26,23 @@ it('says a missing figure is not available, why, and what to add', () => {
 })
 
 it('says next to a file whether its amounts include tax', async () => {
-  const uploads = [
-    { id: 'a', filename: 'shop.csv', version: 1, tax: 'included' as const },
-    { id: 'b', filename: 'old.csv', version: 2, tax: 'unknown' as const },
+  const uploads: Schemas['SourceUpload'][] = [
+    { id: 'a', filename: 'shop.csv', version: 1, tax: 'included', typed: {} },
+    { id: 'b', filename: 'old.csv', version: 2, tax: 'unknown', typed: {} },
   ]
   show({ ...revenue, provenance: { ...revenue.provenance, uploads } })
   await open()
   const files = screen.getAllByRole('listitem').map((item) => item.textContent)
   expect(files).toContain('shop.csv, import 1, amounts with tax')
   expect(files).toContain('old.csv, import 2')
+})
+
+it('says what was typed for a file instead of read from it', async () => {
+  const typed = { Channel: 'Shop' }
+  const uploads = [{ id: 'a', filename: 'shop.csv', version: 1, typed }]
+  show({ ...revenue, provenance: { ...revenue.provenance, uploads } })
+  await open()
+  expect(screen.getByText('Channel typed by hand for this file: Shop')).toBeVisible()
 })
 
 it('does not offer adding files to someone who may not', () => {

@@ -118,6 +118,14 @@ def test_analysts_cannot_manage_the_company(name, asha, ben, shop):
     assert ben.request("POST", f"/organisations/{shop}/{name}").status_code == 403
 
 
+def test_nobody_else_can_say_what_a_file_contains(asha, ben, shop):
+    mine = ben.create_company("Ben's Shop")
+    draft = asha.upload(shop, None, "Store,Size\nA,1\n")["id"]
+    for company in (shop, mine):
+        path = f"/organisations/{company}/uploads/{draft}/layout"
+        ben.send("POST", path, 404, json={"dataset": "sales"})
+
+
 def test_using_your_own_company_to_reach_another_ones_upload(asha, ben, shop, imported):
     mine = ben.create_company("Ben's Shop")
     ben.get(f"/organisations/{mine}/uploads/{imported}", status=404)

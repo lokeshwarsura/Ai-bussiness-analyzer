@@ -1,12 +1,12 @@
 # Business Analyzer: plan for the remaining work
 
-**Status:** decisions 1 to 3 are approved and phase 2A is built. Phase 2B waits for approval and for real export files.
+**Status:** all decisions are made. Phases 2A and 2B are built. The rest is built without a stop for approval between the phases, and the owner tests at the end.
 
 **Goal:** a company that sells products or subscriptions can upload the file its own system exports. The product recognises it, or says exactly what is missing. It never shows a wrong figure from a file that it accepted.
 
 **Design:** [2026-12-31-business-analyzer-redesign-design.md](superpowers/specs/2026-12-31-business-analyzer-redesign-design.md)
 
-**Where we are:** phases 0 to 8 are built. Pull requests 1 to 6 are open, one for each finished part, and none is merged. Phase 9 has not started.
+**Where we are:** phases 0 to 8 are built. There is one pull request for each finished part, and none is merged. Phase 9 has not started.
 
 **Order of the remaining work**
 
@@ -84,7 +84,9 @@ A list of purchases uploaded as sales is also accepted without a warning.
 | 8 | Phase 9 targets | Pages within 2 seconds with 200,000 order lines and 20 people at once. At most 24 hours of data lost and 4 hours to restore |
 | 9 | Server, region, domain, email service and monthly budget | Needed before phase 9B, not now |
 
-**What I need from you for phase 2B:** one or two real exports from each system that your first companies use, with names, phone numbers and addresses removed. Without them I can only confirm Shopify's headings.
+**Answers:** decisions 1 to 3 and 6 to 8 follow the suggestions. Decision 4 is yes and decision 5 is not now. For decision 9, the app runs on Render and Supabase on their free plans.
+
+**Still open from phase 2B:** one or two real exports from each system that the first companies use, with names, phone numbers and addresses removed. Without them only Shopify's headings are confirmed.
 
 ## 4. Rules for every task
 
@@ -93,7 +95,7 @@ A list of purchases uploaded as sales is also accepted without a warning.
 - Each company sees only its own data, proven by automated tests.
 - The app suggests, and the person confirms. When two readings are possible, it asks and shows an example from the file.
 - Write the test first and see it fail. Then write the code, and run all tests.
-- One new branch for each phase. Show the results, and stop for approval before the next phase.
+- One new branch and one pull request for each phase.
 - After an API change, update `apps/web/openapi.json` and `apps/web/src/lib/api-types.ts`.
 
 Paths below start at `apps/api/` or `apps/web/`. "All tests" means the API tests, web tests, type check, lint and build that CI runs.
@@ -162,6 +164,17 @@ Branch: `rebuild/phase-2a-safe-imports`, on top of phase 8.
 ## 6. Phase 2B: recognise the file
 
 Branch: `rebuild/phase-2b-recognise-files`
+
+**Built, with these differences from the tasks below:**
+
+- All 28 layouts of the test set are recognised or refused as intended. They are copied from descriptions, not from real exports, except for Shopify.
+- A suggestion is dropped when under half of the filled cells can be read, not under 90%. With 90%, one bad cell in a small file hid the right column. Bad cells are listed with their reasons in the check.
+- A heading may contain a year or a word such as "NA", and the width is not measured against the single widest row, because commas without quotes make single rows too wide.
+- One address, `POST …/uploads/{id}/layout`, changes the type, the sheet and the heading row. The check says which of them the person had on the screen, and is refused if another window has changed them.
+- A clear type is set at once, and the person confirms it by checking the file. An unclear one is asked for.
+- A Shopify shop that uses no SKUs gets "Lineitem name" as its product.
+- "Total" next to "Net Total" is a question. "Value per conversion" and "Conversion value" are different names.
+- A file with the same columns as an earlier import also starts with its currency. Changing the type, sheet or heading row goes back to the company's currency.
 
 ### Task 1: The test set
 

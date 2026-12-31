@@ -31,8 +31,8 @@ def _run_check(session: Session, upload: Upload) -> Checked:
     organisation = session.get_one(Organisation, upload.organisation_id)
     dataset = DATASETS[upload.dataset]
     content = session.get_one(UploadFile, upload.id).content
-    table = read_table(upload.filename, content, upload.sheet)
-    problems = mapping_problems(dataset, table.headers, upload.mapping)
+    table = read_table(upload.filename, content, upload.sheet, upload.heading_row)
+    problems = mapping_problems(dataset, table.headers, upload.mapping, upload.fixed_values)
     if problems:
         raise FileProblem(" ".join(problems))
     timezone = ZoneInfo(organisation.timezone)
@@ -48,6 +48,7 @@ def _run_check(session: Session, upload: Upload) -> Checked:
             decimal_mark=upload.decimal_mark,
             max_rows=settings.max_upload_rows,
             answers=Answers(**upload.answers),
+            fixed=upload.fixed_values,
         ),
     )
 

@@ -31,7 +31,7 @@ export const revenue: Figure = {
     records_used: 5,
     record_name: 'order lines',
     excluded: [{ reason: 'Rows skipped during import', count: 2 }],
-    uploads: [{ id: 'file-1', filename: 'march sales.csv', version: 1 }],
+    uploads: [{ id: 'file-1', filename: 'march sales.csv', version: 1, typed: {} }],
     calculated_at: '2026-04-01T09:30:00Z',
   },
   comparisons: [],
@@ -293,13 +293,26 @@ export const salesFile: Schemas['DatasetOut'] = {
   description: 'One row for each line of an order.',
   unlocks: ['Overview', 'Sales'],
   fields: [
-    { key: 'order_id', label: 'Order ID', required: true, help: '', money: false },
-    { key: 'amount', label: 'Line amount', required: false, help: '', money: true },
-    { key: 'unit_price', label: 'Unit price', required: false, help: '', money: true },
-    { key: 'status', label: 'Order status', required: false, help: '', money: false },
+    { key: 'order_id', label: 'Order ID', required: true, help: '', money: false, one_value: false },
+    { key: 'amount', label: 'Line amount', required: false, help: '', money: true, one_value: false },
+    { key: 'unit_price', label: 'Unit price', required: false, help: '', money: true, one_value: false },
+    { key: 'status', label: 'Order status', required: false, help: '', money: false, one_value: false },
+    { key: 'channel', label: 'Channel', required: false, help: '', money: false, one_value: true },
   ],
   one_of: [['amount', 'unit_price']],
   uses_currency: true,
+}
+
+export const customerFile: Schemas['DatasetOut'] = {
+  key: 'customers',
+  label: 'Customers',
+  description: 'One row for each customer.',
+  unlocks: ['Customer details'],
+  fields: [
+    { key: 'customer_id', label: 'Customer ID', required: true, help: '', money: false, one_value: false },
+  ],
+  one_of: [],
+  uses_currency: false,
 }
 
 export const upload: UploadDetail = {
@@ -319,6 +332,12 @@ export const upload: UploadDetail = {
   undone_at: null,
   sheets: [],
   sheet: null,
+  heading_row: 1,
+  top_rows: [{ row: 1, text: 'Invoice No, Total, Notes' }],
+  guesses: [{ dataset: 'sales', missing: [], fits: true }],
+  unclear: {},
+  started_from: null,
+  fixed_values: {},
   columns: ['Invoice No', 'Total', 'Notes'],
   sample: [['INV-1', '1,250.50', 'gift']],
   mapping: { order_id: 'Invoice No', amount: 'Total' },
@@ -556,7 +575,7 @@ const replies = {
     companies: [company],
     invitations: [],
   }),
-  '/datasets': (): Schemas['DatasetOut'][] => [salesFile],
+  '/datasets': (): Schemas['DatasetOut'][] => [salesFile, customerFile],
   '/metrics/summary': (): Schemas['Summary'] => ({
     currency: 'INR',
     data: march,
@@ -612,7 +631,7 @@ const replies = {
         counts: true,
         unit_cost: '300',
         total_cost: null,
-        cost_from: { id: 'file-2', filename: 'products.csv', version: 1 },
+        cost_from: { id: 'file-2', filename: 'products.csv', version: 1, typed: {} },
         discount: null,
         upload_id: 'file-1',
         filename: 'march sales.csv',

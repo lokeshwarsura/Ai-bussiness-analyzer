@@ -11,7 +11,9 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from app.core.models import Upload
 from app.core.numbers import ExactDecimal, ratio
+from app.imports.datasets import DATASETS
 from app.metrics.period import Period
 
 Unit = Literal["money", "count", "ratio", "multiple"]
@@ -28,6 +30,19 @@ class SourceUpload(BaseModel):
     version: int
     # What the person who imported it said about tax in its amounts.
     tax: Literal["included", "excluded", "unknown"] | None = None
+    # Values that the person typed for every row, by the name of the field.
+    typed: dict[str, str] = {}
+
+    @classmethod
+    def of(cls, upload: Upload) -> Self:
+        labels = {item.key: item.label for item in DATASETS[upload.dataset].fields}
+        return cls(
+            id=upload.id,
+            filename=upload.filename,
+            version=upload.version,
+            tax=upload.tax,
+            typed={labels[key]: value for key, value in upload.fixed_values.items()},
+        )
 
 
 class Exclusion(BaseModel):

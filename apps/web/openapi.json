@@ -3752,6 +3752,54 @@
         }
       }
     },
+    "/api/v1/organisations/{organisation_id}/analyses/forecast": {
+      "get": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Read Forecast",
+        "operationId": "read_forecast",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organisations/{organisation_id}/analyses/{kind}/start": {
       "post": {
         "tags": [
@@ -3773,7 +3821,8 @@
             "schema": {
               "enum": [
                 "churn_risk",
-                "review_themes"
+                "review_themes",
+                "forecast"
               ],
               "type": "string",
               "title": "Kind"
@@ -5037,6 +5086,71 @@
         ],
         "title": "Exclusion"
       },
+      "Expected": {
+        "properties": {
+          "expected": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Expected"
+          },
+          "low": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Low"
+          },
+          "high": {
+            "type": "string",
+            "format": "decimal",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "low",
+          "high"
+        ],
+        "title": "Expected",
+        "description": "What to expect, and the range that held 8 in 10 of the earlier forecasts."
+      },
+      "ExpectedWeek": {
+        "properties": {
+          "expected": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Expected"
+          },
+          "low": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Low"
+          },
+          "high": {
+            "type": "string",
+            "format": "decimal",
+            "title": "High"
+          },
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expected",
+          "low",
+          "high",
+          "start",
+          "end"
+        ],
+        "title": "ExpectedWeek"
+      },
       "FieldCompleteness": {
         "properties": {
           "label": {
@@ -5254,6 +5368,291 @@
           "campaign"
         ],
         "title": "FilterOptions"
+      },
+      "Forecast": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_started",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "title": "State"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/SoldWeek"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "weeks": {
+            "items": {
+              "$ref": "#/components/schemas/ExpectedWeek"
+            },
+            "type": "array",
+            "title": "Weeks"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Expected"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "better": {
+            "type": "boolean",
+            "title": "Better",
+            "default": false
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesGap"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "partial_weeks": {
+            "type": "integer",
+            "title": "Partial Weeks",
+            "default": 0
+          },
+          "test": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "state",
+          "currency",
+          "history",
+          "weeks",
+          "total",
+          "method",
+          "better",
+          "gap",
+          "partial_weeks",
+          "test"
+        ],
+        "title": "Forecast"
+      },
+      "ForecastMethod": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "how": {
+            "type": "string",
+            "title": "How"
+          },
+          "simple": {
+            "type": "boolean",
+            "title": "Simple"
+          },
+          "expects": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expects"
+          },
+          "error": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Error"
+          },
+          "closer": {
+            "type": "integer",
+            "title": "Closer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "how",
+          "simple",
+          "expects",
+          "error",
+          "closer"
+        ],
+        "title": "ForecastMethod"
+      },
+      "ForecastRound": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "expected": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Expected"
+          },
+          "actual": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Actual"
+          },
+          "difference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "expected",
+          "actual",
+          "difference"
+        ],
+        "title": "ForecastRound"
+      },
+      "ForecastTest": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Error"
+          },
+          "simple": {
+            "type": "string",
+            "title": "Simple"
+          },
+          "simple_error": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Simple Error"
+          },
+          "too_low": {
+            "type": "integer",
+            "title": "Too Low"
+          },
+          "too_high": {
+            "type": "integer",
+            "title": "Too High"
+          },
+          "inside": {
+            "type": "integer",
+            "title": "Inside"
+          },
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks"
+          },
+          "rounds": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRound"
+            },
+            "type": "array",
+            "title": "Rounds"
+          },
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastMethod"
+            },
+            "type": "array",
+            "title": "Methods"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "simple",
+          "simple_error",
+          "too_low",
+          "too_high",
+          "inside",
+          "weeks",
+          "rounds",
+          "methods"
+        ],
+        "title": "ForecastTest",
+        "description": "How the methods did on earlier weeks that they had not seen. An error is\nwhat the forecasts were off by, as a share of what was sold."
       },
       "GroupOut": {
         "properties": {
@@ -6763,6 +7162,32 @@
         ],
         "title": "RowErrors"
       },
+      "SalesGap": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "weeks_before": {
+            "type": "integer",
+            "title": "Weeks Before"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "weeks_before"
+        ],
+        "title": "SalesGap",
+        "description": "Weeks without any order. Only the weeks after them are used."
+      },
       "ScoresOut": {
         "properties": {
           "recency": {
@@ -6926,6 +7351,32 @@
           "sheet"
         ],
         "title": "SheetIn"
+      },
+      "SoldWeek": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "revenue"
+        ],
+        "title": "SoldWeek"
       },
       "SourceUpload": {
         "properties": {

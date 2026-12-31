@@ -4,20 +4,15 @@ import { CompanyWorking } from '../../components/analysis'
 import { ErrorBox, Loading } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { FigureStrip } from '../../components/working'
-import type { Schemas } from '../../lib/api'
 import { customers, SEGMENTS } from '../../lib/customers'
 import type { SegmentKey } from '../../lib/customers'
-import { useScope } from '../../lib/scope'
+import { ordersIn, useScope } from '../../lib/scope'
 import { NoSales } from '../overview/no-sales'
 import { CohortsPanel } from './cohorts'
 import { LapsingPanel } from './lapsing'
 import { CustomersPanel } from './list'
 import { SegmentsPanel } from './segments'
 import { Subscriptions } from './subscriptions'
-
-/** Most tables here are about all orders up to a day, not only the chosen period. */
-const ordersOf = ({ start, end }: Schemas['PeriodOut']) =>
-  `/sales?period=custom&from=${start}&to=${end}#orders`
 
 export function Customers() {
   const company = useCompany()
@@ -50,7 +45,8 @@ export function Customers() {
   const chosen = wanted in SEGMENTS ? (wanted as SegmentKey) : undefined
   return (
     <Page title="Customers" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
-      <CompanyWorking orders={ordersOf}>
+      {/* Most tables here are about all orders up to a day, not only the chosen period. */}
+      <CompanyWorking orders={ordersIn}>
         <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
           <FigureStrip figures={summary.data.figures} />
         </div>

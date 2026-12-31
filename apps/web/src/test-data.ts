@@ -236,6 +236,67 @@ export const reviews: Schemas['ReviewThemes'] = {
   ],
 }
 
+/** Weeks from Monday 1 September 2025, `from` weeks later. */
+const weeks = (from: number, number: number) =>
+  Array.from({ length: number }, (_, index) => {
+    const monday = Date.UTC(2025, 8, 1 + 7 * (from + index))
+    const day = (at: number) => new Date(at).toISOString().slice(0, 10)
+    return { start: day(monday), end: day(monday + 6 * 86_400_000) }
+  })
+
+export const forecast: Schemas['Forecast'] = {
+  ...origin,
+  provenance: { ...revenue.provenance, records_used: 30, record_name: 'full weeks of sales' },
+  state: 'ready',
+  currency: 'INR',
+  history: weeks(0, 30).map((week, index) => ({ ...week, revenue: `${100_000 + index}.5` })),
+  weeks: weeks(30, 5).map((week, index) => ({
+    ...week,
+    expected: `${102_469 + 1000 * index}.13`,
+    low: `${90_123 - 1000 * index}`,
+    high: `${114_815 + 2000 * index}`,
+  })),
+  total: { expected: '522345.67', low: '449999.99', high: '594691.34' },
+  method: 'smoothing',
+  better: true,
+  gap: null,
+  partial_weeks: 1,
+  test: {
+    error: '0.082',
+    simple: 'average',
+    simple_error: '0.121',
+    too_low: 1,
+    too_high: 2,
+    inside: 41,
+    weeks: 50,
+    rounds: [
+      { ...weeks(15, 1)[0]!, expected: '505000', actual: '500000', difference: '0.01' },
+      { ...weeks(16, 1)[0]!, expected: '450000', actual: '500000', difference: '-0.1' },
+      { ...weeks(17, 1)[0]!, expected: '450000', actual: '0', difference: null },
+    ],
+    methods: [
+      {
+        key: 'smoothing',
+        name: 'Exponential smoothing',
+        how: 'Follows the level and the trend.',
+        simple: false,
+        expects: '522345.67',
+        error: '0.082',
+        closer: 3,
+      },
+      {
+        key: 'average',
+        name: 'Average of the last 8 weeks',
+        how: 'The same amount for every week.',
+        simple: true,
+        expects: null,
+        error: '0.121',
+        closer: 0,
+      },
+    ],
+  },
+}
+
 const replies = {
   '/me': (company: Company): Schemas['Me'] => ({
     id: 'person',
@@ -361,6 +422,8 @@ const replies = {
     ],
   }),
   '/analyses/reviews': (): Schemas['ReviewThemes'] => reviews,
+  '/analyses/forecast': (): Schemas['Forecast'] => forecast,
+  '/analyses/forecast/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/analyses/churn_risk/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/analyses/review_themes/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/metrics/attention': (): Schemas['AttentionItem'][] => [],

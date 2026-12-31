@@ -1,4 +1,4 @@
-"""Pairs, churn risk and review themes over HTTP. No calculation happens here."""
+"""Pairs, churn risk, review themes and the forecast over HTTP. No calculation happens here."""
 
 import uuid
 from datetime import UTC, date, datetime
@@ -15,8 +15,15 @@ from app.core.models import AnalysisRun, Product
 from app.core.numbers import ExactDecimal
 from app.metrics import pairs as pair_metrics
 from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, SourceUpload
+from app.metrics.period import Period
 from app.metrics.routes import InDates, period_out
-from app.metrics.sales import line_sources, source_uploads
+from app.metrics.sales import (
+    SalesFilter,
+    data_range,
+    line_sources,
+    other_currencies,
+    source_uploads,
+)
 from app.organisations.context import Analyst, OrgContext, Viewer
 
 router = APIRouter(prefix="/organisations/{organisation_id}/analyses", tags=["analyses"])
@@ -114,6 +121,83 @@ class ReviewThemes(Analysis):
     products: list[ReviewedProduct] = Field(default_factory=list)
 
 
+class SoldWeek(BaseModel):
+    start: date
+    end: date
+    revenue: ExactDecimal
+
+
+class Expected(BaseModel):
+    """What to expect, and the range that held 8 in 10 of the earlier forecasts."""
+
+    expected: ExactDecimal
+    low: ExactDecimal
+    high: ExactDecimal
+
+
+class ExpectedWeek(Expected):
+    start: date
+    end: date
+
+
+class SalesGap(BaseModel):
+    """Weeks without any order. Only the weeks after them are used."""
+
+    start: date
+    end: date
+    weeks_before: int
+
+
+class ForecastRound(BaseModel):
+    start: date
+    end: date
+    expected: ExactDecimal
+    actual: ExactDecimal
+    difference: ExactDecimal | None
+    """How far off it was, as a share of what was sold. Below zero is too low."""
+
+
+class ForecastMethod(BaseModel):
+    key: str
+    name: str
+    how: str
+    simple: bool
+    expects: ExactDecimal | None
+    """Its total for the coming weeks. None when it cannot be used on the latest."""
+    error: ExactDecimal
+    closer: int
+    """Rounds in which it was closer than the best simple rule."""
+
+
+class ForecastTest(BaseModel):
+    """How the methods did on earlier weeks that they had not seen. An error is
+    what the forecasts were off by, as a share of what was sold."""
+
+    error: ExactDecimal
+    simple: str
+    simple_error: ExactDecimal
+    too_low: int
+    too_high: int
+    inside: int
+    weeks: int
+    rounds: list[ForecastRound]
+    methods: list[ForecastMethod]
+
+
+class Forecast(Analysis):
+    state: State
+    currency: str
+    history: list[SoldWeek] = Field(default_factory=list)
+    weeks: list[ExpectedWeek] = Field(default_factory=list)
+    total: Expected | None = None
+    method: str | None = None
+    better: bool = False
+    """Whether the method was better than every simple rule."""
+    gap: SalesGap | None = None
+    partial_weeks: int = 0
+    test: ForecastTest | None = None
+
+
 class Started(BaseModel):
     state: State
 
@@ -173,6 +257,12 @@ _THEMES = (
     "Words and pairs of words that are more common in unhappy reviews than in the others, or in "
     "happy ones. A rating decides whether a review is happy. Without a rating it is estimated "
     "from English words that show an opinion. Texts in other languages are not judged."
+)
+_FORECAST = (
+    "Revenue expected in each of the coming weeks, Monday to Sunday. Several methods were tested "
+    "on earlier weeks, each time with only the weeks before them. A method replaces a simple rule "
+    "only when it was closer in at least 9 of 10 tests and saved at least a tenth of the error. "
+    "The range is as wide as 8 in 10 of the errors in those tests."
 )
 _STATES = {
     "not_started": "This has not been worked out for your current data yet.",
@@ -284,6 +374,39 @@ def read_reviews(context: Viewer) -> ReviewThemes:
             ReviewedProduct(**item, name=names.get(item["product"])) for item in result["products"]
         ],
     )
+
+
+@router.get("/forecast")
+def read_forecast(context: Viewer) -> Forecast:
+    db, organisation = context.db, context.organisation
+    _, result, shared = _latest(
+        context,
+        "forecast",
+        _FORECAST,
+        "full weeks of sales",
+        "Upload your sales to see a forecast.",
+    )
+    if not result:
+        return Forecast(**shared, currency=organisation.currency)
+    provenance: Provenance = shared["provenance"]
+    history, gap = result["history"], result["gap"]
+    provenance.records_used = len(history)
+    if history:
+        provenance.period = PeriodOut(start=history[0]["start"], end=history[-1]["end"])
+    provenance.excluded += other_currencies(
+        db, organisation, Period(date.min, date.max), SalesFilter()
+    )
+    if data_range(db, organisation) is None:
+        shared["reason"] = f"None of your sales is in {organisation.currency}."
+    left_out = {
+        "Weeks that your data covers only in part": result["partial_weeks"],
+        "Weeks before a gap without orders": gap["weeks_before"] if gap else 0,
+    }
+    provenance.excluded += [
+        Exclusion(reason=reason, count=count) for reason, count in left_out.items() if count
+    ]
+    rest = {key: value for key, value in result.items() if key != "reason"}
+    return Forecast(**shared, **rest, currency=organisation.currency)
 
 
 @router.post("/{kind}/start")

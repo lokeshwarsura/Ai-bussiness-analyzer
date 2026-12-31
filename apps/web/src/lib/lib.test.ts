@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { count, days, figure, longDay, money, percent, range } from './format'
+import { count, days, figure, longDay, money, percent, range, roughly } from './format'
 import { keepPeriod, readScope } from './scope'
 import { ticks } from './ticks'
 
@@ -29,6 +29,15 @@ describe('format', () => {
     expect(longDay('2026-03-01')).toBe('1 Mar 2026')
     expect(days('2026-03-01', '2026-03-31')).toBe(31)
     expect(range('2026-03-01', '2026-03-01')).toBe('1 Mar 2026')
+  })
+})
+
+describe('roughly', () => {
+  it('keeps three figures of an estimate, whatever its size', () => {
+    expect(roughly('4201234.56', 'INR')).toBe('₹42,00,000')
+    expect(roughly('812.345', 'USD')).toBe('$812')
+    expect(roughly('-1234.5', 'USD')).toBe('-$1,230')
+    expect(roughly('0', 'INR')).toBe('₹0')
   })
 })
 

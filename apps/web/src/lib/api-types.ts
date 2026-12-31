@@ -718,6 +718,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/analyses/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Forecast */
+        get: operations["read_forecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/analyses/{kind}/start": {
         parameters: {
             query?: never;
@@ -1123,6 +1140,55 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * Expected
+         * @description What to expect, and the range that held 8 in 10 of the earlier forecasts.
+         */
+        Expected: {
+            /**
+             * Expected
+             * Format: decimal
+             */
+            expected: string;
+            /**
+             * Low
+             * Format: decimal
+             */
+            low: string;
+            /**
+             * High
+             * Format: decimal
+             */
+            high: string;
+        };
+        /** ExpectedWeek */
+        ExpectedWeek: {
+            /**
+             * Expected
+             * Format: decimal
+             */
+            expected: string;
+            /**
+             * Low
+             * Format: decimal
+             */
+            low: string;
+            /**
+             * High
+             * Format: decimal
+             */
+            high: string;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+        };
         /** FieldCompleteness */
         FieldCompleteness: {
             /** Label */
@@ -1181,6 +1247,116 @@ export interface components {
             channel: (string | null)[];
             /** Campaign */
             campaign: (string | null)[];
+        };
+        /** Forecast */
+        Forecast: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+            /** Currency */
+            currency: string;
+            /** History */
+            history: components["schemas"]["SoldWeek"][];
+            /** Weeks */
+            weeks: components["schemas"]["ExpectedWeek"][];
+            total: components["schemas"]["Expected"] | null;
+            /** Method */
+            method: string | null;
+            /**
+             * Better
+             * @default false
+             */
+            better: boolean;
+            gap: components["schemas"]["SalesGap"] | null;
+            /**
+             * Partial Weeks
+             * @default 0
+             */
+            partial_weeks: number;
+            test: components["schemas"]["ForecastTest"] | null;
+        };
+        /** ForecastMethod */
+        ForecastMethod: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** How */
+            how: string;
+            /** Simple */
+            simple: boolean;
+            /** Expects */
+            expects: string | null;
+            /**
+             * Error
+             * Format: decimal
+             */
+            error: string;
+            /** Closer */
+            closer: number;
+        };
+        /** ForecastRound */
+        ForecastRound: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Expected
+             * Format: decimal
+             */
+            expected: string;
+            /**
+             * Actual
+             * Format: decimal
+             */
+            actual: string;
+            /** Difference */
+            difference: string | null;
+        };
+        /**
+         * ForecastTest
+         * @description How the methods did on earlier weeks that they had not seen. An error is
+         *     what the forecasts were off by, as a share of what was sold.
+         */
+        ForecastTest: {
+            /**
+             * Error
+             * Format: decimal
+             */
+            error: string;
+            /** Simple */
+            simple: string;
+            /**
+             * Simple Error
+             * Format: decimal
+             */
+            simple_error: string;
+            /** Too Low */
+            too_low: number;
+            /** Too High */
+            too_high: number;
+            /** Inside */
+            inside: number;
+            /** Weeks */
+            weeks: number;
+            /** Rounds */
+            rounds: components["schemas"]["ForecastRound"][];
+            /** Methods */
+            methods: components["schemas"]["ForecastMethod"][];
         };
         /** GroupOut */
         GroupOut: {
@@ -1756,6 +1932,24 @@ export interface components {
             /** Items */
             items: components["schemas"]["RowErrorOut"][];
         };
+        /**
+         * SalesGap
+         * @description Weeks without any order. Only the weeks after them are used.
+         */
+        SalesGap: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Weeks Before */
+            weeks_before: number;
+        };
         /** ScoresOut */
         ScoresOut: {
             /** Recency */
@@ -1810,6 +2004,24 @@ export interface components {
         SheetIn: {
             /** Sheet */
             sheet: string;
+        };
+        /** SoldWeek */
+        SoldWeek: {
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
         };
         /** SourceUpload */
         SourceUpload: {
@@ -3493,12 +3705,43 @@ export interface operations {
             };
         };
     };
+    read_forecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     start_analysis: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                kind: "churn_risk" | "review_themes";
+                kind: "churn_risk" | "review_themes" | "forecast";
                 organisation_id: string;
             };
             cookie?: never;

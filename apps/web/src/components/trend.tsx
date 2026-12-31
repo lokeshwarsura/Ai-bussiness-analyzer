@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Schemas } from '../lib/api'
@@ -16,6 +16,7 @@ import {
 import { metrics } from '../lib/metrics'
 import type { MetricQuery } from '../lib/scope'
 import { ticks } from '../lib/ticks'
+import { useWidth } from '../lib/width'
 import { Button, ErrorBox, Loading } from './basics'
 
 type OverTime = Schemas['OverTime']
@@ -30,19 +31,6 @@ function name(bucket: Bucket, grain: Grain) {
   if (grain === 'day') return longDay(bucket.start)
   if (grain === 'month' && !bucket.partial) return monthYear(bucket.start)
   return range(bucket.start, bucket.end)
-}
-
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new ResizeObserver(([entry]) => setWidth(entry!.contentRect.width))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, width] as const
 }
 
 export function TrendPanel({ company, query }: { company: string; query: MetricQuery }) {

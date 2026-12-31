@@ -39,6 +39,27 @@ def churn(person, company, **params):
     return person.get(f"/organisations/{company}/analyses/churn-risk", **params)
 
 
+MONDAY = date(2025, 1, 6)
+
+
+def weekly_sales(count, skip=(), extra=()):
+    """An order every Monday and every Sunday, so every week is a full one."""
+    return sales_csv(
+        *(
+            f"O{week}-{day},1,TEA,{MONDAY + timedelta(weeks=week, days=day)},1,"
+            f"{900 + 37 * week % 200}.{10 + day}"
+            for week in range(count)
+            for day in (0, 6)
+            if week not in skip
+        ),
+        *extra,
+    )
+
+
+def forecast(person, company, status=200):
+    return person.get(f"/organisations/{company}/analyses/forecast", status)
+
+
 def confirm(person, company, dataset, content):
     """Up to the point where the import is stored but its analysis still waits."""
     checked = person.check(company, person.upload(company, dataset, content))
@@ -54,6 +75,9 @@ def test_no_data_says_what_to_upload(asha, shop):
     assert (found["state"], found["needs_upload"]) == ("no_data", "reviews")
     found = churn(asha, shop)
     assert (found["state"], found["needs_upload"]) == ("no_data", "subscriptions")
+    found = forecast(asha, shop)
+    assert (found["state"], found["needs_upload"]) == ("no_data", "sales")
+    assert found["reason"] == "Upload your sales to see a forecast."
     asha.send("POST", f"/organisations/{shop}/analyses/churn_risk/start", 409)
 
 
@@ -217,3 +241,107 @@ def test_a_mistyped_year_is_an_answer_and_not_a_crash(start, end, asha, shop):
         found = asha.request("GET", f"/organisations/{shop}/{path}", params=dates)
         assert found.status_code == 422, path
         assert "1970" in found.json()["detail"]
+
+
+def test_a_forecast_from_the_figures_on_sales(asha, ben, shop):
+    asha.add_member(shop, ben, "viewer")
+    confirm(asha, shop, "sales", weekly_sales(28))
+    waiting = forecast(asha, shop)
+    assert (waiting["state"], waiting["history"], waiting["weeks"]) == ("waiting", [], [])
+    run_all()
+    found = forecast(ben, shop)
+    assert (found["state"], found["reason"], found["currency"]) == ("ready", None, "INR")
+    on_sales = asha.get(f"/organisations/{shop}/metrics/over-time", preset="all")
+    assert on_sales["grain"] == "week"
+    assert found["history"] == [
+        {key: bucket[key] for key in ("start", "end", "revenue")} for bucket in on_sales["buckets"]
+    ]
+    assert len(found["weeks"]) == 4
+    assert found["weeks"][0]["start"] == (MONDAY + timedelta(weeks=28)).isoformat()
+    assert len(found["test"]["rounds"]) == 10
+    assert {item["key"] for item in found["test"]["methods"]} >= {"last_week", "average"}
+    source = found["provenance"]
+    assert (source["records_used"], source["record_name"]) == (28, "full weeks of sales")
+    last = MONDAY + timedelta(weeks=28, days=-1)
+    assert source["period"] == {"start": MONDAY.isoformat(), "end": last.isoformat()}
+    assert [upload["filename"] for upload in source["uploads"]] == ["file.csv"]
+    assert source["excluded"] == []
+
+
+def test_what_a_forecast_leaves_out(asha, shop):
+    """The 13th week of a year is missing, and three more, and the last is not over."""
+    tuesday = MONDAY + timedelta(weeks=50, days=1)
+    content = weekly_sales(50, skip=range(12, 16), extra=[f"LAST,1,TEA,{tuesday},1,5"])
+    asha.import_file(shop, "sales", content)
+    dollars = sales_csv(f"D1,1,TEA,{MONDAY},1,70", f"D2,1,TEA,{MONDAY},1,80")
+    asha.import_file(shop, "sales", dollars, currency="USD")
+    found = forecast(asha, shop)
+    assert (len(found["history"]), found["partial_weeks"]) == (34, 1)
+    assert found["gap"] == {
+        "start": (MONDAY + timedelta(weeks=12)).isoformat(),
+        "end": (MONDAY + timedelta(weeks=16, days=-1)).isoformat(),
+        "weeks_before": 12,
+    }
+    left_out = {item["reason"]: item["count"] for item in found["provenance"]["excluded"]}
+    assert left_out == {
+        "Order lines in a currency other than INR": 2,
+        "Weeks that your data covers only in part": 1,
+        "Weeks before a gap without orders": 12,
+    }
+
+
+def shop_days(first, last, closed):
+    days = (first + timedelta(days=n) for n in range((last - first).days + 1))
+    return sales_csv(*(f"O{day},1,TEA,{day},1,900" for day in days if day.weekday() not in closed))
+
+
+def test_a_shop_that_is_closed_on_sundays_has_full_weeks(asha, shop):
+    """Its data ends on a Saturday, and that week is over."""
+    saturday = MONDAY + timedelta(weeks=26, days=-2)
+    asha.import_file(shop, "sales", shop_days(MONDAY, saturday, closed={6}))
+    found = forecast(asha, shop)
+    assert (len(found["history"]), found["partial_weeks"], found["reason"]) == (26, 0, None)
+    assert found["weeks"][0]["start"] == (MONDAY + timedelta(weeks=26)).isoformat()
+
+
+def test_a_shop_that_is_closed_on_mondays_has_full_weeks(asha, shop):
+    sunday = MONDAY + timedelta(weeks=26, days=-1)
+    asha.import_file(shop, "sales", shop_days(MONDAY, sunday, closed={0}))
+    found = forecast(asha, shop)
+    assert (len(found["history"]), found["partial_weeks"]) == (26, 0)
+    assert found["history"][0]["start"] == MONDAY.isoformat()
+
+
+def test_a_week_is_not_full_while_a_selling_day_is_missing(asha, shop):
+    friday = MONDAY + timedelta(weeks=26, days=-3)
+    asha.import_file(shop, "sales", shop_days(MONDAY, friday, closed={6}))
+    found = forecast(asha, shop)
+    assert (len(found["history"]), found["partial_weeks"]) == (25, 1)
+
+
+def test_a_forecast_when_all_sales_are_in_another_currency(asha, shop):
+    asha.import_file(shop, "sales", weekly_sales(30), currency="USD")
+    found = forecast(asha, shop)
+    assert found["reason"] == "None of your sales is in INR."
+    assert found["provenance"]["excluded"] == [
+        {"reason": "Order lines in a currency other than INR", "count": 60}
+    ]
+
+
+def test_too_few_weeks_for_a_forecast(asha, shop):
+    asha.import_file(shop, "sales", weekly_sales(25))
+    found = forecast(asha, shop)
+    assert found["state"] == "ready"
+    assert found["reason"] == "A forecast needs 26 full weeks of sales in a row. Yours have 25."
+    assert (found["weeks"], found["total"], found["test"]) == ([], None, None)
+    assert len(found["history"]) == 25
+
+
+def test_a_forecast_never_outlives_its_sales(asha, shop):
+    asha.import_file(shop, "sales", weekly_sales(26))
+    more = asha.import_file(shop, "sales", weekly_sales(30))
+    assert len(forecast(asha, shop)["history"]) == 30
+    asha.undo(shop, more)
+    assert forecast(asha, shop)["state"] == "waiting"
+    run_all()
+    assert len(forecast(asha, shop)["history"]) == 26

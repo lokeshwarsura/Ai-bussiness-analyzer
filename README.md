@@ -2,7 +2,7 @@
 
 Shows a company its sales figures, and lets an owner or manager trace every number back to the files and rows it came from.
 
-Phases 0 to 4 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers and Products screens. Forecasts, marketing, reports and the assistant are not. The plan for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md) lists how segments, usual gaps, churn risk and review themes are worked out. See [Before real companies use it](#before-real-companies-use-it).
+Phases 0 to 5 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers, Products and Forecast screens. Marketing, reports and the assistant are not. The plans for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md) and [phase 5](docs/superpowers/plans/2026-12-31-phase-5-forecast.md) list how segments, usual gaps, churn risk, review themes and the forecast are worked out. See [Before real companies use it](#before-real-companies-use-it).
 
 ## Start it
 

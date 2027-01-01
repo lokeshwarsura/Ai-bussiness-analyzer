@@ -301,6 +301,7 @@ export const salesFile: Schemas['DatasetOut'] = {
   ],
   one_of: [['amount', 'unit_price']],
   order_fields: null,
+  sale_fields: null,
   uses_currency: true,
 }
 
@@ -314,6 +315,7 @@ export const customerFile: Schemas['DatasetOut'] = {
   ],
   one_of: [],
   order_fields: null,
+  sale_fields: null,
   uses_currency: false,
 }
 

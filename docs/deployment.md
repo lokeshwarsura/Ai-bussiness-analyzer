@@ -63,7 +63,11 @@ Set these on Render as environment variables. Never write the values into the re
 
 **Going back:** choose the earlier deployment on Render and "Rollback". Database changes stay, which is why they must fit both versions.
 
-One change does not fit once it is used: migration `0010`, orders without products. The versions before it cannot read such an order. To go back past it when companies have already uploaded some:
+Two changes do not fit once they are used.
+
+**Sales without order numbers** (added after phase 9A, no migration). The versions before it cannot open an upload that was answered with "One sale, no order number". The stored sales themselves stay readable. Before the rollback, run this as the owner: `update upload set answers = answers - 'row_is' where answers->>'row_is' = 'sale'`.
+
+**Orders without products** (migration `0010`). The versions before it cannot read such an order. To go back past it when companies have already uploaded some:
 
 1. See how many there are, as the owner: `select organisation_id, count(*) from order_line where quantity is null and is_current group by 1`. With none, only the rollback is needed.
 2. Make a backup. In `apps/api`, still with the newer code and with `OWNER_DATABASE_URL` set, run `python -m alembic downgrade 0009`. **This deletes these orders**, and the revenue of those companies falls by them.

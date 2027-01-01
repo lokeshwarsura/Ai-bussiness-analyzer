@@ -249,7 +249,7 @@ function Warnings({ upload }: { upload: UploadDetail }) {
   if (upload.warnings.length === 0) return null
   return (
     <div className="notice notice-warn">
-      <ul>
+      <ul className="notice-text bullets">
         {upload.warnings.map((warning) => (
           <li key={warning}>{warning}</li>
         ))}

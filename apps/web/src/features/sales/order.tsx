@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page } from '../../components/page'
-import { count, longDay, money } from '../../lib/format'
+import { count, longDay, money, orderTitle } from '../../lib/format'
 import type { Schemas } from '../../lib/api'
 import { metrics } from '../../lib/metrics'
 
@@ -25,14 +25,14 @@ export function OrderPage() {
 
   if (order.isPending) {
     return (
-      <Page title={`Order ${id}`} aside={back}>
+      <Page title={orderTitle(id)} aside={back}>
         <Loading />
       </Page>
     )
   }
   if (order.isError) {
     return (
-      <Page title={`Order ${id}`} aside={back}>
+      <Page title={orderTitle(id)} aside={back}>
         <ErrorBox error={order.error} retry={() => void order.refetch()} />
       </Page>
     )
@@ -54,7 +54,7 @@ export function OrderPage() {
   ] as const
   const left = data.lines.filter((line) => !line.counts).length
   return (
-    <Page title={`Order ${data.order_id}`} aside={back}>
+    <Page title={orderTitle(data.order_id)} aside={back}>
       <dl className="panel facts">
         {facts.map(([label, value]) => (
           <div key={label}>

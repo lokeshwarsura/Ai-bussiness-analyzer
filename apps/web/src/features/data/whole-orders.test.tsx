@@ -19,6 +19,7 @@ const sales: Schemas['DatasetOut'] = {
   ],
   one_of: [['amount']],
   order_fields: [field('order_id', 'Order ID', true), field('amount', 'Order amount', true)],
+  sale_fields: [field('product', 'Product ID', true), field('amount', 'Line amount', true)],
 }
 const QUESTION = 'What is one row of this file?'
 
@@ -88,7 +89,7 @@ it('says what it took over from the last import', async () => {
 })
 
 it('does not ask about a file of another kind', async () => {
-  const customers = { ...sales, key: 'customers', order_fields: null }
+  const customers = { ...sales, key: 'customers', order_fields: null, sale_fields: null }
   openApp(shop, '/data/uploads/file-1', {
     '/datasets': () => json([customers]),
     '/uploads/file-1': () => json({ ...upload, status: 'draft', dataset: 'customers' }),

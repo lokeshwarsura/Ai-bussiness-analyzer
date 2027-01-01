@@ -67,6 +67,8 @@ class DatasetOut(BaseModel):
     one_of: list[list[str]]
     order_fields: list[FieldOut] | None
     """The fields of a file with one row for each order. Empty where that cannot be."""
+    sale_fields: list[FieldOut] | None
+    """The same for a file with one row for each sale, without order numbers."""
     uses_currency: bool
 
 
@@ -256,6 +258,7 @@ def list_datasets() -> list[DatasetOut]:
             fields=_fields(item),
             one_of=[list(group) for group in item.one_of],
             order_fields=_fields(item.by_order) if item.by_order else None,
+            sale_fields=_fields(item.by_sale) if item.by_sale else None,
             uses_currency=any(f.kind == "money" for f in item.fields),
         )
         for item in DATASETS.values()

@@ -46,11 +46,33 @@ function sorted(upload: UploadDetail, { fields, one_of }: Fields) {
   }
 }
 
-/** A file that shows one of these has a row for each line of an order. A quantity
+type RowIs = NonNullable<Answers['row_is']>
+
+/** What the columns say about a row, if they do. With a product it is a line of an
+ * order, or a sale of its own when no column can be the order number. A quantity
  * does not tell: it can be how many items the whole order has. */
-const OF_A_LINE = ['line_number', 'product']
-const showsLines = ({ mapping, unclear }: UploadDetail) =>
-  OF_A_LINE.some((key) => key in mapping || key in unclear)
+function rowShown({ mapping, unclear }: UploadDetail): RowIs | undefined {
+  const shows = (key: string) => key in mapping || key in unclear
+  if (shows('line_number')) return 'line'
+  if (shows('product')) return shows('order_id') ? 'line' : 'sale'
+}
+
+const ROW_HINTS: Record<RowIs, string> = {
+  line: 'A line has one product and its quantity. An order can have several lines.',
+  order: 'Quantities, profit and product figures will leave these orders out.',
+  sale:
+    'Each row counts as one order. If a column holds order numbers, choose “One line of an order”.',
+}
+
+/** The fields that a file has when its rows are this. Until the person says it,
+ * only those that every kind has. */
+function fieldsOf(dataset: Dataset, row_is: Answers['row_is']): Fields {
+  const { order_fields, sale_fields } = dataset
+  if (!order_fields || row_is === 'line') return dataset
+  const fields = (row_is === 'sale' && sale_fields) || order_fields
+  const has = (key: string) => fields.some((field) => field.key === key)
+  return { fields, one_of: dataset.one_of.filter((keys) => keys.every(has)) }
+}
 
 /** Which column holds what. Starts from what the app found; the person decides. */
 export function Matching(props: Props) {
@@ -62,17 +84,13 @@ export function Matching(props: Props) {
   const [answers, setAnswers] = useState<Answers>({
     ...upload.answers,
     ...(dataset.order_fields && {
-      row_is: upload.answers.row_is ?? (showsLines(upload) ? 'line' : undefined),
+      row_is: upload.answers.row_is ?? rowShown(upload),
     }),
     date_format: upload.date_format as Answers['date_format'],
     decimal_mark: upload.decimal_mark as Answers['decimal_mark'],
   })
   const [questions, setQuestions] = useState(upload.questions)
-  // Until the person says what a row is, only what both kinds of file have.
-  const shown: Fields =
-    dataset.order_fields && answers.row_is !== 'line'
-      ? { fields: dataset.order_fields, one_of: [] }
-      : dataset
+  const shown = fieldsOf(dataset, answers.row_is)
   const used = Object.fromEntries(
     Object.entries(mapping).filter(([key]) => shown.fields.some((field) => field.key === key)),
   )
@@ -162,11 +180,7 @@ export function Matching(props: Props) {
           {dataset.order_fields && (
             <Field
               label="What is one row of this file?"
-              hint={
-                answers.row_is === 'order'
-                  ? 'Quantities, profit and product figures will leave these orders out.'
-                  : 'A line has one product and its quantity. An order can have several lines.'
-              }
+              hint={ROW_HINTS[answers.row_is ?? 'line']}
             >
               {(field) => (
                 <select
@@ -180,6 +194,7 @@ export function Matching(props: Props) {
                   <option value="">Choose</option>
                   <option value="line">One line of an order</option>
                   <option value="order">One whole order</option>
+                  <option value="sale">One sale, no order number</option>
                 </select>
               )}
             </Field>

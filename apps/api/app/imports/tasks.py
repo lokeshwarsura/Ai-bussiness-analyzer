@@ -18,7 +18,7 @@ from app.core.models import CustomerOrder, OrderLine, Organisation, Upload, Uplo
 from app.core.numbers import plain
 from app.imports import store
 from app.imports.datasets import DATASETS, SALES, mapping_problems
-from app.imports.doubts import Answers, find_warnings
+from app.imports.doubts import Answers, find_misfits, find_warnings
 from app.imports.reader import FileProblem, read_table
 from app.imports.validate import EXACT, Checked, Options, check
 
@@ -78,10 +78,11 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
     upload.valid_count = len(checked.rows)
     upload.rejected_count = checked.rejected_count
     dataset = DATASETS[upload.dataset].read_as(upload.answers.get("row_is"))
-    upload.preview = {
-        "items": _preview(session, upload, checked),
-        "warnings": find_warnings(dataset, checked.columns, upload.mapping, upload.currency),
-    }
+    warnings = find_warnings(dataset, checked.columns, upload.mapping, upload.currency)
+    if upload.dataset == SALES.key:
+        warnings += find_misfits(checked.rows, upload.mapping)
+        warnings += store.find_overlap(session, upload.organisation_id, checked.records)
+    upload.preview = {"items": _preview(session, upload, checked), "warnings": warnings}
     upload.status = "ready"
     kept = checked.errors[: get_settings().max_stored_errors]
     if kept:

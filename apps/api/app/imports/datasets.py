@@ -41,10 +41,12 @@ class Dataset:
     telling: tuple[str, ...] = ()
     # The same for a file with one row for each order, where that can be.
     by_order: Self | None = None
+    # And for a file with one row for each sale, without order numbers.
+    by_sale: Self | None = None
 
     def read_as(self, row_is: str | None) -> Self:
         """The columns that count once a person said what one row is."""
-        return self.by_order if self.by_order and row_is == "order" else self
+        return {"order": self.by_order, "sale": self.by_sale}.get(row_is) or self
 
     def field(self, key: str) -> Field:
         return next(item for item in self.fields if item.key == key)
@@ -59,7 +61,7 @@ _PLACES = {
 _LINES = Dataset(
     key="sales",
     label="Sales",
-    description="One row for each line of an order, or one row for each order.",
+    description="One row for each line of an order, for each order, or for each sale.",
     unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
     one_of=(("line_number", "product"), ("amount", "unit_price")),
     telling=("order_id",),
@@ -69,6 +71,8 @@ _LINES = Dataset(
             "Order ID",
             "ref",
             True,
+            help="The number of the order or invoice. If the file has none, say above that each "
+            "row is one sale.",
             also_called=(
                 "order",
                 "order number",
@@ -551,8 +555,28 @@ def _of_an_order(field: Field) -> Field:
     return replace(field, help=field.help.replace("on the line", "on the order"))
 
 
+# What an order is called that has no number. It reads well after the word "Order".
+WITHOUT_NUMBER = "without number "
+
+
+def _of_a_sale(field: Field) -> Field:
+    help_text = field.help
+    for old, new in (("no line amount", "no amount"), ("the line", "the sale")):
+        help_text = help_text.replace(old, new)
+    return replace(field, label=field.label.replace("Line amount", "Sale amount"), help=help_text)
+
+
 SALES = replace(
     _LINES,
+    by_sale=replace(
+        _LINES,
+        one_of=tuple(group for group in _LINES.one_of if "product" not in group),
+        fields=tuple(
+            replace(_of_a_sale(item), required=item.required or item.key == "product")
+            for item in _LINES.fields
+            if item.key not in ("order_id", "line_number")
+        ),
+    ),
     by_order=replace(
         _LINES,
         one_of=(("amount",),),
@@ -711,8 +735,8 @@ def mapping_problems(
             problems.append(f"{label} has a column and a value for the whole file. Choose one.")
     for key, header in mapping.items():
         if key not in known and key in labels_of_all:
-            label = labels_of_all[key]
-            problems.append(f"A file with one row for each order has no {label}. Leave it empty.")
+            kind = "without order numbers" if row_is == "sale" else "with one row for each order"
+            problems.append(f"A file {kind} has no {labels_of_all[key]}. Leave it empty.")
         elif key not in known:
             problems.append(f"{dataset.label} has no field called {key}.")
         elif header not in headers:
@@ -726,4 +750,9 @@ def mapping_problems(
             problems.append(f"Choose the column for {labels}.")
     repeated = {header for header in mapping.values() if list(mapping.values()).count(header) > 1}
     problems.extend(f"The column {header} is used twice." for header in sorted(repeated))
+    if "order_id" in known and mapping.get("order_id") in {None, *repeated}:
+        problems.append(
+            "If the file has no order numbers, choose “One sale, no order number” as what "
+            "one row is."
+        )
     return problems

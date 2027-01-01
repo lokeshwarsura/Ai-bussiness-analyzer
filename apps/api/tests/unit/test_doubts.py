@@ -8,7 +8,7 @@ import pytest
 
 from app.core.models import CustomerOrder, OrderLine
 from app.imports.datasets import DATASETS, SALES, mapping_problems, suggest_mapping
-from app.imports.doubts import Answers, find_warnings
+from app.imports.doubts import Answers, find_misfits, find_warnings
 from app.imports.parsing import CellError, as_currency
 from app.imports.reader import FileProblem, read_table
 from app.imports.validate import Checked, Options, check
@@ -364,3 +364,118 @@ def test_purchases_are_not_sales():
         "The column Supplier suggests that this file lists what you bought, not what you sold."
     ]
     assert warnings("sales", f"{BASE},Amount,Vendor") == []  # Shopify's word for a brand
+
+
+# --- One row for each sale, without order numbers -------------------------------
+
+SALE = "Date,SKU,Qty"
+
+
+def test_a_question_names_the_sale_when_there_is_no_order_number():
+    found = run(f"{SALE},Amount,Discount", "2026-02-03,TEA,12,5200.55,0.09", row_is="sale")
+    [question] = found.questions
+    assert question["prompt"] == (
+        "The sale of TEA on 3 Feb 2026 was for 5,200.55, and Discount says 0.09. What is that?"
+    )
+    found = run(f"{SALE},Rate,Cost", "2026-02-03,TEA,3,100,180", row_is="sale")
+    assert found.questions[0]["prompt"].startswith(
+        "The sale of TEA on 3 Feb 2026 has 3 units, and Cost says 180."
+    )
+
+
+def test_a_question_about_a_sale_with_a_date_that_cannot_be_read():
+    rows = ("someday,TEA,12,5200.55,0.09", "2026-02-03,CUP,1,20,0.1")
+    found = run(f"{SALE},Amount,Discount", *rows, row_is="sale")
+    assert found.questions[0]["prompt"].startswith("One sale was for 5,200.55")
+
+
+def test_a_sale_does_not_take_the_status_of_another():
+    rows = ("2026-02-03,TEA,1,100,Cancelled", "2026-02-04,TEA,1,200,")
+    answers = {"row_is": "sale", "statuses": {"Cancelled": False, "": True}}
+    found = run(f"{SALE},Amount,Order status", *rows, **answers)
+    assert [line(found, number)["counts"] for number in (0, 1)] == [False, True]
+
+
+def test_a_sale_does_not_take_the_currency_of_another():
+    rows = ("2026-02-03,TEA,1,100,USD", "2026-02-04,TEA,1,200,")
+    found = run(f"{SALE},Amount,Currency", *rows, row_is="sale")
+    assert [order["currency"] for order in found.records[CustomerOrder]] == ["USD", "INR"]
+
+
+def test_the_same_sale_is_known_again_however_its_numbers_are_written():
+    def reference(row: str) -> str:
+        found = run(f"{SALE},Amount", row, row_is="sale")
+        return found.records[CustomerOrder][0]["order_ref"]
+
+    assert reference("2026-02-03,TEA,2,100.50") == reference("2026-02-03,TEA,2.0,100.5")
+    assert reference("2026-02-03,TEA,2,100.50") != reference("2026-02-03,TEA,2,100.51")
+
+
+def test_a_total_at_the_end_is_not_a_sale():
+    rows = ("2026-02-03,TEA,1,100", "2026-02-04,Total,1,100")
+    found = run(f"{SALE},Amount", *rows, row_is="sale")
+    assert len(found.records[CustomerOrder]) == 1
+    assert "adds up others" in found.errors[0].reason
+
+
+# --- Numbers that do not fit together ------------------------------------------
+
+
+def misfits(header: str, *rows: str, **answers) -> list[str]:
+    names = f"{BASE},{header}".split(",")
+    found = run(f"{BASE},{header}", *rows, **answers)
+    assert not found.questions, found.questions
+    return find_misfits(found.rows, suggest_mapping(SALES, names))
+
+
+def test_amounts_that_do_not_fit_the_price_are_named():
+    rows = [f"A{number},2026-02-03,TEA,12,4300.25,4100.56" for number in range(1_000)]
+    assert misfits("Amount,Unit price", *rows, "B,2026-02-03,TEA,2,200,100") == [
+        "In 1,000 of 1,001 rows, Amount does not fit Qty times Unit price. Row 2 says 4,300.25, "
+        "but 12 times 4,100.56 is 49,206.72. Revenue uses Amount, so make sure that it is the "
+        "amount of the whole row."
+    ]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        "2,236,100",  # with tax
+        "2,120,100",  # with a large discount
+        "-2,-200,100",  # a return
+        "0,-50,100",  # a refund with nothing sent back
+        "3,0,100",  # given away
+    ],
+)
+def test_amounts_that_fit_are_not_named(row):
+    assert misfits("Amount,Unit price", f"A1,2026-02-03,TEA,{row}") == []
+
+
+def test_the_discount_explains_a_small_amount():
+    row = "A1,2026-02-03,TEA,2,20,100,180"
+    assert misfits("Amount,Unit price,Discount", row) == []
+
+
+def test_costs_above_the_amounts_are_named():
+    rows = ("A1,2026-02-03,TEA,12,4300.25,3700.46", "A2,2026-02-03,TEA,2,200,150")
+    assert misfits("Amount,Unit cost", *rows, "A3,2026-02-03,TEA,1,200,150") == [
+        "In 2 of 3 rows, the goods cost more than they were sold for, so profit will be too low if "
+        "Unit cost is not the cost of one unit. In row 2, 12 times 3,700.46 is 44,405.52, and the "
+        "sale was 4,300.25. If you are not sure, leave Unit cost empty."
+    ]
+
+
+def test_a_cost_of_the_whole_line_above_the_amount():
+    rows = ("A1,2026-02-03,TEA,2,100,180", "A2,2026-02-03,TEA,2,200,150")
+    assert misfits("Amount,Cost", rows[0], cost_is="line") == [
+        "In 1 of 1 rows, the goods cost more than they were sold for, so profit will be too low if "
+        "Cost is not the cost of the whole row. In row 2, the cost is 180, and the sale was 100. "
+        "If you are not sure, leave Cost empty."
+    ]
+    assert misfits("Amount,Cost", *rows, cost_is="line") == []  # half can be true
+
+
+def test_rows_that_do_not_count_are_not_looked_at():
+    row = "A1,2026-02-03,TEA,2,5000,100,Cancelled"
+    found = misfits("Amount,Unit price,Order status", row, statuses={"Cancelled": False})
+    assert found == []

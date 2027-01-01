@@ -24,6 +24,7 @@ from sklearn.preprocessing import StandardScaler
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
+from app.analytics.levels import LEVELS, level_of
 from app.analytics.minimums import MINIMUMS
 from app.core.models import Organisation, Subscription
 from app.core.numbers import plain
@@ -43,6 +44,8 @@ LONGEST = 365  # the longest wait since a purchase that counts, also for "never"
 # everybody would seem to have stopped buying.
 SALES_LAG = 7
 MIN_PLAN_SHARE = 0.05
+
+BARS = 10  # of the chart that shows how the chances are spread
 
 
 @dataclass(frozen=True)
@@ -308,7 +311,7 @@ def _reasons(
 
 
 def _not_enough(reason: str) -> dict[str, Any]:
-    return {"reason": reason, "test": None, "customers": []}
+    return {"reason": reason, "test": None, "customers": [], "others": []}
 
 
 def _cancelled(history: History, item: Snapshot, day: int) -> np.ndarray:
@@ -375,6 +378,7 @@ def predict(history: History, known: Period) -> dict[str, Any]:
     baseline_error = float(np.mean((average - outcome) ** 2))
     by_luck = float(hypergeom.sf(found - 1, everyone, left, picked))
     useful = error < baseline_error and by_luck < LUCK
+    levels = np.array([level_of(f"{chance:.2f}") for chance in odds])
     result = {
         "reason": None,
         "as_of": known.end.isoformat(),
@@ -388,9 +392,19 @@ def predict(history: History, known: Period) -> dict[str, Any]:
             "found": found,
             "found_at_random": plain((Decimal(picked * left) / everyone).quantize(Decimal("0.1"))),
             "better_than_random": useful,
+            "levels": {
+                level: {
+                    "subscribers": int((levels == level).sum()),
+                    "cancelled": int(outcome[levels == level].sum()),
+                }
+                for level in LEVELS
+            },
         },
         "already_ending": 0,
+        "levels": dict.fromkeys(LEVELS, 0),
+        "spread": [0] * BARS,
         "customers": [],
+        "others": [],
     }
     if not useful:
         return result
@@ -406,9 +420,14 @@ def predict(history: History, known: Period) -> dict[str, Any]:
     ending = ~staying[current.customer]
     result["already_ending"] = int(ending.sum())
     odds[ending] = -1
-    top = np.argsort(-odds, kind="stable")[: min(MAX_LISTED, -(-int((~ending).sum()) // 10))]
+    left = int((~ending).sum())
+    chances = [f"{chance:.2f}" for chance in odds[~ending]]
+    result["levels"] |= Counter(level_of(chance) for chance in chances)
+    bars = Counter(min(BARS - 1, int(Decimal(chance) * BARS)) for chance in chances)
+    result["spread"] = [bars[bar] for bar in range(BARS)]
+    top = np.argsort(-odds, kind="stable")[: min(MAX_LISTED, left)]
     names = names_of(columns)
-    result["customers"] = [
+    listed = [
         {
             "customer_id": history.names[current.customer[at]],
             "chance": f"{odds[at]:.2f}",
@@ -418,4 +437,8 @@ def predict(history: History, known: Period) -> dict[str, Any]:
         }
         for at in top
     ]
+    # The test is about the tenth with the highest chance, so that is the list of
+    # people to talk to. The others are there for whoever wants to look further.
+    tenth = -(-left // 10)
+    result["customers"], result["others"] = listed[:tenth], listed[tenth:]
     return result

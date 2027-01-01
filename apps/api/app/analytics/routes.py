@@ -2,16 +2,17 @@
 
 import uuid
 from datetime import UTC, date, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, literal, select
 
 from app.analytics import runs
+from app.analytics.levels import LEVELS, Level, level_of
 from app.analytics.minimums import MINIMUMS
 from app.analytics.runs import Kind, State
-from app.core.models import AnalysisRun, Product
+from app.core.models import AnalysisRun, Product, Review
 from app.core.numbers import ExactDecimal, ratio
 from app.metrics import pairs as pair_metrics
 from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, SourceUpload
@@ -22,6 +23,7 @@ from app.metrics.sales import (
     UPLOAD_PRODUCTS,
     WITHOUT_PRODUCTS,
     SalesFilter,
+    contains,
     data_range,
     line_sources,
     lines_left_out,
@@ -61,6 +63,23 @@ class RiskTest(BaseModel):
     better_than_random: bool
 
 
+class RiskLevel(BaseModel):
+    """How many subscribers have such a chance now, and what became of those who
+    had it in the test."""
+
+    level: Level
+    at_least: ExactDecimal
+    subscribers: int
+    tested: int
+    cancelled: int
+
+
+class RiskBar(BaseModel):
+    start: ExactDecimal
+    end: ExactDecimal
+    subscribers: int
+
+
 class RiskCustomer(BaseModel):
     customer_id: str
     chance: ExactDecimal
@@ -75,6 +94,10 @@ class ChurnRisk(Analysis):
     horizon_days: int | None = None
     test: RiskTest | None = None
     already_ending: int = 0
+    predicted: int = 0
+    """Subscribers with a chance. Those with an end date already have none."""
+    levels: list[RiskLevel] = Field(default_factory=list)
+    spread: list[RiskBar] = Field(default_factory=list)
     total: int = 0
     customers: list[RiskCustomer] = Field(default_factory=list)
 
@@ -106,6 +129,34 @@ class ReviewedProduct(BaseModel):
     unhappy_share: ExactDecimal | None
 
 
+class ReviewMonth(BaseModel):
+    month: date
+    happy: int
+    mixed: int
+    unhappy: int
+    not_judged: int
+
+
+class ReviewOut(BaseModel):
+    product: str
+    name: str | None
+    text: str
+    cut: bool
+    rating: ExactDecimal | None
+    scale: int | None
+    """What the rating is out of. None when that is not clear."""
+    day: date | None
+    mood: Literal["happy", "mixed", "unhappy"] | None
+    from_words: bool
+    """An estimate from the words, because there is no rating that can be used."""
+
+
+class Reviews(BaseModel):
+    state: State
+    total: int = 0
+    reviews: list[ReviewOut] = Field(default_factory=list)
+
+
 class ReviewThemes(Analysis):
     state: State
     reviews: int = 0
@@ -130,6 +181,7 @@ class ReviewThemes(Analysis):
     reviewed_products: int = 0
     products: list[ReviewedProduct] = Field(default_factory=list)
     """Those with the most unhappy reviews, when there are very many."""
+    months: list[ReviewMonth] = Field(default_factory=list)
 
 
 class SoldWeek(BaseModel):
@@ -324,7 +376,9 @@ def read_churn_risk(
     context: Viewer,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,
     offset: Annotated[int, Query(ge=0)] = 0,
+    level: Level | Literal["all"] | None = None,
 ) -> ChurnRisk:
+    """Without a level, the tenth with the highest chance, which the test is about."""
     _, result, shared = _latest(
         context,
         "churn_risk",
@@ -342,14 +396,37 @@ def read_churn_risk(
         shared["reason"] = (
             "The prediction was not clearly better than picking at random, so nobody is listed."
         )
+    customers = result["customers"]
+    if level:
+        customers = [
+            item
+            for item in [*customers, *result["others"]]
+            if level in ("all", level_of(item["chance"]))
+        ]
+    bars = len(result["spread"])
     return ChurnRisk(
         **shared,
         as_of=result["as_of"],
         horizon_days=result["horizon_days"],
         test=RiskTest(**test),
         already_ending=result["already_ending"],
-        total=len(result["customers"]),
-        customers=result["customers"][offset : offset + limit],
+        predicted=sum(result["spread"]),
+        levels=[
+            RiskLevel(
+                level=name,
+                at_least=least,
+                subscribers=result["levels"][name],
+                tested=test["levels"][name]["subscribers"],
+                cancelled=test["levels"][name]["cancelled"],
+            )
+            for name, least in LEVELS.items()
+        ],
+        spread=[
+            RiskBar(start=ratio(bar, bars), end=ratio(bar + 1, bars), subscribers=number)
+            for bar, number in enumerate(result["spread"])
+        ],
+        total=len(customers),
+        customers=customers[offset : offset + limit],
     )
 
 
@@ -375,19 +452,13 @@ def read_reviews(context: Viewer) -> ReviewThemes:
                 count=result["unclear_ratings"],
             )
         )
-    names = dict(
-        context.db.execute(
-            select(Product.product_ref, Product.name).where(
-                Product.organisation_id == context.organisation.id, Product.is_current
-            )
-        ).all()
-    )
+    names = _product_names(context)
     judged = result["happy"] + result["mixed"] + result["unhappy"]
     shares = {
         f"{mood}_share": ratio(result[mood], judged) if judged else None
         for mood in ("happy", "mixed", "unhappy")
     }
-    elsewhere = ("reason", "products", "first_day", "last_day")
+    elsewhere = ("reason", "products", "first_day", "last_day", "moods", "scales")
     rest = {key: value for key, value in result.items() if key not in elsewhere}
     return ReviewThemes(
         **shared,
@@ -395,6 +466,81 @@ def read_reviews(context: Viewer) -> ReviewThemes:
         **shares,
         products=[
             ReviewedProduct(**item, name=names.get(item["product"])) for item in result["products"]
+        ],
+    )
+
+
+def _product_names(context: OrgContext) -> dict[str, str]:
+    rows = context.db.execute(
+        select(Product.product_ref, Product.name).where(
+            Product.organisation_id == context.organisation.id, Product.is_current
+        )
+    )
+    return dict(rows.all())
+
+
+_MOODS = {"h": "happy", "m": "mixed", "u": "unhappy"}
+_LONGEST_TEXT = 2000
+
+
+@router.get("/reviews/list")
+def read_single_reviews(
+    context: Viewer,
+    mood: Literal["happy", "mixed", "unhappy", "not_judged"] | None = None,
+    product: Annotated[str | None, Query(max_length=200)] = None,
+    search: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Reviews:
+    """The reviews that were counted, the newest first, each with its mood."""
+    db, organisation = context.db, context.organisation
+    state, run = runs.latest(db, organisation.id, "review_themes")
+    result = run.result if run else None
+    if not result or result["reason"]:
+        return Reviews(state=state)
+    # The moods were written down in the order of the rows, one letter for each.
+    # Only a run about exactly these imports gets here, so the rows are the same.
+    place = func.row_number().over(order_by=Review.id).label("place")
+    rows = (
+        select(Review, place)
+        .where(Review.organisation_id == organisation.id, Review.is_current)
+        .subquery()
+    )
+    letters = func.unnest(func.string_to_array(literal(result["moods"]), None))
+    moods = letters.table_valued(
+        "letter", with_ordinality="place", joins_implicitly=True
+    ).render_derived()
+    found = select(rows, moods.c.letter).where(moods.c.place == rows.c.place)
+    if mood:
+        letter = next((key for key, name in _MOODS.items() if name == mood), "-")
+        found = found.where(func.lower(moods.c.letter) == letter)
+    if product is not None:
+        found = found.where(rows.c.product_ref == product)
+    if search:
+        found = found.where(contains(search, rows.c.body))
+    total = db.scalar(select(func.count()).select_from(found.subquery())) or 0
+    page = db.execute(
+        found.order_by(rows.c.review_date.desc().nulls_last(), rows.c.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
+    names = _product_names(context)
+    return Reviews(
+        state=state,
+        total=total,
+        reviews=[
+            ReviewOut(
+                product=row.product_ref,
+                name=names.get(row.product_ref),
+                text=row.body[:_LONGEST_TEXT],
+                cut=len(row.body) > _LONGEST_TEXT,
+                rating=row.rating,
+                scale=result["scales"].get(str(row.upload_id)) if row.rating is not None else None,
+                day=row.review_date,
+                mood=_MOODS.get(row.letter.lower()),
+                from_words=row.letter in _MOODS,
+            )
+            for row in page
         ],
     )
 

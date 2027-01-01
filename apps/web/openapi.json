@@ -1791,6 +1791,27 @@
             }
           },
           {
+            "name": "grain",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "day",
+                    "week",
+                    "month"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Grain"
+            }
+          },
+          {
             "name": "product",
             "in": "query",
             "required": false,
@@ -4547,6 +4568,7 @@
           "analyses"
         ],
         "summary": "Read Churn Risk",
+        "description": "Without a level, the tenth with the highest chance, which the test is about.",
         "operationId": "read_churn_risk",
         "security": [
           {
@@ -4585,6 +4607,31 @@
               "minimum": 0,
               "default": 0,
               "title": "Offset"
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high",
+                    "medium",
+                    "low"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "all",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
             }
           }
         ],
@@ -4643,6 +4690,134 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReviewThemes"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/analyses/reviews/list": {
+      "get": {
+        "tags": [
+          "analyses"
+        ],
+        "summary": "Read Single Reviews",
+        "description": "The reviews that were counted, the newest first, each with its mood.",
+        "operationId": "read_single_reviews",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "mood",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "happy",
+                    "mixed",
+                    "unhappy",
+                    "not_judged"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mood"
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reviews"
                 }
               }
             }
@@ -6290,6 +6465,25 @@
             "title": "Already Ending",
             "default": 0
           },
+          "predicted": {
+            "type": "integer",
+            "title": "Predicted",
+            "default": 0
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/RiskLevel"
+            },
+            "type": "array",
+            "title": "Levels"
+          },
+          "spread": {
+            "items": {
+              "$ref": "#/components/schemas/RiskBar"
+            },
+            "type": "array",
+            "title": "Spread"
+          },
           "total": {
             "type": "integer",
             "title": "Total",
@@ -6313,6 +6507,9 @@
           "horizon_days",
           "test",
           "already_ending",
+          "predicted",
+          "levels",
+          "spread",
           "total",
           "customers"
         ],
@@ -8797,6 +8994,18 @@
             ],
             "title": "Grain"
           },
+          "grains": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ]
+            },
+            "type": "array",
+            "title": "Grains"
+          },
           "buckets": {
             "items": {
               "$ref": "#/components/schemas/BucketOut"
@@ -9511,6 +9720,135 @@
         ],
         "title": "ReportOut"
       },
+      "ReviewMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "format": "date",
+            "title": "Month"
+          },
+          "happy": {
+            "type": "integer",
+            "title": "Happy"
+          },
+          "mixed": {
+            "type": "integer",
+            "title": "Mixed"
+          },
+          "unhappy": {
+            "type": "integer",
+            "title": "Unhappy"
+          },
+          "not_judged": {
+            "type": "integer",
+            "title": "Not Judged"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "happy",
+          "mixed",
+          "unhappy",
+          "not_judged"
+        ],
+        "title": "ReviewMonth"
+      },
+      "ReviewOut": {
+        "properties": {
+          "product": {
+            "type": "string",
+            "title": "Product"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "cut": {
+            "type": "boolean",
+            "title": "Cut"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rating"
+          },
+          "scale": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scale"
+          },
+          "day": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "happy",
+                  "mixed",
+                  "unhappy"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "from_words": {
+            "type": "boolean",
+            "title": "From Words"
+          }
+        },
+        "type": "object",
+        "required": [
+          "product",
+          "name",
+          "text",
+          "cut",
+          "rating",
+          "scale",
+          "day",
+          "mood",
+          "from_words"
+        ],
+        "title": "ReviewOut"
+      },
       "ReviewThemes": {
         "properties": {
           "reason": {
@@ -9671,6 +10009,13 @@
             },
             "type": "array",
             "title": "Products"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewMonth"
+            },
+            "type": "array",
+            "title": "Months"
           }
         },
         "type": "object",
@@ -9696,7 +10041,8 @@
           "unhappy_themes",
           "happy_themes",
           "reviewed_products",
-          "products"
+          "products",
+          "months"
         ],
         "title": "ReviewThemes"
       },
@@ -9766,6 +10112,63 @@
         ],
         "title": "ReviewedProduct"
       },
+      "Reviews": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "no_data",
+              "not_started",
+              "waiting",
+              "failed",
+              "ready"
+            ],
+            "title": "State"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "reviews": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewOut"
+            },
+            "type": "array",
+            "title": "Reviews"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state"
+        ],
+        "title": "Reviews"
+      },
+      "RiskBar": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "decimal",
+            "title": "End"
+          },
+          "subscribers": {
+            "type": "integer",
+            "title": "Subscribers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "subscribers"
+        ],
+        "title": "RiskBar"
+      },
       "RiskCustomer": {
         "properties": {
           "customer_id": {
@@ -9810,6 +10213,46 @@
           "reasons"
         ],
         "title": "RiskCustomer"
+      },
+      "RiskLevel": {
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Level"
+          },
+          "at_least": {
+            "type": "string",
+            "format": "decimal",
+            "title": "At Least"
+          },
+          "subscribers": {
+            "type": "integer",
+            "title": "Subscribers"
+          },
+          "tested": {
+            "type": "integer",
+            "title": "Tested"
+          },
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "level",
+          "at_least",
+          "subscribers",
+          "tested",
+          "cancelled"
+        ],
+        "title": "RiskLevel",
+        "description": "How many subscribers have such a chance now, and what became of those who\nhad it in the test."
       },
       "RiskOut": {
         "properties": {

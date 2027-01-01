@@ -31,8 +31,8 @@ class _Analysis:
 
 
 ANALYSES: dict[Kind, _Analysis] = {
-    "churn_risk": _Analysis(needs="subscriptions", also_uses=("sales",)),
-    "review_themes": _Analysis(needs="reviews", version=3),
+    "churn_risk": _Analysis(needs="subscriptions", also_uses=("sales",), version=2),
+    "review_themes": _Analysis(needs="reviews", version=4),
     "forecast": _Analysis(needs="sales"),
 }
 

@@ -294,6 +294,9 @@ function Recognised({ upload, dataset, kinds, used }: RecognisedProps) {
   const name = dataset.label.toLowerCase()
   const all = upload.columns.length
   const other = kinds.find((kind) => kind.key === best?.dataset)?.label.toLowerCase()
+  const lacks = upload.guesses.some(
+    (guess) => guess.dataset === dataset.key && guess.missing.length > 0,
+  )
   if (upload.guesses.some((guess) => guess.fits && guess.dataset === dataset.key)) {
     return (
       <div className="notice">
@@ -308,9 +311,9 @@ function Recognised({ upload, dataset, kinds, used }: RecognisedProps) {
   return (
     <div className="notice notice-warn">
       <p>
-        {other
-          ? `This looks more like ${other} than ${name}. `
-          : `We did not find every column that ${name} needs. `}
+        {other && `This looks more like ${other} than ${name}. `}
+        {!other && lacks && `We did not find every column that ${name} needs. `}
+        {!other && !lacks && `We cannot tell whether this file holds ${name}. `}
         Please choose the columns below, or change what the file contains.
       </p>
     </div>

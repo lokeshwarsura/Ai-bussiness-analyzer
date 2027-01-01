@@ -5535,6 +5535,21 @@
             ],
             "title": "Row Is"
           },
+          "blank_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "above",
+                  "missing"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blank Is"
+          },
           "amount_is": {
             "anyOf": [
               {
@@ -9155,6 +9170,7 @@
           "field": {
             "type": "string",
             "enum": [
+              "blank_is",
               "date_format",
               "decimal_mark",
               "statuses",

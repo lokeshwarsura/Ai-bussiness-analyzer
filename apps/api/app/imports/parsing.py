@@ -7,10 +7,12 @@ question for the user when there is none.
 
 import math
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from functools import lru_cache
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -22,11 +24,27 @@ MAX_BODY = 10_000
 MAX_DECIMALS = 20
 MAX_MAGNITUDE = Decimal(10) ** 15
 
-# Words that mean "empty" in a number or date column. Not applied to text
-# columns, where "NA" can be North America.
-_EMPTY_WORDS = {"n/a", "na", "null", "none", "nan", "-", "--", "#n/a"}
+# What systems and people write where there is nothing.
+_NOTHING = {
+    *("n/a", "n.a.", "n.a", "null", "none", "nan", "nil", "(null)", "(blank)", "(none)"),
+    *("-", "--", "---", "\u2013", "\u2014", "#n/a"),
+}
+# In a text "NA" can be North America.
+_EMPTY_WORDS = _NOTHING | {"na"}
+# What a spreadsheet shows where a formula failed.
+_FAILED = {"#ref!", "#value!", "#div/0!", "#name?", "#num!", "#null!"}
 
 _SYMBOLS: dict[str, set[str]] = {
+    # The longer ones first, because "$" is also at the end of "US$".
+    "us$": {"USD"},
+    "au$": {"AUD"},
+    "a$": {"AUD"},
+    "ca$": {"CAD"},
+    "c$": {"CAD"},
+    "nz$": {"NZD"},
+    "hk$": {"HKD"},
+    "s$": {"SGD"},
+    "r$": {"BRL"},
     "₹": {"INR"},
     "rs.": {"INR", "PKR", "LKR", "NPR"},
     "rs": {"INR", "PKR", "LKR", "NPR"},
@@ -34,7 +52,30 @@ _SYMBOLS: dict[str, set[str]] = {
     "€": {"EUR"},
     "£": {"GBP"},
     "¥": {"JPY", "CNY"},
+    "\uffe5": {"JPY", "CNY"},
+    "円": {"JPY"},
+    "元": {"CNY"},
+    "₨": {"INR", "PKR", "LKR", "NPR"},
+    "रु": {"INR", "NPR"},
+    "₩": {"KRW"},
+    "₺": {"TRY"},
+    "₽": {"RUB"},
+    "₴": {"UAH"},
+    "₦": {"NGN"},
+    "₱": {"PHP"},
+    "₫": {"VND"},
+    "₪": {"ILS"},
+    "฿": {"THB"},
+    "৳": {"BDT"},
+    "zł": {"PLN"},
+    "kč": {"CZK"},
+    "kr.": {"SEK", "NOK", "DKK", "ISK"},
+    "kr": {"SEK", "NOK", "DKK", "ISK"},
+    "rm": {"MYR"},
+    "rp": {"IDR"},
 }
+
+SIGNS = frozenset(_SYMBOLS)
 
 _CODES = """
     AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN
@@ -53,15 +94,44 @@ class CellError(ValueError):
     """The message is shown to the user, so it says what to fix."""
 
 
+# Signs without any ink, which web pages put into names and numbers. The joiners stay,
+# because they belong to the spelling of Indian and Persian words.
+_INVISIBLE = {
+    *(0x00AD, 0x200B, 0x200E, 0x200F, 0x2060, 0xFEFF),
+    *range(0x202A, 0x202F),
+    *range(0x2066, 0x206A),
+}
+# Japanese and Chinese keyboards also have wide letters and digits.
+_PLAIN = dict.fromkeys(_INVISIBLE) | {0xFF01 + place: 0x21 + place for place in range(94)}
+
+
+def _seen(value: str) -> str:
+    """The cell as a person sees it. Some systems write ="0012" to keep the zeros."""
+    if not value.isascii():
+        value = value.translate(dict.fromkeys(_INVISIBLE))
+    value = value.strip()
+    if len(value) > 2 and value.startswith('="') and value.endswith('"'):
+        value = value[2:-1].strip()
+    return value
+
+
 def is_blank(value: Cell) -> bool:
-    return value is None or (isinstance(value, str) and not value.strip())
+    return value is None or (
+        isinstance(value, str) and not (value.strip() if value.isascii() else _seen(value))
+    )
 
 
-def _is_empty_word(value: Cell) -> bool:
-    return isinstance(value, str) and value.strip().lower() in _EMPTY_WORDS
+def _bare(value: str) -> str:
+    """Letters and digits in their usual width. The apostrophe is how a spreadsheet
+    marks a text."""
+    text = _seen(value)
+    if not text.isascii():
+        text = text.translate(_PLAIN)
+    return text[1:] if text.startswith("'") else text
 
 
-def as_text(value: Cell, limit: int = MAX_TEXT) -> str | None:
+def as_body(value: Cell, limit: int = MAX_BODY) -> str | None:
+    """A text in which every word counts, such as a review or a heading."""
     if is_blank(value):
         return None
     if isinstance(value, bool):
@@ -74,15 +144,32 @@ def as_text(value: Cell, limit: int = MAX_TEXT) -> str | None:
     elif isinstance(value, date):
         text = value.isoformat()
     else:
-        text = " ".join(str(value).split())
+        # One accent can be written in two ways.
+        text = unicodedata.normalize("NFC", " ".join(_seen(str(value)).split()))
     if len(text) > limit:
         raise CellError(f"This is longer than {limit:,} characters")
-    return text
+    return text or None
+
+
+def as_text(value: Cell, limit: int = MAX_TEXT) -> str | None:
+    text = as_body(value, limit)
+    return None if text and text.lower() in _NOTHING | _FAILED else text
+
+
+_MARKED_AS_TEXT = re.compile(r"'[\w./\-]*")
 
 
 def as_ref(value: Cell) -> str | None:
-    text = as_text(value, MAX_REF)
-    if text and re.fullmatch(r"\d(\.\d+)?[eE]\+\d+", text):
+    text = as_body(value, MAX_REF)
+    if text is None:
+        return None
+    if not text.isascii():
+        text = text.translate(_PLAIN)
+    if _MARKED_AS_TEXT.fullmatch(text):
+        text = text[1:]
+    if not text or text.lower() in _EMPTY_WORDS | _FAILED:
+        return None
+    if re.fullmatch(r"\d(\.\d+)?[eE]\+\d+", text):
         raise CellError("A spreadsheet shortened this ID. Export the column as text")
     return text
 
@@ -117,11 +204,38 @@ class Share:
     part: Decimal
 
 
-_GROUPED = re.compile(r"-?(?:\d+|\d{1,3}(?:,\d{2,3})*,\d{3})?(?:\.\d+)?")
+_GROUPED = re.compile(r"(?:\d+|\d{1,3}(?:,\d{2,3})*,\d{3})?(?:\.\d*)?")
+# The size of each unit, in the smallest of its measure.
+_MEASURES: tuple[dict[str, str], ...] = (
+    dict.fromkeys(("no", "nos", "pc", "pcs", "pce", "piece", "pieces"), "pcs")
+    | dict.fromkeys(("unit", "units", "ea", "each", "stk", "stück", "un", "und"), "pcs")
+    | dict.fromkeys(("dozen", "doz", "dz"), "dozen"),
+    dict.fromkeys(("g", "gm", "gms", "gr", "gram", "grams"), "g")
+    | dict.fromkeys(("kg", "kgs", "kilo", "kilos", "kilogram", "kilograms"), "kg")
+    | dict.fromkeys(("mt", "ton", "tons", "tonne", "tonnes"), "t")
+    | dict.fromkeys(("qtl", "quintal", "quintals"), "quintal")
+    | dict.fromkeys(("lb", "lbs"), "lb")
+    | {"oz": "oz"},
+    dict.fromkeys(("ml", "mls"), "ml")
+    | dict.fromkeys(("l", "lt", "ltr", "ltrs", "litre", "litres", "liter", "liters"), "l"),
+    dict.fromkeys(("cm", "cms"), "cm")
+    | dict.fromkeys(("m", "mtr", "mtrs", "metre", "metres", "meter", "meters"), "m")
+    | dict.fromkeys(("ft", "feet", "foot"), "ft"),
+    dict.fromkeys(("sqft", "sft"), "sqft") | {"sqm": "sqm"},
+    *({name: name, f"{name}s": name} for name in ("box", "pack", "bag", "bottle", "pair", "set")),
+    *({name: name, f"{name}s": name} for name in ("roll", "carton", "case", "can", "packet")),
+    *({name: name, f"{name}s": name} for name in ("jar", "tin", "strip", "bundle", "pkt", "ctn")),
+    {"boxes": "box", "btl": "bottle", "btls": "bottle"},
+)
+_UNITS = {word: name for measure in _MEASURES for word, name in measure.items()}
+_WITH_UNIT = re.compile(r"(.*[\d.)])\s*([^\W\d_]+)\.?", re.S)
+_PER_UNIT = re.compile(r"(?<=[\d.])(?:/|per)([^\W\d_]+)\.?$", re.I)
 
 
 def _strip_currency(text: str, currency: str | None, whose: str) -> str:
     """Without a currency to compare with, any known one is taken off."""
+    if re.match(r"[Rr](?=[\d.])", text) and currency in (None, "ZAR"):
+        return text[1:]
     lowered = text.lower()
     for symbol, currencies in _SYMBOLS.items():
         if lowered.startswith(symbol):
@@ -136,7 +250,7 @@ def _strip_currency(text: str, currency: str | None, whose: str) -> str:
     code = re.match(r"[A-Za-z]{3}(?=[\d.,(-])", text) or re.search(r"(?<=[\d)])[A-Za-z]{3}$", text)
     if code:
         name = code.group(0).upper()
-        if currency is None and name not in _CURRENCIES:
+        if name not in _CURRENCIES:
             return text
         if currency and name != currency:
             raise CellError(f"This is in {name}, but {whose} {currency}")
@@ -145,18 +259,30 @@ def _strip_currency(text: str, currency: str | None, whose: str) -> str:
 
 
 def _clean_number(text: str, currency: str | None, whose: str = UPLOAD_IS) -> tuple[str, bool]:
-    text = re.sub(r"[\s\u00a0\u202f\u2009'’]", "", text)
+    text = re.sub(r"[\s\u00a0\u202f\u2009'’]", "", _bare(text))
     text = text.replace("\u2212", "-").replace("\u2013", "-")
+    # In India an amount ends with /- so that nobody can add a digit.
+    text = re.sub(r"(?<=[\d.])/[-=]$", "", text)
+    if (unit := _PER_UNIT.search(text)) and unit.group(1).lower() in _UNITS:
+        text = text[: unit.start()]
+    text, negative = _without_sign(text)
+    bare = _strip_currency(text, currency, whose)
+    if bare != text and not negative:
+        bare, negative = _without_sign(bare)
+    return bare, negative
+
+
+def _without_sign(text: str) -> tuple[str, bool]:
+    """Brackets, a minus sign, or both of them say once that it is below zero."""
     negative = False
     if text.startswith("(") and text.endswith(")"):
         negative, text = True, text[1:-1]
     if text.startswith("-"):
-        negative, text = not negative, text[1:]
-    text = _strip_currency(text, currency, whose)
-    if text.startswith("(") and text.endswith(")"):
-        negative, text = True, text[1:-1]
-    if text.startswith("-"):
-        negative, text = not negative, text[1:]
+        return text[1:], True
+    if text.endswith("-"):
+        return text[:-1], True
+    if text.startswith("+") and not negative:
+        text = text[1:]
     return text, negative
 
 
@@ -174,7 +300,7 @@ def _read_with_mark(text: str, mark: str) -> Decimal | None:
 def parse_number(
     value: Cell, decimal_mark: str, currency: str | None, whose: str = UPLOAD_IS
 ) -> Decimal | None:
-    if is_blank(value) or _is_empty_word(value):
+    if _says_nothing(value):
         return None
     if isinstance(value, bool | date):
         raise CellError("This is not a number")
@@ -203,6 +329,43 @@ def parse_number(
     return number
 
 
+def _says_nothing(value: Cell) -> bool:
+    """For a number or a day. There a failed formula is no empty cell."""
+    if not isinstance(value, str):
+        return value is None
+    text = _bare(value).lower()
+    if text in _FAILED:
+        raise CellError("A formula of the spreadsheet failed here")
+    return not text or text in _EMPTY_WORDS
+
+
+def unit_of(value: Cell) -> tuple[str, str] | None:
+    """(the number, its unit) of a quantity such as "2 kg"."""
+    found = _WITH_UNIT.fullmatch(_bare(value)) if isinstance(value, str) else None
+    if found is None or (unit := _UNITS.get(found.group(2).lower())) is None:
+        return None
+    return found.group(1), unit
+
+
+def parse_quantity(
+    value: Cell, decimal_mark: str, currency: str | None = None, whose: str = UPLOAD_IS
+) -> Decimal | None:
+    """How many, also when the cell says of what: "2 Nos" or "2.5 kg"."""
+    found = unit_of(value)
+    return parse_number(found[0] if found else value, decimal_mark, currency, whose)
+
+
+def mixed_units(cells: Iterable[Cell]) -> tuple[str, str] | None:
+    """Two units of one measure, such as g and kg. Their numbers do not add up. Pieces
+    of one thing and kilos of another are no worse than in a file that hides it."""
+    used = {found[1] for cell in cells if (found := unit_of(cell))}
+    for measure in _MEASURES:
+        both = sorted(used.intersection(measure.values()))
+        if len(both) > 1:
+            return both[0], both[1]
+    return None
+
+
 def parse_discount(value: Cell, decimal_mark: str, currency: str, whose: str) -> Any:
     """An amount, or a share when the cell says so with a % sign."""
     if not (isinstance(value, str) and value.strip().endswith("%")):
@@ -215,32 +378,112 @@ def parse_discount(value: Cell, decimal_mark: str, currency: str, whose: str) ->
 
 # --- Dates --------------------------------------------------------------------
 
-_NUMERIC_DATE = re.compile(r"(\d{1,4})[/.\-](\d{1,2})[/.\-](\d{1,4})")
-_TIME = re.compile(
-    r"[T\s]+\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[AaPp]\.?[Mm]\.?)?\s*(Z|[+-]\d{2}:?\d{2})?$"
+_NUMERIC_DATE = re.compile(r"(\d{1,4})\s*[/.\-]\s*(\d{1,2})\s*[/.\-]\s*(\d{1,4})\.?")
+_TOGETHER = re.compile(r"((?:19|20)\d\d)(\d\d)(\d\d)")
+_EAST_ASIAN = re.compile(r"(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?")
+_CLOCK = re.compile(
+    r"(?:^|T|[\s,]+)(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?"
+    r"(?:\s*([ap])\.?m\.?(?![a-z]))?"
+    r"(?:\s*((?:UTC|GMT)?\s*[+-]\d{1,2}(?::?\d{2})?|[a-z]{1,5})(?![a-z\d]))?"
+    r"(?:\s*UTC)?(?:\s*\([^)]*\))?(?=$|[\s,])",
+    re.I,
 )
-_NAMED_FORMATS = (
-    "%d %b %Y",
-    "%d %B %Y",
-    "%b %d %Y",
-    "%B %d %Y",
-    "%Y %b %d",
-    "%d %b %y",
-    "%d %B %y",
-)
+# A time such as 10.20, which is only one after a whole date.
+_CLOCK_WITH_DOT = re.compile(r"[\s,]+(\d{1,2})\.(\d{2})(?:\.(\d{2}))?$")
+# In minutes. Others, such as IST, are the time of several countries.
+_ZONES = {
+    **{"z": 0, "utc": 0, "gmt": 0, "cet": 60, "cest": 120, "jst": 540},
+    **{"est": -300, "edt": -240, "pst": -480, "pdt": -420},
+}
+_MONTHS = {
+    name: number
+    for number, names in enumerate(
+        (
+            "jan january januar janv janvier enero ene janeiro gennaio gen januari जनवरी",
+            "feb february februar fevr fevrier fev febrero fevereiro febbraio februari फरवरी",
+            "mar march marz mars marzo marco maart mrt मार्च",
+            "apr april avr avril abr abril aprile अप्रैल",
+            "may mai mayo maio maggio mag mei मई",
+            "jun june juni juin junio junho giugno giu जून",
+            "jul july juli juil juillet julio julho luglio lug जुलाई",
+            "aug august aout ago agosto augustus अगस्त",
+            "sep sept september septembre septiembre setembro settembre set सितंबर सितम्बर",
+            "oct october okt oktober octobre octubre outubro out ottobre ott अक्टूबर अक्तूबर",
+            "nov november novembre noviembre novembro नवंबर नवम्बर",
+            "dec december dez dezember decembre dic diciembre dezembro dicembre दिसंबर दिसम्बर",
+        ),
+        start=1,
+    )
+    for name in names.split()
+}
+_WEEKDAYS = {
+    *("mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun"),
+    *("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"),
+}
+_BESIDE_A_DAY = _WEEKDAYS | {"st", "nd", "rd", "th", "er", "of", "de", "del", "the", "at"}
+_BETWEEN = r"\s,\-/.'’"
+_DIGITS_END = re.compile(rf"(?<=\d)(?=[^\d{_BETWEEN}])|(?<=[^\d{_BETWEEN}])(?=\d)")
+
+_Clock = tuple[int, int, int, int | None]
 
 
-def _full_year(year: int, digits: int, today: date) -> int:
+def _full_year(year: int, digits: int) -> int:
     if digits == 4:
         return year
     if digits != 2:
         raise CellError("The year in this date is not clear")
-    return 2000 + year if 2000 + year <= today.year + 1 else 1900 + year
+    return 2000 + year if year < 70 else 1900 + year
+
+
+def _plain_word(word: str) -> str:
+    apart = unicodedata.normalize("NFKD", word.casefold())
+    return "".join(letter for letter in apart if not "\u0300" <= letter <= "\u036f")
+
+
+def _offset(zone: str | None) -> int | None:
+    """In minutes, or None if the cell does not say it for sure."""
+    if not zone:
+        return None
+    known = _ZONES.get(zone.lower())
+    if known is not None:
+        return known
+    found = re.search(r"([+-])(\d{1,2}):?(\d{2})?$", zone)
+    if found is None:
+        return None
+    minutes = int(found.group(2)) * 60 + int(found.group(3) or 0)
+    return -minutes if found.group(1) == "-" else minutes
+
+
+def _apart(text: str) -> tuple[str, _Clock | None]:
+    """The day and the time of a cell. Each can come first."""
+    found = _CLOCK.search(text)
+    if found is None:
+        found = _CLOCK_WITH_DOT.search(text)
+        if found is None or not re.search(r"\d\D+\d", text[: found.start()]):
+            return text.strip(), None
+        hour, minute, second = found.groups()
+        half = zone = None
+        end = found.end()
+    else:
+        hour, minute, second, half, zone = found.groups()
+        end = found.end()
+        if zone and _plain_word(zone) in _MONTHS.keys() | _BESIDE_A_DAY:
+            zone, end = None, found.start(5)
+    clock = int(hour), int(minute), int(second or 0)
+    if half:
+        clock = clock[0] % 12 + (12 if half in "pP" else 0), *clock[1:]
+    if clock[0] > 23 or clock[1] > 59 or clock[2] > 60:
+        raise CellError("This date and time could not be read")
+    day = f"{text[: found.start()]} {text[end:]}".strip(" ,")
+    return day, (*clock[:2], min(clock[2], 59), _offset(zone))
 
 
 def _short_date(text: str) -> tuple[int, int, str] | None:
     """The two leading numbers of a date such as 03/04/2026."""
-    match = _NUMERIC_DATE.fullmatch(_TIME.sub("", text.strip()))
+    try:
+        match = _NUMERIC_DATE.fullmatch(_apart(_bare(text))[0])
+    except CellError:
+        return None
     if match is None or len(match.group(1)) > 2:
         return None
     return int(match.group(1)), int(match.group(2)), match.group(3)
@@ -254,7 +497,7 @@ def _day(moment: datetime, timezone: ZoneInfo) -> date:
 
 
 def parse_date(value: Cell, date_format: str, timezone: ZoneInfo, today: date) -> date | None:
-    if is_blank(value) or _is_empty_word(value):
+    if _says_nothing(value):
         return None
     if isinstance(value, datetime):
         found = _day(value, timezone) if value.tzinfo else value.date()
@@ -263,47 +506,70 @@ def parse_date(value: Cell, date_format: str, timezone: ZoneInfo, today: date) -
     elif isinstance(value, time | timedelta):
         raise CellError("This is a time, not a date")
     elif isinstance(value, bool | int | float):
-        raise CellError("This is a number, not a date. Format the column as a date")
+        together = "" if isinstance(value, bool) else f"{value:.0f}"
+        if not _TOGETHER.fullmatch(together):
+            raise CellError("This is a number, not a date. Format the column as a date")
+        found = _parse_date_text(together, date_format, timezone)
     else:
-        found = _parse_date_text(value.strip(), date_format, timezone, today)
+        found = _parse_date_text(_bare(value), date_format, timezone)
     if found.year < 1970:
         raise CellError("This date is before 1970")
     return found
 
 
-def _parse_date_text(text: str, date_format: str, timezone: ZoneInfo, today: date) -> date:
-    time = _TIME.search(text)
-    if time and time.group(1):
-        try:
-            return _day(datetime.fromisoformat(text.replace(" ", "T", 1)), timezone)
-        except ValueError:
-            raise CellError("This date and time could not be read") from None
-    day_text = _TIME.sub("", text)
+@lru_cache(maxsize=8192)  # a file has the same days again and again
+def _parse_date_text(text: str, date_format: str, timezone: ZoneInfo) -> date:
+    day_text, clock = _apart(text)
+    if not day_text:
+        raise CellError("This is a time, not a date")
+    day = _read_day(day_text, date_format)
+    if clock is None or clock[3] is None:
+        return day
+    try:
+        zone = _offset_zone(clock[3])
+        return _day(datetime(day.year, day.month, day.day, *clock[:3], tzinfo=zone), timezone)
+    except ValueError:
+        raise CellError("This date and time could not be read") from None
 
-    match = _NUMERIC_DATE.fullmatch(day_text)
-    if match:
-        first, second, third = match.groups()
-        try:
-            if len(first) == 4:
-                return date(int(first), int(second), int(third))
-            year = _full_year(int(third), len(third), today)
+
+def _offset_zone(minutes: int) -> timezone:
+    return timezone(timedelta(minutes=minutes))
+
+
+def _read_day(text: str, date_format: str) -> date:
+    numeric = _NUMERIC_DATE.fullmatch(text)
+    year_first = _TOGETHER.fullmatch(text) or _EAST_ASIAN.fullmatch(text)
+    hint = ""
+    try:
+        if year_first or (numeric and len(numeric.group(1)) == 4):
+            return date(*map(int, (year_first or numeric).groups()))
+        if numeric:
+            first, second, third = numeric.groups()
+            year = _full_year(int(third), len(third))
+            hint = " when read month first" if date_format == "mdy" else " when read day first"
             if date_format == "mdy":
                 return date(year, int(first), int(second))
             return date(year, int(second), int(first))
-        except ValueError as problem:
-            if isinstance(problem, CellError):
-                raise
-            order = "month first" if date_format == "mdy" else "day first"
-            hint = "" if len(first) == 4 else f" when read {order}"
-            raise CellError(f"There is no such date{hint}") from None
-
-    words = " ".join(re.sub(r"[,\-/.]", " ", day_text).split())
-    for named in _NAMED_FORMATS:
-        try:
-            return datetime.strptime(words, named).date()
-        except ValueError:
-            continue
+        named = _with_a_name(text)
+        if named:
+            return date(*named)
+    except CellError:
+        raise
+    except ValueError:
+        raise CellError(f"There is no such date{hint}") from None
     raise CellError("This is not a date")
+
+
+def _with_a_name(text: str) -> tuple[int, int, int] | None:
+    """The year, month and day of a date such as 13th April 2026."""
+    parts = re.split(rf"[{_BETWEEN}]+", _DIGITS_END.sub(" ", text))
+    parts = [part for part in map(_plain_word, parts) if part and part not in _BESIDE_A_DAY]
+    months = [_MONTHS[part] for part in parts if part in _MONTHS]
+    numbers = [part for part in parts if part.isdecimal()]
+    if len(parts) != 3 or len(months) != 1 or len(numbers) != 2:
+        return None
+    day, year = numbers[::-1] if len(numbers[0]) == 4 else numbers
+    return _full_year(int(year), len(year)), months[0], int(day)
 
 
 # --- Questions ----------------------------------------------------------------
@@ -341,7 +607,7 @@ def settle_date_format(values: Iterable[Cell], today: date) -> tuple[str | None,
             None, "Some dates only work day first, others only month first."
         )
     first, second, year_text = _short_date(example)
-    year = _full_year(int(year_text), len(year_text), today)
+    year = _full_year(int(year_text), len(year_text))
     return None, _date_question(
         (example, _long_date(date(year, second, first)), _long_date(date(year, first, second))),
         "The dates in this file can be read two ways.",

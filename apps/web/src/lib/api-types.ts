@@ -1050,6 +1050,8 @@ export interface components {
             } | null;
             /** Row Is */
             row_is?: ("line" | "order" | "sale") | null;
+            /** Blank Is */
+            blank_is?: ("above" | "missing") | null;
             /** Amount Is */
             amount_is?: ("line" | "order") | null;
             /** Price Is */
@@ -2217,7 +2219,7 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "date_format" | "decimal_mark" | "statuses" | "amount_is" | "price_is" | "discount_is" | "cost_is";
+            field: "blank_is" | "date_format" | "decimal_mark" | "statuses" | "amount_is" | "price_is" | "discount_is" | "cost_is";
             /** Prompt */
             prompt: string;
             /** Options */

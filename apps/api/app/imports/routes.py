@@ -84,6 +84,7 @@ class Answer(BaseModel):
 
 class Question(BaseModel):
     field: Literal[
+        "blank_is",
         "date_format",
         "decimal_mark",
         "statuses",

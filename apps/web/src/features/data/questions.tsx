@@ -105,6 +105,10 @@ const SAID: { [key in keyof Answers]?: Record<string, string> } = {
     order: 'Each row is one whole order.',
     sale: 'Each row is one sale, without an order number.',
   },
+  blank_is: {
+    above: 'A row without an order number or date belongs to the one above it.',
+    missing: 'Rows without an order number or date are left out.',
+  },
   date_format: { dmy: 'Dates start with the day.', mdy: 'Dates start with the month.' },
   decimal_mark: {
     '.': 'Numbers use a decimal point, as in 1,234.50.',

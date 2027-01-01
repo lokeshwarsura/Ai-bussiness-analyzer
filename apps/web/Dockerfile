@@ -14,6 +14,7 @@ FROM nginxinc/nginx-unprivileged:1.29-alpine
 ENV API_UPSTREAM=http://api:8000 \
     AUTH_UPSTREAM=http://auth:9999 \
     AUTH_ORIGIN= \
+    WEB_ORIGIN= \
     PORT=8080 \
     ACCESS_LOG=/var/log/nginx/access.log \
     TRUSTED_PROXIES=127.0.0.1 \

@@ -14,8 +14,8 @@
   },
 
   "auth": {
-    "site_url": "https://business-analyzer-y0io.onrender.com",
-    "additional_redirect_urls": ["https://business-analyzer-y0io.onrender.com/**"],
+    "site_url": "https://ai-business-analyzer.vercel.app",
+    "additional_redirect_urls": ["https://ai-business-analyzer.vercel.app/**"],
     "jwt_expiry": 3600,
     "enable_refresh_token_rotation": true,
     "enable_anonymous_sign_ins": false,

@@ -1,5 +1,6 @@
 import createClient from 'openapi-fetch'
 import type { components, paths } from './api-types'
+import { SERVER, server, ServerAsleep } from './server'
 import { auth } from './session'
 
 export type Schemas = components['schemas']
@@ -20,8 +21,13 @@ export class ApiError extends Error {
 }
 
 export const api = createClient<paths>({
-  baseUrl: window.location.origin,
-  fetch: (request) => fetch(request),
+  baseUrl: SERVER,
+  fetch: async (request) => {
+    await server.ready()
+    const response = await fetch(request)
+    server.heard()
+    return response
+  },
 })
 
 api.use({
@@ -55,7 +61,8 @@ export async function call<T>(
   let result
   try {
     result = await request
-  } catch {
+  } catch (problem) {
+    if (problem instanceof ServerAsleep) throw new ApiError(problem.message, 0)
     throw new ApiError('We could not reach the server. Check your connection.', 0)
   }
   if (!result.response.ok) {
@@ -67,7 +74,8 @@ export async function call<T>(
 /** Saves a file that needs the sign-in token, which a plain link cannot send. */
 export async function download(path: string, filename: string) {
   const { data } = await auth.getSession()
-  const response = await fetch(path, {
+  await server.ready()
+  const response = await fetch(SERVER + path, {
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
   })
   if (!response.ok) throw new ApiError('The download failed. Try again.', response.status)

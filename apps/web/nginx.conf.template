@@ -9,6 +9,26 @@ limit_req_zone $binary_remote_addr zone=api:10m rate=30r/s;
 limit_req_zone $binary_remote_addr zone=sign_in:10m rate=5r/s;
 limit_req_status 429;
 
+# When the pages are on another host, WEB_ORIGIN is their address, and the browser
+# lets them call the API. Every other site gets no permission. Sign-in travels in a
+# header that only our own pages know, never in a cookie.
+map $http_origin $pages {
+    default "";
+    "${WEB_ORIGIN}" $http_origin;
+}
+map $pages $pages_methods {
+    "" "";
+    default "GET, POST, PUT, PATCH, DELETE";
+}
+map $pages $pages_headers {
+    "" "";
+    default "Authorization, Content-Type";
+}
+map $pages $pages_remember {
+    "" "";
+    default 7200;
+}
+
 server {
     listen ${PORT};
     server_tokens off;
@@ -29,6 +49,16 @@ server {
     add_header Cross-Origin-Opener-Policy "same-origin" always;
     # Left out while it is empty, as on a developer's computer without HTTPS.
     add_header Strict-Transport-Security "${STRICT_TRANSPORT_SECURITY}" always;
+
+    add_header Access-Control-Allow-Origin $pages always;
+    add_header Access-Control-Allow-Methods $pages_methods always;
+    add_header Access-Control-Allow-Headers $pages_headers always;
+    add_header Access-Control-Max-Age $pages_remember always;
+    add_header Vary Origin always;
+    # A browser asks for permission first. That needs no work from the API.
+    if ($request_method = OPTIONS) {
+        return 204;
+    }
 
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -70,6 +100,7 @@ server {
     }
 
     location / {
+        # Pages
         expires -1;
         try_files $uri /index.html;
     }

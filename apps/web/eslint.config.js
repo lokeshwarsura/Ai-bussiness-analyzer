@@ -5,10 +5,11 @@ import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig(
-  { ignores: ['dist', 'src/lib/api-types.ts'] },
+  { ignores: ['dist', '.vercel', 'src/lib/api-types.ts'] },
   js.configs.recommended,
   tseslint.configs.recommended,
   jsxA11y.flatConfigs.recommended,
   reactHooks.configs.flat.recommended,
+  { files: ['hosting/*.mjs'], languageOptions: { globals: { URL: false, process: false, console: false } } },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 )

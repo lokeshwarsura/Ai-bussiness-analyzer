@@ -1,6 +1,7 @@
 import { useEffect, type ComponentType } from 'react'
 import { Outlet, useNavigation, useRouteError } from 'react-router'
 import { Button, Empty, Loading } from '../components/basics'
+import { useWaking } from '../lib/server'
 
 const RELOADED = 'analyzer-reloaded'
 const PAUSE = 60_000
@@ -39,11 +40,23 @@ export function screen<Name extends string>(
   }
 }
 
+/** On a free plan the server sleeps when nobody uses it. */
+function Waking() {
+  if (!useWaking()) return null
+  return (
+    <p className="waking" role="status">
+      <strong>The server is starting.</strong> It rests when nobody uses it, and needs about a
+      minute. This page goes on by itself.
+    </p>
+  )
+}
+
 /** Every page, and a sign that the next one is on its way. */
 export function Pages() {
   const { state } = useNavigation()
   return (
     <>
+      <Waking />
       {state === 'loading' && (
         <p className="opening" role="status">
           <span className="visually-hidden">Opening the page</span>

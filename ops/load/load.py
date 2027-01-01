@@ -31,7 +31,7 @@ SCREENS = {
         f"metrics/over-time{ALL}",
         f"metrics/attention{ALL}",
         f"metrics/breakdown/product{ALL}&limit=5",
-        "completeness",
+        f"metrics/splits{ALL}",
     ),
     "Sales": (
         f"metrics/summary{ALL}",

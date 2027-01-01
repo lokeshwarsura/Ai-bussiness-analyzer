@@ -30,32 +30,32 @@ For whoever keeps the service running: how to see that something is wrong, and w
 
 `python ops/load/load.py` fills a company with 200,000 order lines and lets 20 people open screens for 45 seconds. The target is that 95 of 100 visits to a screen are complete within 2 seconds.
 
-| 31 December 2026, local copy (16 processors) | 95 of 100 within | Slowest |
+| 1 January 2027, local copy (16 processors), 30 seconds | 95 of 100 within | Slowest |
 |---|---|---|
-| Overview | 0.19 s | 1.96 s |
-| Sales | 0.07 s | 1.13 s |
-| Orders | 0.07 s | 0.72 s |
-| Customers | 0.58 s | 1.23 s |
-| Products | 0.85 s | 1.29 s |
-| Forecast | 0.22 s | 0.36 s |
-| Your data | 0.11 s | 0.13 s |
+| Overview | 0.11 s | 2.39 s |
+| Sales | 0.06 s | 1.28 s |
+| Orders | 0.25 s | 0.73 s |
+| Customers | 0.37 s | 0.95 s |
+| Products | 0.16 s | 1.08 s |
+| Forecast | 0.17 s | 0.27 s |
+| Your data | 0.11 s | 0.11 s |
 
-The file was imported in 44 seconds, and all analyses were done 10 seconds later.
+The file was imported in 46 seconds, and all analyses were done 10 seconds later.
 
 **What makes it fast:** an answer is calculated once and kept in memory until an import, an undone import or a changed setting. The slowest visits are the first ones. Without that, Overview took 4 seconds, because each figure reads all 200,000 lines, which takes 0.3 to 1 second for each request.
 
 ### On the live server
 
-The free server has a tenth of a processor, so it was measured with a smaller load on 31 December 2026: the demo company, and five people opening screens at once.
+The free server has a tenth of a processor, so it was measured with a smaller load on 1 January 2027: the demo company, and five people opening screens at once.
 
 | What | Time |
 |---|---|
-| Demo company ready, right after another import | 29 s |
-| Forecast and the other analyses of the demo ready | about 93 s |
-| First visit to a screen, while the analyses still ran | 0.4 to 3.8 s |
-| The same screens again | 0.3 to 1.1 s |
-| Five people at once: 95 of 100 visits within | 3.9 s |
-| Slowest of these visits | 4.0 s |
+| Demo company ready | 31 s |
+| Forecast and the other analyses of the demo ready | less than 102 s |
+| First visit to a screen, while the analyses still ran | 0.2 to 4.2 s (Overview 1.7 s) |
+| The same screens again | 0.3 to 1.1 s (Overview 1.0 s) |
+| Five people at once, 27 visits: 95 of 100 within | 3.4 s |
+| Slowest of these visits | 3.7 s |
 
 No request failed. **The target of 2 seconds is not met there.** It needs a server with more processor. How much was not measured. 200,000 order lines were never tried on the live server, because it accepts files of 50,000 rows only.
 

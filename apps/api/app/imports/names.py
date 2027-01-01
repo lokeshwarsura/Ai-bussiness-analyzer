@@ -25,6 +25,8 @@ _SHORT = {
     "acct": "account",
     "ord": "order",
     "pct": "percent",
+    "impr": "impressions",
+    "conv": "conversion",
     "percentage": "percent",
     "canceled": "cancelled",
 }

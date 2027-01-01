@@ -39,6 +39,12 @@ PRODUCTS = [
 OFTEN_TOGETHER = {"HP-102": "HP-301", "HP-201": "HP-202", "HP-401": "HP-402", "HP-101": "HP-103"}
 REGIONS = [("South", 40), ("West", 28), ("North", 22), ("East", 10)]
 CHANNELS = [("Online store", 58), ("Shop", 30), ("Marketplace", 12)]
+PAYMENTS = {
+    "Online store": [("UPI", 46), ("Card", 38), ("Net banking", 16)],
+    "Shop": [("UPI", 44), ("Cash", 30), ("Card", 26)],
+    "Marketplace": [("Marketplace payout", 1)],
+}
+SALESPEOPLE = [("Meera Nair", 38), ("Ravi Shah", 30), ("Daniel Pinto", 20), ("Leela Bose", 12)]
 AD_CHANNELS = [("Search", 3200, 0.031), ("Social", 2600, 0.012), ("Email", 350, 0.045)]
 MONTH_DEMAND = [0.85, 0.85, 0.92, 0.95, 0.98, 0.95, 0.94, 1.02, 1.08, 1.42, 1.36, 1.18]
 GOOD = ["Lovely quality and well packed.", "Exactly as pictured.", "Bought a second one as a gift.",
@@ -87,7 +93,8 @@ def generate(end: date) -> Iterator[File]:
 
     yield "sales", "sales.csv", _csv(
         ["Order ID", "Line number", "Product ID", "Order date", "Quantity", "Line amount",
-         "Customer ID", "Discount amount", "Region", "Channel", "Campaign"],
+         "Customer ID", "Discount amount", "Region", "Channel", "Campaign",
+         "Salesperson", "Payment method", "Customer type"],
         _sales(rng, start, customers),
     )
     yield "marketing", "marketing.csv", _csv(
@@ -107,6 +114,8 @@ def generate(end: date) -> Iterator[File]:
 def _sales(rng: random.Random, start: date, customers: list[tuple]) -> list[list]:
     catalogue = {item[0]: item for item in PRODUCTS}
     favourites = [item[5] for item in PRODUCTS]
+    # Its own draws, so that the rest of the demo stays as it was before these columns.
+    desk = random.Random(SEED + 1)
     rows, order_number, joined = [], 10_000, 0
     by_signup = sorted(customers, key=lambda item: item[1])
     for offset in range(DAYS):
@@ -123,6 +132,10 @@ def _sales(rng: random.Random, start: date, customers: list[tuple]) -> list[list
             named = joined > 0 and not (channel == "Shop" and rng.random() < 0.35)
             customer = by_signup[int(joined * rng.random() ** 1.3)] if named else None
             region = customer[2] if customer else _pick(rng, REGIONS)
+            payment = _pick(desk, PAYMENTS[channel])
+            # Nobody serves the customer online, except companies that buy to sell again.
+            served = channel == "Shop" or (customer and customer[3] == "Trade")
+            seller = _pick(desk, SALESPEOPLE) if served else ""
             basket = {rng.choices(PRODUCTS, favourites)[0][0]}
             for ref in list(basket):
                 if ref in OFTEN_TOGETHER and rng.random() < 0.38:
@@ -145,6 +158,7 @@ def _sales(rng: random.Random, start: date, customers: list[tuple]) -> list[list
                     f"HP{order_number}", line, ref, day.isoformat(), sign * quantity,
                     sign * (full - discount), customer[0] if customer else "", discount or "",
                     region, channel, "Seasonal sale" if sale else "",
+                    seller, payment, customer[3] if customer else "",
                 ])
     return rows
 

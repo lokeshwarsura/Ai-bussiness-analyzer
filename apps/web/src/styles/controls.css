@@ -282,6 +282,14 @@ legend {
   width: 11rem;
 }
 
+/* All seven menus of a sales file with every column stay on one line. */
+@media (min-width: 48.01rem) {
+  .filters:not(.period) > .field {
+    flex: 1 1 9rem;
+    max-width: 11rem;
+  }
+}
+
 .search {
   display: flex;
   align-items: end;

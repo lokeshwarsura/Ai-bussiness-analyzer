@@ -35,7 +35,12 @@ from app.imports.datasets import DATASETS, Dataset, mapping_problems
 from app.imports.doubts import Answers
 from app.imports.reader import FileProblem
 from app.imports.reading import a_place
-from app.imports.service import change_layout, create_upload, same_file_imported
+from app.imports.service import (
+    change_layout,
+    create_upload,
+    now_readable,
+    same_file_imported,
+)
 from app.organisations.context import Analyst, OrgContext, Viewer
 
 router = APIRouter(tags=["imports"])
@@ -117,6 +122,13 @@ class StartedFrom(BaseModel):
     id: uuid.UUID
     filename: str
     committed_at: datetime
+    new_fields: list[str] = []
+    """What the app can use now and could not use then."""
+
+
+class NewColumn(BaseModel):
+    field: str
+    column: str
 
 
 class UploadOut(BaseModel):
@@ -159,6 +171,8 @@ class UploadDetail(UploadOut):
     preview: list[PreviewItem]
     warnings: list[str]
     already_imported: bool
+    now_readable: list[NewColumn]
+    """Columns of a finished import that the app had no use for at that time."""
 
 
 Typed = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
@@ -309,6 +323,10 @@ def _detail(db: Session, upload: Upload) -> UploadDetail:
         preview=(upload.preview or {}).get("items", []),
         warnings=(upload.preview or {}).get("warnings", []),
         already_imported=same_file_imported(db, upload),
+        now_readable=[
+            NewColumn(field=DATASETS[upload.dataset].field(key).label, column=column)
+            for key, column in now_readable(db, upload).items()
+        ],
     )
 
 
@@ -398,6 +416,32 @@ def upload_file(
                 dataset,
                 filename,
                 file.file.read(),
+                context.user_id,
+            )
+        except FileProblem as problem:
+            raise HTTPException(422, str(problem)) from None
+        _record(context, "file_added", upload)
+        context.db.commit()
+    return _detail(context.db, upload)
+
+
+@router.post("/organisations/{organisation_id}/uploads/{upload_id}/again", status_code=201)
+def read_again(upload_id: uuid.UUID, context: Analyst) -> UploadDetail:
+    """A new upload of the same file, which the app has kept. The first import counts
+    until this one is imported too."""
+    earlier = _find(context, upload_id)
+    if earlier.status != "committed":
+        raise HTTPException(409, "Only a finished import can be read again.")
+    with a_place():
+        _check_limits(context, earlier.file_size)
+        content = context.db.get_one(StoredFile, earlier.id).content
+        try:
+            upload = create_upload(
+                context.db,
+                context.organisation,
+                earlier.dataset,
+                earlier.filename,
+                content,
                 context.user_id,
             )
         except FileProblem as problem:
@@ -629,6 +673,10 @@ def completeness(context: Viewer) -> list[DatasetCompleteness]:
                 None,
                 [
                     ("Product ID (lines)", OrderLine.product_ref),
+                    ("Category (lines)", OrderLine.category),
+                    ("Salesperson (lines)", OrderLine.salesperson),
+                    ("Payment method (lines)", OrderLine.payment_method),
+                    ("Customer type (lines)", OrderLine.customer_type),
                     ("Cost (lines)", func.coalesce(OrderLine.unit_cost, OrderLine.total_cost)),
                 ],
             )

@@ -47,7 +47,8 @@ class Answers(BaseModel):
     # Whether the unit price is from before or after the discount.
     price_is: Literal["before", "after"] | None = None
     discount_is: Literal["amount", "share", "percent"] | None = None
-    cost_is: Literal["unit", "line"] | None = None
+    # None of the two: the person is not sure, so the costs stay out.
+    cost_is: Literal["unit", "line", "none"] | None = None
 
 
 def find_doubts(rows: list[Values], mapping: dict[str, str], answers: Answers) -> list[dict]:
@@ -165,9 +166,10 @@ def _which(row: Values) -> str:
     if not str(row["order_id"]).startswith(WITHOUT_NUMBER):
         return f"Order {row['order_id']}"
     day: date | None = row["order_date"]
-    if day is None or row["product"] is None:
+    what = row["product"] or row["category"]
+    if day is None or what is None:
         return "One sale"
-    return f"The sale of {row['product']} on {written_day(day)}"
+    return f"The sale of {what} on {written_day(day)}"
 
 
 def written_day(day: date) -> str:
@@ -270,6 +272,9 @@ def _cost(rows: list[Values], mapping: dict[str, str], answers: Answers) -> dict
         return None
     column = mapping["unit_cost"]
     named = set(words(column))
+    known, lost, fit = _sold_below_cost(rows)
+    if not fit:
+        return _cost_above_price(column, known, lost)
     if named & _ONE_UNIT and not named & _ALL_UNITS:
         return None
     several = [
@@ -286,6 +291,56 @@ def _cost(rows: list[Values], mapping: dict[str, str], answers: Answers) -> dict
         [
             ("unit", f"The cost of one unit, so {_written(many * cost)} for the {_written(many)}"),
             ("line", f"The cost of all {_written(many)} together"),
+        ],
+    )
+
+
+def costs_fit(known: int, lost: int, cost: Decimal, paid: Decimal) -> bool:
+    """Whether the costs can be costs of these sales. Most sales at a loss, and goods for
+    more than twice what they were sold for, are the sign of a wrong column."""
+    return lost * 2 <= known or cost <= paid * 2
+
+
+def _sold_below_cost(rows: list[Values]) -> tuple[list[Values], list[Values], bool]:
+    """The sales with a cost, those of them that would lose money if it is the cost of
+    one unit, and whether that can be true."""
+
+    def paid(row: Values) -> Decimal | None:
+        if row["amount"] is not None or row["unit_price"] is None:
+            return row["amount"]
+        return row["quantity"] * row["unit_price"]
+
+    known = [
+        row
+        for row in rows
+        if row["unit_cost"] and row["quantity"] and row["quantity"] > 0 and (paid(row) or 0) > 0
+    ]
+    lost = [row for row in known if row["quantity"] * row["unit_cost"] > paid(row)]
+    cost = sum((row["quantity"] * row["unit_cost"] for row in known), Decimal(0))
+    return known, lost, costs_fit(len(known), len(lost), cost, sum(map(paid, known), Decimal(0)))
+
+
+def _cost_above_price(column: str, known: list[Values], lost: list[Values]) -> dict:
+    """Most sales would lose money. That is rare in a shop and common in a file whose
+    cost is something else, so the heading is not believed without asking."""
+    row = next((row for row in lost if row["quantity"] > 1), lost[0])
+    many, cost = row["quantity"], row["unit_cost"]
+    units = "1 unit" if many == 1 else f"{_written(many)} units"
+    price = f"for {_written(row['amount'])}"
+    if row["amount"] is None:
+        price = f"at a price of {_written(row['unit_price'])}"
+    one = "The cost of one unit"
+    if many != 1:
+        one += f", so {_written(many * cost)} for the {_written(many)}"
+    return _question(
+        "cost_is",
+        f"In {len(lost):,} of {len(known):,} rows, the goods would have cost more than they were "
+        f"sold for. {_which(row)} has {units} {price}, and {column} says {_written(cost)}. What is "
+        "that?",
+        [
+            ("unit", f"{one}. These were sold at a loss"),
+            *([("line", f"The cost of all {_written(many)} together")] if many != 1 else []),
+            ("none", "I am not sure. Leave the costs out, so that no profit is shown"),
         ],
     )
 

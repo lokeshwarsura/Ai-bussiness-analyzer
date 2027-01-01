@@ -23,12 +23,14 @@ export function Page({ title, aside, children }: PageProps) {
   )
 }
 
+type LoadingProps = { figures: number; className?: string; children?: ReactNode }
+
 /** The place of a row of figures until they are here. */
-export function LoadingFigures({ figures }: { figures: number }) {
+export function LoadingFigures({ figures, className = 'strip', children }: LoadingProps) {
   return (
     <div className="panel" role="status">
       <span className="visually-hidden">Loading</span>
-      <div className="strip" aria-hidden="true">
+      <div className={className} aria-hidden="true">
         {Array.from({ length: figures }, (_, index) => (
           <div key={index} className="figure figure-loading">
             <span className="loading-line" />
@@ -36,6 +38,7 @@ export function LoadingFigures({ figures }: { figures: number }) {
           </div>
         ))}
       </div>
+      {children}
     </div>
   )
 }

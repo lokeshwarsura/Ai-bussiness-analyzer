@@ -1,5 +1,6 @@
 /* The marker says: this can be traced to the rows behind it. A line at rest,
-   and the marker itself when someone points at it. Nothing else may use it. */
+   and the marker itself when someone points at it. Only a chosen line of a list
+   (overview.css) may use it too. */
 .trace,
 .figure-value,
 .figure-inline {
@@ -91,6 +92,7 @@
 
 .figure-note {
   color: var(--ink-soft);
+  text-wrap: balance;
   font-size: 0.875rem;
 }
 
@@ -208,10 +210,6 @@
   padding: 1.5rem;
 }
 
-.statement > .ledger {
-  border-left: 1px solid var(--line);
-}
-
 /* How good a forecast is, beside it */
 .accuracy {
   display: grid;
@@ -282,11 +280,6 @@
 
   .accuracy {
     padding: 1.25rem 1.5rem 1.5rem;
-    border-top: 1px solid var(--line);
-    border-left: 0;
-  }
-
-  .statement > .ledger {
     border-top: 1px solid var(--line);
     border-left: 0;
   }

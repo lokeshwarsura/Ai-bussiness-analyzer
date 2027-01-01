@@ -1,29 +1,43 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { companyPath, useCompany } from '../../app/company'
-import { CompanyWorking, WithoutProducts } from '../../components/analysis'
-import { ErrorBox, Loading, Panel } from '../../components/basics'
-import { Page, PeriodPicker } from '../../components/page'
+import { useCompany } from '../../app/company'
+import { CompanyWorking } from '../../components/analysis'
+import { ErrorBox } from '../../components/basics'
+import { LoadingFigures, Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
-import { FigureLedger, FigureView } from '../../components/working'
-import { money, percent } from '../../lib/format'
+import { FigureHead } from '../../components/working'
 import { metrics } from '../../lib/metrics'
 import { keepPeriod, useScope } from '../../lib/scope'
-import type { Scope } from '../../lib/scope'
 import { Attention } from './attention'
+import { Chosen } from './chosen'
 import { FirstSales } from './no-sales'
+import { Sources } from './sources'
+import { TopProducts } from './top-products'
 
 export function Overview() {
   const company = useCompany()
   const scope = useScope()
-  const summary = useQuery(metrics.summary(company.id, scope.period))
+  const summary = useQuery(metrics.summary(company.id, scope.query))
+
+  // The button that undid the last choice leaves the page with it. Without this, the
+  // keyboard would start again from the top of the page.
+  useEffect(() => {
+    if (document.activeElement === document.body) {
+      document.getElementById('content')?.focus({ preventScroll: true })
+    }
+  }, [scope.params])
 
   if (summary.isPending) {
     return (
       <Page title="Overview" aside={<PeriodPicker scope={scope} shown={null} />}>
-        <div className="panel">
-          <Loading shape="chart" />
-        </div>
+        <LoadingFigures figures={5} className="statement-head">
+          <div className="statement-body" aria-hidden="true">
+            <div className="statement-loading">
+              <div className="loading-line" />
+            </div>
+            <div className="attention" />
+          </div>
+        </LoadingFigures>
       </Page>
     )
   }
@@ -41,75 +55,22 @@ export function Overview() {
       </Page>
     )
   }
-  const [revenue, ...others] = summary.data.figures
   return (
     <Page title="Overview" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
-      <CompanyWorking orders={() => `/sales${keepPeriod(scope.params)}#orders`}>
-        <div className={summary.isPlaceholderData ? 'panel old' : 'panel'}>
-          <div className="statement">
-            <div className="statement-main">
-              {revenue && <FigureView figure={revenue} lead />}
-              <TrendPanel company={company.id} query={scope.period} />
-            </div>
-            <FigureLedger figures={others} />
+      <Chosen scope={scope} />
+      <div className="panel">
+        <CompanyWorking orders={() => `/sales${keepPeriod(scope.params, scope.filters)}#orders`}>
+          <div className={summary.isPlaceholderData ? 'old' : undefined}>
+            <FigureHead figures={summary.data.figures} />
           </div>
+        </CompanyWorking>
+        <div className="statement-body">
+          <TrendPanel scope={scope} />
+          <Attention scope={scope} />
         </div>
-      </CompanyWorking>
-      <div className="pair">
-        <Attention scope={scope} />
-        <TopProducts scope={scope} />
       </div>
+      <Sources scope={scope} />
+      <TopProducts scope={scope} />
     </Page>
-  )
-}
-
-function TopProducts({ scope }: { scope: Scope }) {
-  const company = useCompany()
-  const top = useQuery(metrics.breakdown(company.id, 'product', { ...scope.period, limit: 5 }))
-  const all = companyPath(company, `/products${keepPeriod(scope.params)}`)
-  return (
-    <Panel title="Top products by revenue" aside={<Link to={all}>All products</Link>}>
-      {top.isPending && <Loading shape="rows" lines={6} />}
-      {top.isError && <ErrorBox error={top.error} retry={() => void top.refetch()} />}
-      {top.data?.reason && <p className="panel-body soft">{top.data.reason}</p>}
-      {top.data && top.data.groups.length > 0 && (
-        <WithoutProducts orders={top.data.whole_orders} />
-      )}
-      {top.data && top.data.groups.length > 0 && (
-        <div className={top.isPlaceholderData ? 'table-wrap old' : 'table-wrap'}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Product</th>
-                <th scope="col" className="number">
-                  Revenue
-                </th>
-                <th scope="col" className="number">
-                  Share
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {top.data.groups.map((group) => (
-                <tr key={group.key ?? ''}>
-                  <th scope="row">
-                    <Link
-                      to={companyPath(
-                        company,
-                        `/sales${keepPeriod(scope.params, { product: group.key ?? '' })}`,
-                      )}
-                    >
-                      {group.name ?? group.key ?? 'Not recorded'}
-                    </Link>
-                  </th>
-                  <td className="number">{money(group.revenue, top.data.currency)}</td>
-                  <td className="number">{group.share ? percent(group.share) : 'Not available'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
   )
 }

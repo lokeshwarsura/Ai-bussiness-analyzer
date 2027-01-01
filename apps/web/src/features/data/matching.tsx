@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { companyPath, useCompany } from '../../app/company'
 import { Button, Field, Panel, Problem } from '../../components/basics'
 import type { Dataset, Schemas, UploadDetail } from '../../lib/api'
-import { moment } from '../../lib/format'
+import { count, listed, moment } from '../../lib/format'
 import { CURRENCIES } from '../companies/company-form'
 import { Contents } from './contents'
 import { Match } from './match'
@@ -49,12 +49,12 @@ function sorted(upload: UploadDetail, { fields, one_of }: Fields) {
 type RowIs = NonNullable<Answers['row_is']>
 
 /** What the columns say about a row, if they do. With a product it is a line of an
- * order, or a sale of its own when no column can be the order number. A quantity
- * does not tell: it can be how many items the whole order has. */
+ * order, or a sale of its own when no column can be the order number. A category
+ * says the same. A quantity does not: it can be how many items the whole order has. */
 function rowShown({ mapping, unclear }: UploadDetail): RowIs | undefined {
   const shows = (key: string) => key in mapping || key in unclear
   if (shows('line_number')) return 'line'
-  if (shows('product')) return shows('order_id') ? 'line' : 'sale'
+  if (shows('product') || shows('category')) return shows('order_id') ? 'line' : 'sale'
 }
 
 const ROW_HINTS: Record<RowIs, string> = {
@@ -71,7 +71,8 @@ function fieldsOf(dataset: Dataset, row_is: Answers['row_is']): Fields {
   if (!order_fields || row_is === 'line') return dataset
   const fields = (row_is === 'sale' && sale_fields) || order_fields
   const has = (key: string) => fields.some((field) => field.key === key)
-  return { fields, one_of: dataset.one_of.filter((keys) => keys.every(has)) }
+  const one_of = dataset.one_of.map((keys) => keys.filter(has)).filter((keys) => keys.length > 0)
+  return { fields, one_of }
 }
 
 /** Which column holds what. Starts from what the app found; the person decides. */
@@ -171,7 +172,12 @@ export function Matching(props: Props) {
         (upload.started_from ? (
           <Earlier from={upload.started_from} answers={answers} ask={() => setAnswers({})} />
         ) : (
-          <Recognised upload={upload} dataset={dataset} kinds={kinds} />
+          <Recognised
+            upload={upload}
+            dataset={dataset}
+            kinds={kinds}
+            used={upload.columns.length - unused.length}
+          />
         ))}
 
       <Panel title="Your file">
@@ -281,18 +287,20 @@ function Matches({ title, hint, children }: MatchesProps) {
   )
 }
 
-type RecognisedProps = Pick<Props, 'upload' | 'dataset' | 'kinds'>
+type RecognisedProps = Pick<Props, 'upload' | 'dataset' | 'kinds'> & { used: number }
 
-function Recognised({ upload, dataset, kinds }: RecognisedProps) {
+function Recognised({ upload, dataset, kinds, used }: RecognisedProps) {
   const best = upload.guesses.find((guess) => guess.fits)
   const name = dataset.label.toLowerCase()
+  const all = upload.columns.length
   const other = kinds.find((kind) => kind.key === best?.dataset)?.label.toLowerCase()
   if (upload.guesses.some((guess) => guess.fits && guess.dataset === dataset.key)) {
     return (
       <div className="notice">
         <p>
-          This looks like {name}. See if the columns below are right, then check the file. Nothing
-          is imported yet.
+          This looks like {name}. We can use{' '}
+          {used === all ? `all ${count(all)}` : `${count(used)} of its ${count(all)}`} columns. See
+          if they are right, then check the file. Nothing is imported yet.
         </p>
       </div>
     )
@@ -333,6 +341,9 @@ function Earlier({ from, answers, ask }: EarlierProps) {
               <li key={line}>{line}</li>
             ))}
           </ul>
+        )}
+        {from.new_fields.length > 0 && (
+          <p>The app can use more of it now: {listed(from.new_fields)}.</p>
         )}
       </div>
       {lines.length > 0 && <Button onClick={ask}>Ask me again</Button>}

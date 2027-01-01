@@ -80,7 +80,7 @@ it('asks when only a quantity is there, because it can be of the whole order', a
 it('says what it took over from the last import', async () => {
   openFile({
     answers: { row_is: 'order' },
-    started_from: { id: 'file-0', filename: 'may.csv', committed_at: '2026-03-01T09:00:00Z' },
+    started_from: { id: 'file-0', filename: 'may.csv', committed_at: '2026-03-01T09:00:00Z', new_fields: [] },
   })
   expect(await screen.findByText('Each row is one whole order.')).toBeVisible()
   expect(screen.getByLabelText(QUESTION)).toHaveValue('order')

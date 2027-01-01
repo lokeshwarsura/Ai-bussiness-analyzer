@@ -1,8 +1,9 @@
-"""What needs attention: gaps in the data and products sold at a loss.
+"""What needs attention: costs that do not fit, products sold at a loss and gaps in the data.
 
 Written rules over computed figures. No match means no item.
 """
 
+import uuid
 from decimal import Decimal
 from typing import Literal
 
@@ -12,9 +13,10 @@ from sqlalchemy.orm import Session
 
 from app.core.models import Organisation, Product, Upload
 from app.core.numbers import ExactDecimal
+from app.imports.service import now_readable
 from app.metrics.figure import Unit
 from app.metrics.period import Period
-from app.metrics.sales import SalesFilter, _facts, _measures
+from app.metrics.sales import SalesFilter, _facts, _measures, costs
 
 MAX_LOSS_ITEMS = 3
 
@@ -25,8 +27,9 @@ class AttentionItem(BaseModel):
     detail: str
     value: ExactDecimal | None = None
     unit: Unit | None = None
-    action: Literal["open_product", "open_data", "upload_products"]
+    action: Literal["open_product", "open_data", "open_upload", "upload_products"]
     product: str | None = None
+    upload: uuid.UUID | None = None
 
 
 def _count(number: int, one: str, many: str) -> str:
@@ -38,6 +41,20 @@ def attention(db: Session, organisation: Organisation, period: Period) -> list[A
     measures = _measures(facts)
     items: list[AttentionItem] = []
 
+    found = costs(db, organisation, period)
+    if found.do_not_fit:
+        items.append(
+            AttentionItem(
+                key="costs_do_not_fit",
+                title="The costs do not fit these sales",
+                detail=(
+                    f"{found.above:,} of {_count(found.known, 'order line', 'order lines')} cost "
+                    "more than they were sold for, so the profit says little. Read the file again "
+                    "and say what its cost column means, or leave it out."
+                ),
+                action="open_data",
+            )
+        )
     profit = measures["gross_profit"]
     losses = db.execute(
         select(
@@ -50,7 +67,8 @@ def attention(db: Session, organisation: Organisation, period: Period) -> list[A
         .group_by(facts.c.product)
         .having(profit < 0, measures["covered_lines"] == measures["lines"])
         .order_by(profit)
-        .limit(MAX_LOSS_ITEMS)
+        # Then every product seems to lose money, and that says nothing about any of them.
+        .limit(0 if found.do_not_fit else MAX_LOSS_ITEMS)
     ).all()
     items += [
         AttentionItem(
@@ -64,6 +82,24 @@ def attention(db: Session, organisation: Organisation, period: Period) -> list[A
         )
         for row in losses
     ]
+
+    imports = db.scalars(
+        select(Upload).where(Upload.organisation_id == organisation.id, Upload.dataset == "sales")
+    )
+    for upload in imports:
+        if columns := now_readable(db, upload):
+            items.append(
+                AttentionItem(
+                    key=f"new_columns:{upload.id}",
+                    title=(
+                        f"{upload.filename} has {_count(len(columns), 'column', 'columns')} that "
+                        "the app can use now"
+                    ),
+                    detail=f"{', '.join(columns.values())}. Open the import and read it again.",
+                    action="open_upload",
+                    upload=upload.id,
+                )
+            )
 
     lines, whole, covered, orders, unnamed, unknown = db.execute(
         select(

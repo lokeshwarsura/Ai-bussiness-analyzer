@@ -1,12 +1,15 @@
+import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../../app/company'
-import { ErrorBox, Loading, Panel } from '../../components/basics'
+import { Button, ErrorBox, Loading } from '../../components/basics'
 import type { Company, Schemas } from '../../lib/api'
 import { figure } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import { keepPeriod } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
+
+const SHOWN = 3
 
 type ActionProps = { item: Schemas['AttentionItem']; company: Company; scope: Scope }
 
@@ -18,42 +21,57 @@ function Action({ item, company, scope }: ActionProps) {
   if (item.action === 'open_data') {
     return <Link to={companyPath(company, '/data')}>See your files</Link>
   }
+  if (item.action === 'open_upload') {
+    return <Link to={companyPath(company, `/data/uploads/${item.upload}`)}>Open the import</Link>
+  }
   if (!canImport(company)) return null
   return <Link to={companyPath(company, '/data/new?dataset=products')}>Add products</Link>
 }
 
+/** About all sales of the period, also while only some of them are shown. */
 export function Attention({ scope }: { scope: Scope }) {
   const company = useCompany()
   const attention = useQuery(metrics.attention(company.id, scope.period))
+  const id = useId()
+  const [all, setAll] = useState(false)
+  const { data } = attention
   return (
-    <Panel title="Needs attention">
+    <section className="attention" aria-labelledby={id}>
+      <header className="panel-head">
+        <h2 id={id}>Needs attention</h2>
+      </header>
       {attention.isPending && <Loading shape="rows" />}
       {attention.isError && (
         <ErrorBox error={attention.error} retry={() => void attention.refetch()} />
       )}
-      {attention.data?.length === 0 && (
+      {data?.length === 0 && (
         <p className="panel-body soft">
           Nothing for this period. Loss-making products and gaps in your data would appear here.
         </p>
       )}
-      {attention.data && attention.data.length > 0 && (
-        <ul className={attention.isPlaceholderData ? 'rows old' : 'rows'}>
-          {attention.data.map((item) => (
+      {data && data.length > 0 && (
+        <ul className={attention.isPlaceholderData ? 'attention-items old' : 'attention-items'}>
+          {(all ? data : data.slice(0, SHOWN)).map((item) => (
             <li key={item.key}>
-              <div>
-                <strong>{item.title}</strong>
-                <p className="soft">
-                  {item.value != null &&
-                    item.unit &&
-                    `${figure(item.value, item.unit, company.currency)}. `}
-                  {item.detail}
-                </p>
-              </div>
+              <strong>{item.title}</strong>
+              <p className="soft">
+                {item.value != null &&
+                  item.unit &&
+                  `${figure(item.value, item.unit, company.currency)}. `}
+                {item.detail}
+              </p>
               <Action item={item} company={company} scope={scope} />
             </li>
           ))}
         </ul>
       )}
-    </Panel>
+      {data && data.length > SHOWN && (
+        <div className="panel-body">
+          <Button look="quiet" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? `Show the first ${SHOWN}` : `Show all ${data.length}`}
+          </Button>
+        </div>
+      )}
+    </section>
   )
 }

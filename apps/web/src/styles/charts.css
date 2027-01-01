@@ -25,6 +25,25 @@
   pointer-events: none;
 }
 
+/* All sales, behind the part that is shown */
+.bar-all {
+  fill: var(--sunken);
+  stroke: var(--edge);
+  pointer-events: none;
+}
+
+.key-bar {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.key-all {
+  border: 1px solid var(--edge);
+  background: var(--sunken);
+}
+
 .bar-partial {
   fill: url('#partial');
   stroke: var(--accent);

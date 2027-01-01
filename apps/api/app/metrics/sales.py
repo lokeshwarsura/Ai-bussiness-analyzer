@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from app.analytics.minimums import MINIMUMS
 from app.core.models import CustomerOrder, OrderLine, Organisation, Product, Upload
 from app.core.numbers import money_per, ratio
+from app.imports.doubts import costs_fit
 from app.metrics.figure import (
     Exclusion,
     Figure,
@@ -78,6 +79,9 @@ class SalesFilter:
     region: str | None = None
     channel: str | None = None
     campaign: str | None = None
+    salesperson: str | None = None
+    payment_method: str | None = None
+    customer_type: str | None = None
     customer: str | None = None
     # Leaves out orders without products, for figures that are about products.
     with_products: bool = False
@@ -168,6 +172,12 @@ def line_cost(currency: Any) -> tuple[ColumnElement, ColumnElement]:
     )
 
 
+# The name in the Products upload is the one to go by. The category is that of the
+# sale if the file says it, because a product can be sold in two of them.
+PRODUCT_NAME = func.coalesce(Product.name, OrderLine.product_name)
+CATEGORY = func.coalesce(OrderLine.category, Product.category)
+
+
 def _facts(
     organisation: Organisation,
     period: Period,
@@ -192,15 +202,18 @@ def _facts(
             CustomerOrder.upload_id.label("order_upload_id"),
             func.coalesce(OrderLine.total_cost, OrderLine.quantity * unit_cost).label("cost"),
             cost_upload_id.label("cost_upload_id"),
-            Product.upload_id.label("product_upload_id"),
+            case((OrderLine.category.is_(None), Product.upload_id)).label("product_upload_id"),
             CustomerOrder.order_date,
             CustomerOrder.customer_ref,
             CustomerOrder.region,
             CustomerOrder.channel,
             CustomerOrder.campaign,
+            OrderLine.salesperson,
+            OrderLine.payment_method,
+            OrderLine.customer_type,
             OrderLine.product_ref.label("product"),
-            Product.name.label("product_name"),
-            Product.category,
+            PRODUCT_NAME.label("product_name"),
+            CATEGORY.label("category"),
         )
         .join(
             CustomerOrder,
@@ -226,10 +239,13 @@ def _facts(
             ~is_sale if not_sales else is_sale,
             *([OrderLine.quantity.is_not(None)] if filters.by_line else []),
             *_matches(OrderLine.product_ref, filters.product),
-            *_matches(Product.category, filters.category),
+            *_matches(CATEGORY, filters.category),
             *_matches(CustomerOrder.region, filters.region),
             *_matches(CustomerOrder.channel, filters.channel),
             *_matches(CustomerOrder.campaign, filters.campaign),
+            *_matches(OrderLine.salesperson, filters.salesperson),
+            *_matches(OrderLine.payment_method, filters.payment_method),
+            *_matches(OrderLine.customer_type, filters.customer_type),
             *_matches(CustomerOrder.customer_ref, filters.customer),
         )
     )
@@ -716,7 +732,16 @@ def _buckets(
 
 # --- Breakdowns ---------------------------------------------------------------
 
-Dimension = Literal["product", "category", "region", "channel", "campaign"]
+Dimension = Literal[
+    "product",
+    "category",
+    "region",
+    "channel",
+    "campaign",
+    "salesperson",
+    "payment_method",
+    "customer_type",
+]
 
 
 @dataclass(frozen=True)
@@ -842,6 +867,31 @@ def breakdown(
         for row in rows
     ]
     return found, groups
+
+
+@dataclass(frozen=True)
+class Costs:
+    """How many lines have a cost, and how many of them cost more than they brought in."""
+
+    known: int
+    above: int
+    do_not_fit: bool
+
+
+def costs(db: Session, organisation: Organisation, period: Period) -> Costs:
+    """An import asks about costs that do not fit. These can also come from a Products
+    upload, or from an import that was made before there was such a question."""
+    facts = _facts(organisation, period, SalesFilter()).subquery()
+    sold = and_(_sold(facts), facts.c.cost > 0)
+    known, above, cost, paid = db.execute(
+        select(
+            func.count().filter(sold),
+            func.count().filter(and_(sold, facts.c.cost > facts.c.amount)),
+            func.coalesce(func.sum(facts.c.cost).filter(sold), 0),
+            func.coalesce(func.sum(facts.c.amount).filter(sold), 0),
+        )
+    ).one()
+    return Costs(known, above, not costs_fit(known, above, cost, paid))
 
 
 @dataclass(frozen=True)

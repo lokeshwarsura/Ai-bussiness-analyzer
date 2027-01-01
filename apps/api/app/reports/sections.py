@@ -58,6 +58,9 @@ GROUPS: dict[Dimension, str] = {
     "region": "Regions",
     "channel": "Sales channels",
     "campaign": "Campaigns",
+    "salesperson": "Salespeople",
+    "payment_method": "Payment methods",
+    "customer_type": "Customer types",
 }
 OWN_DAYS = "This does not follow the chosen dates. It covers {days}."
 
@@ -178,7 +181,7 @@ def breakdown(found: Breakdown, title: str, revenue: Figure) -> Table:
     return Table(
         title=title,
         columns=[
-            Column(found.dimension.capitalize()),
+            Column(found.dimension.replace("_", " ").capitalize()),
             *([Column("Product ID", only_in_workbook=True)] if product else []),
             Column("Revenue", "money"),
             Column("On the period before", "change"),

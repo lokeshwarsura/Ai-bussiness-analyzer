@@ -31,6 +31,9 @@ _ON_SCREEN: dict[Dimension, str] = {
     "region": "region",
     "channel": "sales channel",
     "campaign": "campaign",
+    "salesperson": "salesperson",
+    "payment_method": "payment method",
+    "customer_type": "customer type",
 }
 
 
@@ -60,6 +63,9 @@ class _Only(_Dates):
     region: str | None = Field(None, description="Only this region.")
     channel: str | None = Field(None, description="Only this sales channel.")
     campaign: str | None = Field(None, description="Only this campaign.")
+    salesperson: str | None = Field(None, description="Only sales by this person of the company.")
+    payment_method: str | None = Field(None, description="Only sales paid in this way.")
+    customer_type: str | None = Field(None, description="Only this type of customer.")
 
 
 class _By(_Only):
@@ -114,8 +120,10 @@ def _find(scope: Scope, kind: Dimension, wanted: str) -> tuple[str, str]:
         return exact[0]
     if exact:
         ids = ", ".join(f'"{neutral(key)}"' for _, key in exact[:MOST_ROWS])
-        raise NotPossible(f"More than one {kind} has this name. Use one of these IDs: {ids}.")
-    message = f'There is no {kind} called "{neutral(wanted)}".'
+        raise NotPossible(
+            f"More than one {_ON_SCREEN[kind]} has this name. Use one of these IDs: {ids}."
+        )
+    message = f'There is no {_ON_SCREEN[kind]} called "{neutral(wanted)}".'
     if named:
         close = ", ".join(f'"{neutral(name)}"' for name, _ in named[:MOST_ROWS])
         message += f" These names contain it: {close}."
@@ -233,7 +241,8 @@ _KNOWN: dict[str, tuple[type[_Nothing], Callable[..., Found], str]] = {
         _sales_figures,
         "Totals for a period: revenue, gross profit, gross margin, orders and average order "
         "value, each compared with the period before and a year earlier. Use this for how much was "
-        "sold or earned, and with a limit for one product, category, region, channel or campaign.",
+        "sold or earned, and with a limit for one product, category, region, channel, campaign, "
+        "salesperson, payment method or customer type.",
     ),
     "sales_over_time": (
         _Only,
@@ -245,8 +254,9 @@ _KNOWN: dict[str, tuple[type[_Nothing], Callable[..., Found], str]] = {
         _By,
         _sales_by,
         "Revenue, change, share, orders, quantity, gross profit and gross margin for each product, "
-        "category, region, sales channel or campaign. Use this to rank, to compare, or to find the "
-        "name of something. Use sort lowest_margin for what earns least on each sale.",
+        "category, region, sales channel, campaign, salesperson, payment method or customer type. "
+        "Use this to rank, to compare, or to find the name of something. Use sort lowest_margin "
+        "for what earns least on each sale.",
     ),
     "customers": (
         _Dates,

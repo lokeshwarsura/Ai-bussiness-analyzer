@@ -19,7 +19,7 @@ export function WhatIsSent({ model }: { model: string }) {
         <dd>
           The question, and up to six earlier questions and answers of the same person. Today’s
           date and your currency. Totals, and the names and totals of products, categories, regions,
-          channels and campaigns. Words that stand out in reviews.
+          channels, campaigns, salespeople, payment methods and customer types. Words that stand out in reviews.
         </dd>
         <dt>Not sent, unless somebody types it into a question</dt>
         <dd>

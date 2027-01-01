@@ -73,7 +73,7 @@ it('takes the rows as lines when an order number may be there', async () => {
 it('says what it took over from the last import', async () => {
   openFile({
     answers: { row_is: 'sale' },
-    started_from: { id: 'file-0', filename: 'may.csv', committed_at: '2026-03-01T09:00:00Z' },
+    started_from: { id: 'file-0', filename: 'may.csv', committed_at: '2026-03-01T09:00:00Z', new_fields: [] },
   })
   expect(await screen.findByText('Each row is one sale, without an order number.')).toBeVisible()
 })

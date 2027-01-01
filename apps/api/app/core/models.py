@@ -320,6 +320,8 @@ class OrderLine(Versioned, Base):
     order_ref: Mapped[str]
     line_number: Mapped[str | None]
     product_ref: Mapped[str | None]
+    product_name: Mapped[str | None]
+    category: Mapped[str | None]
     # None for an order that its file gives in one row, without products.
     quantity: Mapped[Decimal | None]
     # Only a line that does not count can lack its amount.
@@ -328,6 +330,10 @@ class OrderLine(Versioned, Base):
     unit_cost: Mapped[Decimal | None]
     total_cost: Mapped[Decimal | None]
     discount: Mapped[Decimal | None]
+    # About the order, and still here: two people can share one.
+    salesperson: Mapped[str | None]
+    payment_method: Mapped[str | None]
+    customer_type: Mapped[str | None]
     status: Mapped[str | None]
     # False for a cancelled line, or one with a status that is not a sale.
     counts: Mapped[bool] = mapped_column(Boolean, server_default="true")

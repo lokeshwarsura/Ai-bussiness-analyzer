@@ -964,6 +964,65 @@
         }
       }
     },
+    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/again": {
+      "post": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Read Again",
+        "description": "A new upload of the same file, which the app has kept. The first import counts\nuntil this one is imported too.",
+        "operationId": "read_again",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "upload_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Upload Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organisations/{organisation_id}/uploads/{upload_id}": {
       "get": {
         "tags": [
@@ -1564,6 +1623,57 @@
             }
           },
           {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
             "name": "customer",
             "in": "query",
             "required": false,
@@ -1766,6 +1876,57 @@
             }
           },
           {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
             "name": "customer",
             "in": "query",
             "required": false,
@@ -1882,7 +2043,10 @@
                 "category",
                 "region",
                 "channel",
-                "campaign"
+                "campaign",
+                "salesperson",
+                "payment_method",
+                "customer_type"
               ],
               "type": "string",
               "title": "Dimension"
@@ -2040,6 +2204,57 @@
             }
           },
           {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
             "name": "customer",
             "in": "query",
             "required": false,
@@ -2116,6 +2331,271 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Breakdown"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/metrics/splits": {
+      "get": {
+        "tags": [
+          "metrics"
+        ],
+        "summary": "Read Splits",
+        "operationId": "read_splits",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 25,
+              "minimum": 1,
+              "default": 5,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Region"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "name": "campaign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Campaign"
+            }
+          },
+          {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
+            }
+          },
+          {
+            "name": "customer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Splits"
                 }
               }
             }
@@ -2239,6 +2719,57 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
             }
           },
           {
@@ -2478,6 +3009,57 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
             }
           },
           {
@@ -2739,6 +3321,57 @@
                 }
               ],
               "title": "Campaign"
+            }
+          },
+          {
+            "name": "salesperson",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Salesperson"
+            }
+          },
+          {
+            "name": "payment_method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payment Method"
+            }
+          },
+          {
+            "name": "customer_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Customer Type"
             }
           },
           {
@@ -4954,7 +5587,8 @@
                 "type": "string",
                 "enum": [
                   "unit",
-                  "line"
+                  "line",
+                  "none"
                 ]
               },
               {
@@ -5048,6 +5682,7 @@
             "enum": [
               "open_product",
               "open_data",
+              "open_upload",
               "upload_products"
             ],
             "title": "Action"
@@ -5062,6 +5697,18 @@
               }
             ],
             "title": "Product"
+          },
+          "upload": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upload"
           }
         },
         "type": "object",
@@ -5112,7 +5759,10 @@
               "category",
               "region",
               "channel",
-              "campaign"
+              "campaign",
+              "salesperson",
+              "payment_method",
+              "customer_type"
             ],
             "title": "Dimension"
           },
@@ -6711,6 +7361,48 @@
             },
             "type": "array",
             "title": "Campaign"
+          },
+          "salesperson": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Salesperson"
+          },
+          "payment_method": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Payment Method"
+          },
+          "customer_type": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Customer Type"
           }
         },
         "type": "object",
@@ -6718,7 +7410,10 @@
           "category",
           "region",
           "channel",
-          "campaign"
+          "campaign",
+          "salesperson",
+          "payment_method",
+          "customer_type"
         ],
         "title": "FilterOptions"
       },
@@ -7439,7 +8134,10 @@
               "category",
               "region",
               "channel",
-              "campaign"
+              "campaign",
+              "salesperson",
+              "payment_method",
+              "customer_type"
             ],
             "title": "Kind"
           },
@@ -7535,6 +8233,17 @@
               }
             ],
             "title": "Product Name"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
           },
           "quantity": {
             "anyOf": [
@@ -7644,6 +8353,7 @@
           "line_number",
           "product",
           "product_name",
+          "category",
           "quantity",
           "amount",
           "status",
@@ -7773,6 +8483,24 @@
         ],
         "title": "Member"
       },
+      "NewColumn": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "column": {
+            "type": "string",
+            "title": "Column"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "column"
+        ],
+        "title": "NewColumn"
+      },
       "OrderDetail": {
         "properties": {
           "order_id": {
@@ -7828,6 +8556,27 @@
             ],
             "title": "Campaign"
           },
+          "salesperson": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Salesperson"
+          },
+          "payment_method": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Payment Method"
+          },
+          "customer_type": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Customer Type"
+          },
           "currency": {
             "type": "string",
             "title": "Currency"
@@ -7869,6 +8618,9 @@
           "region",
           "channel",
           "campaign",
+          "salesperson",
+          "payment_method",
+          "customer_type",
           "currency",
           "cancelled_on",
           "revenue",
@@ -7975,6 +8727,38 @@
           "orders"
         ],
         "title": "Orders"
+      },
+      "OthersOut": {
+        "properties": {
+          "groups": {
+            "type": "integer",
+            "title": "Groups"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "groups",
+          "revenue",
+          "share"
+        ],
+        "title": "OthersOut"
       },
       "OverTime": {
         "properties": {
@@ -8182,6 +8966,50 @@
           "text"
         ],
         "title": "Part"
+      },
+      "PartOut": {
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          },
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "revenue",
+          "orders",
+          "share"
+        ],
+        "title": "PartOut"
       },
       "People": {
         "properties": {
@@ -9530,6 +10358,104 @@
         ],
         "title": "SourceUpload"
       },
+      "SplitOut": {
+        "properties": {
+          "dimension": {
+            "type": "string",
+            "enum": [
+              "product",
+              "category",
+              "region",
+              "channel",
+              "campaign",
+              "salesperson",
+              "payment_method",
+              "customer_type"
+            ],
+            "title": "Dimension"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/PartOut"
+            },
+            "type": "array",
+            "title": "Groups"
+          },
+          "others": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OthersOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "without_products": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WholeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dimension",
+          "groups",
+          "others",
+          "without_products",
+          "total"
+        ],
+        "title": "SplitOut"
+      },
+      "Splits": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/SplitOut"
+            },
+            "type": "array",
+            "title": "Splits"
+          },
+          "not_recorded": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "product",
+                "category",
+                "region",
+                "channel",
+                "campaign",
+                "salesperson",
+                "payment_method",
+                "customer_type"
+              ]
+            },
+            "type": "array",
+            "title": "Not Recorded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "splits",
+          "not_recorded"
+        ],
+        "title": "Splits"
+      },
       "Started": {
         "properties": {
           "state": {
@@ -9565,6 +10491,14 @@
             "type": "string",
             "format": "date-time",
             "title": "Committed At"
+          },
+          "new_fields": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "New Fields",
+            "default": []
           }
         },
         "type": "object",
@@ -10047,6 +10981,13 @@
           "already_imported": {
             "type": "boolean",
             "title": "Already Imported"
+          },
+          "now_readable": {
+            "items": {
+              "$ref": "#/components/schemas/NewColumn"
+            },
+            "type": "array",
+            "title": "Now Readable"
           }
         },
         "type": "object",
@@ -10083,7 +11024,8 @@
           "questions",
           "preview",
           "warnings",
-          "already_imported"
+          "already_imported",
+          "now_readable"
         ],
         "title": "UploadDetail"
       },
@@ -10292,6 +11234,38 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "WholeOut": {
+        "properties": {
+          "orders": {
+            "type": "integer",
+            "title": "Orders"
+          },
+          "revenue": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Revenue"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "orders",
+          "revenue",
+          "share"
+        ],
+        "title": "WholeOut"
       }
     },
     "securitySchemes": {

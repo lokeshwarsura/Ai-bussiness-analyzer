@@ -56,6 +56,7 @@ export function Match({ field, required, note, upload, column, typed, choose, ty
           required
           maxLength={200}
           autoComplete="off"
+          inputMode={field.key === 'quantity' ? 'decimal' : 'text'}
           placeholder={field.label}
           value={typed}
           onChange={(event) => type(event.target.value)}

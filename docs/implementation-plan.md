@@ -272,6 +272,20 @@ The first file that the owner tried has one row for each sale, with a product, a
 
 Decision 5 stays as it is: totals of a day are still not sales.
 
+### Added after the owner's second request: more of each file, and a new Overview
+
+Branch: `rebuild/detection-and-dashboard`. Built.
+
+**More of each file is used.** A sales file can now also give the product name, the category, the salesperson, the payment method and the type of customer. Migration `0012` stores them with each order line.
+
+- **More names are understood.** The test set has 35 more layouts, such as those of tills, marketplaces and practice files, and says for each one what must be found. Eleven of them are something else or cannot be read safely, such as stock movements and orders to suppliers, and the app must leave those to the person.
+- **A category is enough.** A file that names only the kind of product can be imported. Without a quantity the person can type one for all rows, such as 1.
+- **Costs that cannot be right are asked about.** If more than half of the sales would lose money, and the goods cost more than twice what they were sold for, the app asks what the cost column means. "I am not sure" leaves the costs out, and then no profit is shown.
+- **Earlier imports are not lost.** The app keeps every file, so it says when it can use more columns of one, and "Read this file again" starts from the same choices. The old figures count until the new reading is imported.
+- **Which one wins:** for the category the sales line, for the name the Products upload, and then the other one.
+
+**The Overview** shows where the revenue came from, in lists that each add up to it. Pressing a line shows only those sales everywhere on the page. [design.md](design.md#the-overview) has the plan and the reasons. `GET metrics/splits` answers all lists with one look at the sales. A test adds up the demo company's file a second time in plain Python and compares every line.
+
 ## 8. Phase 9A: hardening on this computer
 
 Branch: `rebuild/phase-9a-hardening`

@@ -291,6 +291,7 @@ it('starts from the last import and shows its answers, which can be asked again'
       id: 'file-0',
       filename: 'february sales.csv',
       committed_at: '2026-03-01T09:00:00Z',
+      new_fields: [],
     },
   })
   expect(await screen.findByRole('link', { name: 'february sales.csv' })).toBeVisible()

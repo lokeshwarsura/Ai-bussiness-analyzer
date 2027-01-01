@@ -30,7 +30,7 @@ from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, Field
 from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
 from app.imports.parsing import Cell, CellError, Share
 from app.imports.reader import FileProblem, Table
-from app.imports.values import is_total
+from app.imports.values import is_total, typed_value
 
 Values = dict[str, Any]
 Records = dict[type[Versioned], list[Values]]
@@ -129,12 +129,17 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     currencies = _currencies(dataset, rows, position)
     # A currency decides how the amounts beside it are read, so it comes first.
     mapped.sort(key=lambda item: item.kind != "currency")
+    typed = {
+        item.key: typed_value(item.kind, options.fixed[item.key])
+        for item in dataset.fields
+        if item.key in options.fixed
+    }
     everything: list[tuple[int, Values]] = []
     failed: set[int] = set()
     totals: set[int] = set()
     while rows:  # each row is let go once it is read, because large files fill the memory
         number, cells = rows.popleft()
-        values: Values = {item.key: options.fixed.get(item.key) for item in dataset.fields}
+        values: Values = {item.key: typed.get(item.key) for item in dataset.fields}
         before = len(result.errors)
         values["currency"] = currencies.get(number, options.currency)
         for item in mapped:
@@ -232,6 +237,8 @@ def _name_sales(rows: list[Values]) -> None:
     copies: dict[str, int] = defaultdict(int)
     for values in rows:
         facts = [values[key] for key in _FACTS_OF_A_SALE]
+        if values["product"] is None:
+            facts.append(values["category"])
         if values["amount"] is None:
             facts.append(values["unit_price"])
         base = _key(*(plain(fact) if isinstance(fact, Decimal) else fact for fact in facts))
@@ -349,6 +356,8 @@ def line_key(values: Values) -> str:
         return _key(values["order_id"], "line", values["line_number"])
     if values["quantity"] is None:
         return _key(values["order_id"], "whole")
+    if values["product"] is None:
+        return _key(values["order_id"], "category", values["category"])
     return _key(values["order_id"], "product", values["product"])
 
 
@@ -359,7 +368,7 @@ def _repeated(values: Values) -> str:
     if values["quantity"] is None:
         return f"{order} is in more than one row, so a row is not a whole order here"
     return (
-        f"{order} lists {values['product']} more than once. "
+        f"{order} lists {values['product'] or values['category']} more than once. "
         "Add a line number column, or combine the rows"
     )
 
@@ -372,6 +381,11 @@ _ORDER_FACTS = {
     "campaign": "campaign",
     "currency": "currency",
 }
+
+
+# Also about the order. A file often gives them on its first row only, and two
+# people can share an order, so lines may differ.
+_SHARED_FACTS = ("salesperson", "payment_method", "customer_type")
 
 
 class _Refused(ValueError):
@@ -398,6 +412,8 @@ def _settle_amounts(values: Values, options: Options) -> None:
     them. Each stays None when the file does not give it. A whole order has no
     quantity, and then its amount is given and it has no cost."""
     answers = options.answers
+    if "quantity" in options.fixed and (values["amount"] or 0) < 0:
+        values["quantity"] = -values["quantity"]  # the row is a return
     quantity: Decimal | None = values["quantity"]
     discount = discount_as_read(values["discount"], answers)
     if isinstance(discount, Share) and discount.part > 1:
@@ -430,6 +446,8 @@ def _settle_amounts(values: Values, options: Options) -> None:
             )
         discount = None if amount is None else share_of(amount, discount.part)
 
+    if answers.cost_is == "none":
+        values["unit_cost"] = None
     cost = values["unit_cost"]
     values["total_cost"] = None
     if cost is not None and answers.cost_is == "line":
@@ -491,6 +509,10 @@ def _build_sales(result: Checked, options: Options) -> None:
                 "cancelled_on": rows[0][1]["cancelled_on"],
             }
         )
+        for key in _SHARED_FACTS:
+            first = next((values[key] for _, values in rows if values[key] is not None), None)
+            for _, values in rows:
+                values[key] = values[key] or first
         line_records.extend(
             {
                 "row_number": number,
@@ -498,11 +520,14 @@ def _build_sales(result: Checked, options: Options) -> None:
                 "order_ref": order_id,
                 "line_number": values["line_number"],
                 "product_ref": values["product"],
+                "product_name": values["product_name"],
+                "category": values["category"],
                 "quantity": values["quantity"],
                 "amount": values["amount"],
                 "unit_cost": values["unit_cost"],
                 "total_cost": values["total_cost"],
                 "discount": values["discount"],
+                **{key: values[key] for key in _SHARED_FACTS},
                 "status": values["status"],
                 "counts": values["counts"],
             }

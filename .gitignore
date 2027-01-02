@@ -1,33 +1,29 @@
-# Node dependencies
-node_modules/
-dist/
-dist-ssr/
+# Secrets and settings of this computer
+.env
+.env.*
+!.env.example
 *.local
 
-# Python caches & virtual environments
+# Installed and generated files
+node_modules/
+dist/
+coverage/
 __pycache__/
 *.pyc
-*.pyo
-*.pyd
-.Python
-env/
-venv/
 .venv/
-pip-log.txt
-pip-delete-this-directory.txt
-.ipynb_checkpoints/
+venv/
 .pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 
-# Databases & local state
-backend/app/platform.db
-.sqlite
+# Business data does not belong in the repository
+*.csv
+*.xlsx
 *.db
-
-# Operating System files
-.DS_Store
-Thumbs.db
-
-# Exclude massive unused raw datasets
+*.sqlite
 online details/
 retail transcript/
 
+# Operating system files
+.DS_Store
+Thumbs.db

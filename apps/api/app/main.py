@@ -1,0 +1,47 @@
+"""The HTTP application."""
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from sqlalchemy import text
+
+from app.core.config import get_settings
+from app.core.db import app_engine
+from app.imports.routes import router as imports_router
+from app.metrics.routes import router as metrics_router
+from app.organisations.routes import router as organisations_router
+
+PREFIX = "/api/v1"
+
+
+def create_app() -> FastAPI:
+    get_settings()  # refuse to start with unsafe or missing settings
+    app = FastAPI(
+        title="Business Analyzer",
+        version="0.1.0",
+        docs_url=f"{PREFIX}/docs",
+        redoc_url=None,
+        openapi_url=f"{PREFIX}/openapi.json",
+        generate_unique_id_function=lambda route: route.name,
+    )
+
+    @app.middleware("http")
+    async def no_shared_caching(request: Request, call_next) -> Response:
+        """Company data must never be stored by a proxy or shared cache."""
+        response = await call_next(request)
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    health = APIRouter(tags=["health"])
+
+    @health.get("/health")
+    def read_health() -> dict[str, str]:
+        with app_engine().connect() as connection:
+            connection.execute(text("select 1"))
+        return {"status": "ok"}
+
+    for router in (health, organisations_router, imports_router, metrics_router):
+        app.include_router(router, prefix=PREFIX)
+    return app
+
+
+app = create_app()

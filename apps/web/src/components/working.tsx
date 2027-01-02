@@ -1,0 +1,221 @@
+import { createContext, useContext, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
+import { TrendingDown, TrendingUp } from 'lucide-react'
+import type { Figure } from '../lib/api'
+import { count, figure as written, moment, percent, points, range } from '../lib/format'
+import { Dialog } from './basics'
+
+type Comparison = NonNullable<Figure['comparisons']>[number]
+
+/** For a full year both comparisons cover the same days, so one is enough. */
+function distinct(comparisons: Figure['comparisons'] = []) {
+  const [previous, lastYear] = comparisons
+  const same = previous && lastYear && previous.period.start === lastYear.period.start
+  return same ? [lastYear] : comparisons
+}
+
+const BASIS = { previous_period: 'the period before', last_year: 'last year' } as const
+
+/** A sign, an arrow and words. Colour only repeats what they already say. */
+function Change({ comparison }: { comparison: Comparison }) {
+  if (comparison.change == null) return null
+  const number = Number(comparison.change)
+  const size =
+    comparison.change_unit === 'points' ? points(comparison.change) : percent(comparison.change)
+  const Icon = number < 0 ? TrendingDown : TrendingUp
+  return (
+    <span className={number < 0 ? 'change change-down' : number > 0 ? 'change change-up' : 'change'}>
+      {number !== 0 && <Icon size={16} aria-hidden="true" />}
+      {number > 0 ? `+${size}` : size}
+    </span>
+  )
+}
+
+type Links = {
+  /** Where the orders behind a figure are listed, for the current filters. */
+  ordersLink: string
+  uploadLink: (id: string) => string
+  /** Where to add a missing kind of file. Left out for people who cannot. */
+  addLink?: (dataset: string) => string
+}
+
+type Show = { open: (figure: Figure) => void; addLink?: Links['addLink'] }
+
+const WorkingContext = createContext<Show>({ open: () => {} })
+
+export function WorkingProvider({ children, ...links }: Links & { children: ReactNode }) {
+  const { key } = useLocation()
+  // Tied to the place it was opened in, so following a link closes the panel.
+  const [shown, setShown] = useState<{ figure: Figure; at: string } | null>(null)
+  return (
+    <WorkingContext
+      value={{ open: (figure) => setShown({ figure, at: key }), addLink: links.addLink }}
+    >
+      {children}
+      {shown?.at === key && (
+        <Dialog side title="How this was worked out" close={() => setShown(null)}>
+          <Working figure={shown.figure} {...links} />
+        </Dialog>
+      )}
+    </WorkingContext>
+  )
+}
+
+const shownValue = ({ value, unit, currency }: Figure) =>
+  value === null ? 'Not available' : written(value, unit, currency)
+
+/** Figures side by side, all in the size that fits the longest one. */
+export function FigureStrip({ figures, className }: { figures: Figure[]; className?: string }) {
+  const longest = Math.max(...figures.map((figure) => shownValue(figure).length))
+  return (
+    <div className={['strip', className].filter(Boolean).join(' ')}>
+      {figures.map((figure) => (
+        <FigureView key={figure.key} figure={figure} characters={longest} />
+      ))}
+    </div>
+  )
+}
+
+type FigureProps = { figure: Figure; lead?: boolean; characters?: number }
+
+/** Every headline number in the product is shown by this component. */
+export function FigureView({ figure, lead, characters }: FigureProps) {
+  const { open, addLink } = useContext(WorkingContext)
+  const comparisons = distinct(figure.comparisons)
+  const shown = comparisons.filter((item) => item.change != null)
+  const missing = figure.value === null
+  const text = shownValue(figure)
+  return (
+    <div className={lead ? 'figure figure-lead' : 'figure'}>
+      <h2 className="figure-label">{figure.label}</h2>
+      <button
+        type="button"
+        className={missing ? 'figure-value figure-missing' : 'figure-value'}
+        onClick={() => open(figure)}
+        title="See how this was worked out"
+        // Long amounts get smaller instead of breaking over two lines.
+        style={{ '--characters': characters ?? text.length } as CSSProperties}
+      >
+        {text}
+        <span className="visually-hidden">, see how this was worked out</span>
+      </button>
+      {missing && <p className="figure-note">{figure.reason}</p>}
+      {missing && figure.needs_upload && addLink && (
+        <Link className="figure-note" to={addLink(figure.needs_upload)}>
+          Add {figure.needs_upload}
+        </Link>
+      )}
+      {figure.coverage && (
+        <p className="figure-note">Covers {percent(figure.coverage)} of revenue</p>
+      )}
+      {shown.map((item) => (
+        <p className="figure-note" key={item.basis}>
+          <Change comparison={item} /> on {BASIS[item.basis]}
+        </p>
+      ))}
+      {!missing && comparisons.length > 0 && shown.length === 0 && (
+        <p className="figure-note">No earlier period to compare</p>
+      )}
+    </div>
+  )
+}
+
+function Working({ figure, ordersLink, uploadLink }: { figure: Figure } & Links) {
+  const { provenance } = figure
+  return (
+    <div className="working">
+      <p className="working-label">{figure.label}</p>
+      <p className="working-value">{shownValue(figure)}</p>
+      {figure.reason && <p>{figure.reason}</p>}
+      <dl>
+        <dt>What it means</dt>
+        <dd>{provenance.definition}</dd>
+
+        {figure.value !== null && (
+          <>
+            <dt>Exact value</dt>
+            <dd>
+              {figure.value}
+              {figure.currency && ` ${figure.currency}`}
+            </dd>
+          </>
+        )}
+
+        {provenance.period && (
+          <>
+            <dt>Dates</dt>
+            <dd>{range(provenance.period.start, provenance.period.end)}</dd>
+          </>
+        )}
+
+        <dt>Rows used</dt>
+        <dd>
+          {count(provenance.records_used)} {provenance.record_name}
+        </dd>
+
+        <dt>Rows left out</dt>
+        <dd>
+          {provenance.excluded.length === 0 ? (
+            'None'
+          ) : (
+            <ul>
+              {provenance.excluded.map((item) => (
+                <li key={item.reason}>
+                  {item.reason}: {count(item.count)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+
+        <dt>Files</dt>
+        <dd>
+          {provenance.uploads.length === 0 ? (
+            'None yet'
+          ) : (
+            <ul>
+              {provenance.uploads.map((upload) => (
+                <li key={upload.id}>
+                  <Link to={uploadLink(upload.id)}>{upload.filename}</Link>, import{' '}
+                  {upload.version}
+                </li>
+              ))}
+            </ul>
+          )}
+        </dd>
+
+        {distinct(figure.comparisons).map((item) => (
+          <ComparisonRow key={item.basis} item={item} figure={figure} />
+        ))}
+
+        <dt>Calculated</dt>
+        <dd>{moment(provenance.calculated_at)}</dd>
+      </dl>
+      {provenance.records_used > 0 && (
+        <Link className="button button-main" to={ordersLink}>
+          See the orders behind it
+        </Link>
+      )}
+    </div>
+  )
+}
+
+function ComparisonRow({ item, figure }: { item: Comparison; figure: Figure }) {
+  return (
+    <>
+      <dt>Compared with {BASIS[item.basis]}</dt>
+      <dd>
+        {item.value == null ? (
+          item.reason
+        ) : (
+          <>
+            {written(item.value, figure.unit, figure.currency)} <Change comparison={item} />
+          </>
+        )}
+        <br />
+        <span className="soft">{range(item.period.start, item.period.end)}</span>
+      </dd>
+    </>
+  )
+}

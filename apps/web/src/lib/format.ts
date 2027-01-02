@@ -1,0 +1,121 @@
+// Values arrive as exact decimal strings and are formatted as strings, so the
+// screen never shows a rounding error the database did not have.
+
+type Decimal = Intl.StringNumericLiteral
+
+const cache = new Map<string, Intl.NumberFormat>()
+
+function formatter(locale: string, options: Intl.NumberFormatOptions) {
+  const key = JSON.stringify([locale, options])
+  let found = cache.get(key)
+  if (!found) {
+    found = new Intl.NumberFormat(locale, options)
+    cache.set(key, found)
+  }
+  return found
+}
+
+// The screens are in English, so numbers are too: a full stop before decimals
+// and commas between groups, whatever language the browser is set to. Only the
+// grouping differs: 1,23,456 for rupees and for readers in India.
+const localeFor = (currency: string) => (currency === 'INR' ? 'en-IN' : 'en')
+const READER = navigator.language.endsWith('-IN') ? 'en-IN' : 'en'
+
+export function money(value: string, currency: string) {
+  return formatter(localeFor(currency), { style: 'currency', currency }).format(value as Decimal)
+}
+
+/** Short form for chart axes only. */
+export function shortMoney(value: number, currency: string) {
+  return formatter(localeFor(currency), {
+    style: 'currency',
+    currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  }).format(value)
+}
+
+export function count(value: string | number) {
+  return formatter(READER, { maximumFractionDigits: 3 }).format(value as Decimal)
+}
+
+export function percent(value: string, digits = 1) {
+  return formatter(READER, {
+    style: 'percent',
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value as Decimal)
+}
+
+export function points(value: string) {
+  return `${formatter(READER, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(Number(value) * 100)} points`
+}
+
+export type Unit = 'money' | 'count' | 'ratio'
+
+export function figure(value: string, unit: Unit, currency: string | null) {
+  if (unit === 'money') return money(value, currency ?? 'INR')
+  return unit === 'ratio' ? percent(value) : count(value)
+}
+
+// Dates such as 2026-03-01 have no time zone. Reading them as UTC and writing
+// them as UTC keeps the same day everywhere.
+function parseDay(day: string) {
+  return new Date(`${day}T00:00:00Z`)
+}
+
+export function longDay(day: string) {
+  return parseDay(day).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
+export function shortDay(day: string) {
+  return parseDay(day).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
+}
+
+export function monthYear(day: string) {
+  return parseDay(day).toLocaleDateString('en-GB', {
+    month: 'short',
+    year: '2-digit',
+    timeZone: 'UTC',
+  })
+}
+
+export function days(start: string, end: string) {
+  return Math.round((parseDay(end).getTime() - parseDay(start).getTime()) / 86_400_000) + 1
+}
+
+export function range(start: string, end: string) {
+  return start === end ? longDay(start) : `${longDay(start)} to ${longDay(end)}`
+}
+
+export function moment(at: string) {
+  return new Date(at).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function plural(number: number, one: string, many: string) {
+  return `${count(number)} ${number === 1 ? one : many}`
+}
+
+export function fileSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} bytes`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}

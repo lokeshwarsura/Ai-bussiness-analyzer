@@ -1,0 +1,150 @@
+# Everything needed to run the product locally: docker compose up --build
+#
+# The "local-only" values below are placeholders for this computer. The API
+# refuses to start with them when ENVIRONMENT=production.
+name: business-analyzer
+
+x-database: &database
+  OWNER_DATABASE_URL: postgresql+psycopg://postgres:${POSTGRES_PASSWORD:-local-only-owner}@db:5432/analyzer
+  DATABASE_URL: postgresql+psycopg://analyzer_app:${APP_DB_PASSWORD:-local-only-app}@db:5432/analyzer
+  WORKER_DATABASE_URL: postgresql+psycopg://analyzer_worker:${WORKER_DB_PASSWORD:-local-only-worker}@db:5432/analyzer
+  AUTH_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-local-only-owner}@db:5432/analyzer_auth
+
+x-runtime: &runtime
+  ENVIRONMENT: development
+  DATABASE_URL: postgresql+psycopg://analyzer_app:${APP_DB_PASSWORD:-local-only-app}@db:5432/analyzer
+  WORKER_DATABASE_URL: postgresql+psycopg://analyzer_worker:${WORKER_DB_PASSWORD:-local-only-worker}@db:5432/analyzer
+  AUTH_ISSUER: ${PUBLIC_URL:-http://localhost:5173}/auth/v1
+  AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-only-sign-in-secret-change-me-please}
+
+x-api-image: &api-image
+  image: business-analyzer-api
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: analyzer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only-owner}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${DB_PORT:-55432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d analyzer -h 127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Creates the restricted roles and the tables, then exits.
+  migrate:
+    <<: *api-image
+    command: ["python", "-m", "app.core.setup_db"]
+    environment:
+      <<: [*runtime, *database]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Sign-in service: the open-source server behind Supabase Auth.
+  auth:
+    image: supabase/gotrue:v2.201.0
+    restart: unless-stopped
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: ${PUBLIC_URL:-http://localhost:5173}
+      GOTRUE_SITE_URL: ${PUBLIC_URL:-http://localhost:5173}
+      GOTRUE_URI_ALLOW_LIST: ${PUBLIC_URL:-http://localhost:5173}/**
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_DB_DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-local-only-owner}@db:5432/analyzer_auth?search_path=auth&sslmode=disable
+      GOTRUE_JWT_SECRET: ${AUTH_JWT_SECRET:-local-only-sign-in-secret-change-me-please}
+      GOTRUE_JWT_ISSUER: ${PUBLIC_URL:-http://localhost:5173}/auth/v1
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      GOTRUE_SMTP_HOST: mail
+      GOTRUE_SMTP_PORT: "1025"
+      GOTRUE_SMTP_ADMIN_EMAIL: no-reply@analyzer.local
+      GOTRUE_SMTP_SENDER_NAME: Business Analyzer
+      GOTRUE_SMTP_MAX_FREQUENCY: 5s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Catches every email locally. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-8025}:8025"
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    environment: *runtime
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"
+      interval: 5s
+      timeout: 4s
+      retries: 20
+
+  worker:
+    <<: *api-image
+    restart: unless-stopped
+    command: ["python", "-m", "app.worker"]
+    environment: *runtime
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # The worker touches this file after every job, so allow for a long import.
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/analyzer-worker-heartbeat -mmin -10)\""]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+
+  web:
+    image: business-analyzer-web
+    build: apps/web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5173}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:

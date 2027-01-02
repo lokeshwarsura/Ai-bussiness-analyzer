@@ -1,0 +1,337 @@
+"""Sales figures over HTTP. No calculation happens in this file."""
+
+import uuid
+from dataclasses import dataclass
+from datetime import date
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+from sqlalchemy import and_, select
+from sqlalchemy.orm import aliased
+
+from app.core.models import CustomerOrder, OrderLine, Product, Upload
+from app.core.numbers import ExactDecimal
+from app.metrics import sales
+from app.metrics.attention import AttentionItem, attention
+from app.metrics.figure import Figure, PeriodOut, SourceUpload
+from app.metrics.period import Period, Preset, resolve
+from app.metrics.sales import Dimension, Grain, SalesFilter
+from app.organisations.context import OrgContext, Viewer
+
+router = APIRouter(prefix="/organisations/{organisation_id}/metrics", tags=["metrics"])
+
+_FilterValue = Annotated[str | None, Query(max_length=200)]
+
+
+@dataclass(frozen=True)
+class Scope:
+    context: OrgContext
+    data: Period | None
+    period: Period | None
+    filters: SalesFilter
+
+
+def scope(
+    context: Viewer,
+    preset: Preset = "last_12_months",
+    start: date | None = None,
+    end: date | None = None,
+    product: _FilterValue = None,
+    category: _FilterValue = None,
+    region: _FilterValue = None,
+    channel: _FilterValue = None,
+    campaign: _FilterValue = None,
+) -> Scope:
+    """An empty filter value means "not recorded"."""
+    data = sales.data_range(context.db, context.organisation)
+    period = None
+    if data:
+        try:
+            period = resolve(
+                preset, data, context.organisation.financial_year_start_month, start, end
+            )
+        except ValueError as problem:
+            raise HTTPException(422, str(problem)) from None
+    return Scope(context, data, period, SalesFilter(product, category, region, channel, campaign))
+
+
+InScope = Annotated[Scope, Depends(scope)]
+
+
+class Summary(BaseModel):
+    currency: str
+    data: PeriodOut | None
+    period: PeriodOut | None
+    figures: list[Figure]
+
+
+class BucketOut(BaseModel):
+    start: date
+    end: date
+    revenue: ExactDecimal
+    orders: int
+    partial: bool
+
+
+class OverTime(BaseModel):
+    currency: str
+    grain: Grain | None
+    buckets: list[BucketOut]
+
+
+class GroupOut(BaseModel):
+    key: str | None
+    name: str | None
+    revenue: ExactDecimal
+    orders: int
+    quantity: ExactDecimal
+    share: ExactDecimal | None
+    gross_profit: ExactDecimal | None
+    gross_margin: ExactDecimal | None
+    fully_costed: bool
+
+
+class Breakdown(BaseModel):
+    currency: str
+    dimension: Dimension
+    total: int
+    groups: list[GroupOut]
+    reason: str | None
+    needs_upload: str | None
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    order_date: date
+    customer_id: str | None
+    region: str | None
+    channel: str | None
+    lines: int
+    revenue: ExactDecimal
+
+
+class Orders(BaseModel):
+    currency: str
+    total: int
+    orders: list[OrderOut]
+
+
+class LineOut(BaseModel):
+    line_number: str | None
+    product: str | None
+    product_name: str | None
+    quantity: ExactDecimal
+    amount: ExactDecimal
+    unit_cost: ExactDecimal | None
+    cost_from: SourceUpload | None
+    """The products file the cost comes from, if it is not in the sales file."""
+    discount: ExactDecimal | None
+    upload_id: uuid.UUID
+    filename: str
+    version: int
+    row_number: int
+
+
+class OrderDetail(BaseModel):
+    order_id: str
+    order_date: date
+    customer_id: str | None
+    region: str | None
+    channel: str | None
+    campaign: str | None
+    currency: str
+    revenue: ExactDecimal
+    lines: list[LineOut]
+
+
+class FilterOptions(BaseModel):
+    category: list[str | None]
+    region: list[str | None]
+    channel: list[str | None]
+    campaign: list[str | None]
+
+
+def _period_out(period: Period | None) -> PeriodOut | None:
+    return PeriodOut(start=period.start, end=period.end) if period else None
+
+
+@router.get("/summary")
+def read_summary(scope: InScope) -> Summary:
+    context = scope.context
+    return Summary(
+        currency=context.organisation.currency,
+        data=_period_out(scope.data),
+        period=_period_out(scope.period),
+        figures=sales.summary(
+            context.db, context.organisation, scope.period, scope.data, scope.filters
+        ),
+    )
+
+
+@router.get("/over-time")
+def read_over_time(scope: InScope) -> OverTime:
+    context = scope.context
+    currency = context.organisation.currency
+    if scope.period is None or scope.data is None:
+        return OverTime(currency=currency, grain=None, buckets=[])
+    grain, buckets = sales.over_time(
+        context.db, context.organisation, scope.period, scope.data, scope.filters
+    )
+    return OverTime(
+        currency=currency,
+        grain=grain,
+        buckets=[BucketOut.model_validate(item, from_attributes=True) for item in buckets],
+    )
+
+
+_NOTHING_RECORDED = {
+    "product": ("Your sales files have no product column.", "sales"),
+    "category": ("Add categories to your Products upload to see this.", "products"),
+    "region": ("Your sales files have no region column.", "sales"),
+    "channel": ("Your sales files have no channel column.", "sales"),
+    "campaign": ("Your sales files have no campaign column.", "sales"),
+}
+
+
+@router.get("/breakdown/{dimension}")
+def read_breakdown(
+    dimension: Dimension,
+    scope: InScope,
+    limit: Annotated[int, Query(ge=1, le=200)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Breakdown:
+    context = scope.context
+    currency = context.organisation.currency
+    if scope.period is None:
+        return Breakdown(
+            currency=currency,
+            dimension=dimension,
+            total=0,
+            groups=[],
+            reason="Upload your sales to see this.",
+            needs_upload="sales",
+        )
+    total, groups = sales.breakdown(
+        context.db, context.organisation, scope.period, scope.filters, dimension, limit, offset
+    )
+    reason = needs = None
+    wanted = getattr(scope.filters, dimension)
+    if not groups and offset == 0:
+        reason = "There are no orders in this period."
+    elif total == 1 and offset == 0 and groups[0].key is None and wanted is None:
+        reason, needs = _NOTHING_RECORDED[dimension]
+        groups = []
+    return Breakdown(
+        currency=currency,
+        dimension=dimension,
+        total=total,
+        groups=[GroupOut.model_validate(item, from_attributes=True) for item in groups],
+        reason=reason,
+        needs_upload=needs,
+    )
+
+
+@router.get("/filters")
+def read_filters(scope: InScope) -> FilterOptions:
+    context = scope.context
+    if scope.data is None:
+        return FilterOptions(category=[], region=[], channel=[], campaign=[])
+    options = {
+        name: sales.filter_values(context.db, context.organisation, scope.data, name)
+        for name in ("category", "region", "channel", "campaign")
+    }
+    return FilterOptions(
+        **{name: [] if values == [None] else values for name, values in options.items()}
+    )
+
+
+@router.get("/orders")
+def read_orders(
+    scope: InScope,
+    sort: Literal["newest", "largest"] = "newest",
+    limit: Annotated[int, Query(ge=1, le=200)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> Orders:
+    context = scope.context
+    total, rows = 0, []
+    if scope.period:
+        total, rows = sales.orders(
+            context.db, context.organisation, scope.period, scope.filters, sort, limit, offset
+        )
+    return Orders(
+        currency=context.organisation.currency,
+        total=total,
+        orders=[OrderOut.model_validate(row, from_attributes=True) for row in rows],
+    )
+
+
+@router.get("/order")
+def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)]) -> OrderDetail:
+    """One order, each line with the file and row it came from."""
+    db, organisation_id = context.db, context.organisation.id
+    order = db.scalars(
+        select(CustomerOrder).where(
+            CustomerOrder.organisation_id == organisation_id,
+            CustomerOrder.is_current,
+            CustomerOrder.order_ref == order_id,
+        )
+    ).first()
+    if order is None:
+        raise HTTPException(404, "There is no such order.")
+    cost, cost_upload_id = sales.line_cost(order.currency)
+    cost_upload = aliased(Upload)
+    rows = db.execute(
+        select(OrderLine, Product.name, Upload, cost, cost_upload)
+        .join(Upload, Upload.id == OrderLine.upload_id)
+        .outerjoin(
+            Product,
+            and_(
+                Product.organisation_id == OrderLine.organisation_id,
+                Product.product_ref == OrderLine.product_ref,
+                Product.is_current,
+            ),
+        )
+        .outerjoin(cost_upload, cost_upload.id == cost_upload_id)
+        .where(
+            OrderLine.organisation_id == organisation_id,
+            OrderLine.is_current,
+            OrderLine.order_ref == order_id,
+        )
+        .order_by(Upload.version, OrderLine.row_number)
+    ).all()
+    return OrderDetail(
+        order_id=order.order_ref,
+        order_date=order.order_date,
+        customer_id=order.customer_ref,
+        region=order.region,
+        channel=order.channel,
+        campaign=order.campaign,
+        currency=order.currency,
+        revenue=sum(line.amount for line, *_ in rows),
+        lines=[
+            LineOut(
+                line_number=line.line_number,
+                product=line.product_ref,
+                product_name=name,
+                quantity=line.quantity,
+                amount=line.amount,
+                unit_cost=unit_cost,
+                cost_from=cost_file
+                and SourceUpload.model_validate(cost_file, from_attributes=True),
+                discount=line.discount,
+                upload_id=file.id,
+                filename=file.filename,
+                version=file.version,
+                row_number=line.row_number,
+            )
+            for line, name, file, unit_cost, cost_file in rows
+        ],
+    )
+
+
+@router.get("/attention")
+def read_attention(scope: InScope) -> list[AttentionItem]:
+    if scope.period is None:
+        return []
+    return attention(scope.context.db, scope.context.organisation, scope.period)

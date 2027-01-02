@@ -4,10 +4,13 @@ import csv
 import io
 import itertools
 import re
+import zipfile
+import zlib
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
+from app.imports import letters
 from app.imports.parsing import Cell, as_body, is_blank
 from app.imports.values import fits_one
 from app.imports.workbook import FileProblem, open_workbook, sheet_rows
@@ -29,6 +32,12 @@ class Table:
     top_rows: list[tuple[int, str]] = field(default_factory=list)
     # What to tell the person when that row does not look like names.
     doubt: str | None = None
+    # The first text that was put right, before and after.
+    repaired: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def garbled(self) -> tuple[str, str] | None:
+        return self.repaired[0] if self.repaired else None
 
 
 @dataclass
@@ -42,7 +51,11 @@ class Book:
         chosen = sheet or (self.sheets[0] if self.sheets else None)
         if chosen is not None and chosen not in self.sheets:
             raise FileProblem(f"There is no sheet called {chosen}.")
-        return _with_headers(self.rows_of(chosen), self.sheets, chosen, heading_row)
+        repaired: list[tuple[str, str]] = []
+        rows = letters.mend(self.rows_of(chosen), repaired)
+        table = _with_headers(rows, self.sheets, chosen, heading_row)
+        table.repaired = repaired
+        return table
 
 
 def open_book(filename: str, content: bytes) -> Book:
@@ -301,8 +314,38 @@ def _open_csv(content: bytes) -> Book:
 
 
 def _open_excel(content: bytes) -> Book:
-    workbook = open_workbook(content)
-    sheets = [item.title for item in workbook.worksheets if item.sheet_state == "visible"]
-    if not sheets:
-        raise FileProblem("This Excel file has no visible sheets.")
+    try:
+        workbook = open_workbook(content)
+        sheets = [item.title for item in workbook.worksheets if item.sheet_state == "visible"]
+        if not sheets:
+            raise FileProblem("This Excel file has no visible sheets.")
+    except FileProblem as problem:
+        if found := _another_kind(content):
+            raise FileProblem(found) from problem
+        raise
     return Book(sheets=sheets, rows_of=lambda sheet: sheet_rows(workbook, sheet))
+
+
+def _another_kind(content: bytes) -> str | None:
+    """What a zipped file is, when it is no workbook that can be read."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            names = set(archive.namelist())
+            start = b""
+            if "xl/workbook.xml" in names:
+                with archive.open("xl/workbook.xml") as part:
+                    start = part.read(4096)
+    except (zipfile.BadZipFile, OSError, RuntimeError, NotImplementedError, zlib.error):
+        return None
+    if "xl/workbook.bin" in names:
+        return "This is a binary workbook (.xlsb). Save it in Excel as .xlsx."
+    if b"purl.oclc.org/ooxml" in start:
+        return (
+            "This workbook was saved as Strict Open XML. In Excel choose Save as, and then "
+            "“Excel Workbook (.xlsx)”."
+        )
+    if "mimetype" in names:
+        return "This is a file of LibreOffice or OpenOffice. Save it there as .xlsx or CSV."
+    if not any(name.startswith("xl/") for name in names):
+        return "This is no Excel file. Upload a CSV or Excel (.xlsx) file."
+    return None

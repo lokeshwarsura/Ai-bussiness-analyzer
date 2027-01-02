@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { preferences } from '../../lib/preferences'
 import { openApp } from '../../test-app'
-import { json, shop } from '../../test-data'
+import { json, revenue, shop } from '../../test-data'
+import type { Path } from '../../test-data'
 
 const viewer = { ...shop, role: 'viewer' } as const
 const block = (name: string | RegExp) => screen.findByRole('region', { name })
@@ -120,5 +121,31 @@ describe('for owners', () => {
     openApp(shop, '/settings')
     expect(within(await block('Company')).getByLabelText('Company name')).toHaveValue('Tea House')
     expect(await block('Profile')).not.toHaveTextContent('An owner can change your role')
+  })
+
+  // Another currency or time zone changes what a figure is, not only how it looks.
+  it('shows no figure from before a change of the company', async () => {
+    const month = { start: '2026-03-01', end: '2026-03-31' }
+    let changed = false
+    const { router } = openApp(shop, '', {
+      '/metrics/summary': () =>
+        changed
+          ? new Promise<Response>(() => {})
+          : json({ currency: 'INR', data: month, period: month, figures: [revenue] }),
+      ['' as Path]: () => {
+        changed = true
+        return json(shop)
+      },
+    })
+    const old = { name: /^₹4,450.50, see how/ }
+    expect(await screen.findByRole('button', old)).toBeVisible()
+    await act(() => router.navigate(`/c/${shop.id}/settings`))
+    await userEvent.click(
+      within(await block('Company')).getByRole('button', { name: 'Save changes' }),
+    )
+    await waitFor(() => expect(changed).toBe(true))
+    await act(() => router.navigate(`/c/${shop.id}`))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+    expect(screen.queryByRole('button', old)).toBeNull()
   })
 })

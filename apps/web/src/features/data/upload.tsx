@@ -7,7 +7,7 @@ import { Page } from '../../components/page'
 import { api, call } from '../../lib/api'
 import type { Dataset, Schemas, UploadDetail } from '../../lib/api'
 import { count, fileSize, listed, longDay, moment, money, plural } from '../../lib/format'
-import { datasets, uploads } from '../../lib/uploads'
+import { datasets, forgetFigures, uploads } from '../../lib/uploads'
 import { Unknown } from './contents'
 import { Matching } from './matching'
 import { Status } from './status'
@@ -34,10 +34,8 @@ export function UploadPage() {
   // An import or an undo changes every figure, so nothing old may stay cached.
   useEffect(() => {
     if (status !== 'committed' && status !== 'undone') return
-    void queries.invalidateQueries({ queryKey: ['metrics', company.id] })
-    for (const { queryKey } of [uploads.list(company.id), uploads.completeness(company.id)]) {
-      void queries.invalidateQueries({ queryKey })
-    }
+    void forgetFigures(queries, company.id)
+    void queries.invalidateQueries({ queryKey: uploads.list(company.id).queryKey })
   }, [status, company.id, queries])
 
   const error = upload.error ?? kinds.error

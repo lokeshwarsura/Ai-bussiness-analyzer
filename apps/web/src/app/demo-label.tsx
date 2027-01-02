@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Company } from '../lib/api'
-import { demoChecks, uploads } from '../lib/uploads'
+import { countFiles, demoChecks, uploads } from '../lib/uploads'
 
 /** Above every page of the demo. Its files appear all at once, when every one is
  * imported. Until then this says so, and afterwards it fills the open page. */
@@ -19,12 +19,14 @@ export function DemoLabel({ company }: { company: Company }) {
 
   const [waited, setWaited] = useState(false)
   if (empty && !waited) setWaited(true)
-  const arrived = waited && !empty
+  const arrived = waited && !empty ? list.data : undefined
   useEffect(() => {
     // Everything on screen was asked for while there was nothing to count.
-    if (arrived) {
-      void queries.invalidateQueries({ predicate: ({ queryKey }) => queryKey.includes(company.id) })
-    }
+    if (!arrived) return
+    void countFiles(queries, company.id, arrived)
+    void queries.invalidateQueries({
+      predicate: ({ queryKey }) => queryKey.includes(company.id) && queryKey[0] !== 'metrics',
+    })
   }, [arrived, company.id, queries])
 
   return (

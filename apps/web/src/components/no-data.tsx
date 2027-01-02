@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../app/company'
-import { uploads } from '../lib/uploads'
+import { countFiles, uploads } from '../lib/uploads'
 import { Empty, ErrorBox, Loading } from './basics'
 
 type Props = {
@@ -31,14 +31,13 @@ export function NoData({ dataset, name, title, children, beside }: Props) {
   const imported = files.some((file) => file.status === 'committed')
 
   // The figures we have were asked for before the import. Ask again, and draw no
-  // conclusion about the files until the new answer is here.
+  // conclusion about the files until the new answer is here. This part can leave the page
+  // with the old figures and come back with the new ones, so what was asked is kept outside.
   const [asked, setAsked] = useState(false)
+  const all = list.data
   useEffect(() => {
-    if (!imported) return
-    void queries
-      .invalidateQueries({ queryKey: ['metrics', company.id] })
-      .then(() => setAsked(true))
-  }, [imported, company.id, queries])
+    if (imported && all) void countFiles(queries, company.id, all).then(() => setAsked(true))
+  }, [imported, all, company.id, queries])
 
   if (list.isPending) return <Loading />
   if (list.isError) return <ErrorBox error={list.error} retry={() => void list.refetch()} />

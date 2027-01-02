@@ -1,10 +1,12 @@
 """Turning the assistant on, asking, and what happens when something goes wrong."""
 
 import threading
+import uuid
 
 import anthropic
 import httpx2
 import pytest
+from sqlalchemy import text
 
 from app.assistant.conversation import MOST_REQUESTS, TRIES
 from app.assistant.routes import KEPT
@@ -376,6 +378,69 @@ def test_threads_do_not_take_the_same_question(asha, ben, sold, provider, owner_
     tries = owner_sql.execute("select attempts from job where kind = 'answer_question'").fetchall()
     assert tries == [(1,), (1,)]
     assert last(asha, sold)["status"] == last(ben, sold)["status"] == "answered"
+
+
+def open_transactions(owner_sql) -> int:
+    return owner_sql.execute(
+        "select count(*) from pg_stat_activity where datname = current_database()"
+        " and usename = 'analyzer_worker' and state like 'idle in transaction%'"
+    ).fetchone()[0]
+
+
+def test_no_transaction_is_open_while_the_model_writes(asha, sold, provider, owner_sql):
+    seen = []
+
+    def look(_):
+        seen.append((open_transactions(owner_sql), run_next("assistant")))
+        return HELLO
+
+    provider.says(use("sales_figures"), look)
+    assert answer_text(answered(asha, sold)) == HELLO
+    assert seen == [(0, False)]  # and nobody else takes the question meanwhile
+    assert owner_sql.execute(
+        "select attempts, status from job where kind = 'answer_question'"
+    ).fetchall() == [(1, "done")]
+
+
+def test_the_company_can_be_deleted_while_the_model_writes(asha, sold, provider, owner_sql):
+    def delete(_):
+        path = f"/organisations/{sold}/delete"
+        asha.send("POST", path, 204, json={"confirm_name": "Asha's Shop"})
+        return HELLO
+
+    provider.says(delete)
+    ask(asha, sold)
+    assert run_next("assistant") is True
+    assert owner_sql.execute("select count(*) from question").fetchone() == (0,)
+
+
+def test_a_question_whose_worker_died_is_answered_later(asha, sold, provider, owner_sql):
+    ask(asha, sold)
+    owner_sql.execute(
+        "update job set attempts = 1, leased_until = now() + interval '1 minute'"
+        " where kind = 'answer_question'"
+    )
+    assert run_next("assistant") is False
+    owner_sql.execute("update job set leased_until = now() - interval '1 second'")
+    provider.says(HELLO)
+    assert run_next("assistant") is True
+    assert answer_text(last(asha, sold)) == HELLO
+
+
+def test_the_time_to_wait_starts_with_the_waiting(asha, sold, provider, owner_sql):
+    """Not with the look-ups before it. Otherwise somebody else asks the model too."""
+    ask(asha, sold)
+    job = owner_sql.execute("select id from job where kind = 'answer_question'").fetchone()[0]
+    with jobs.worker_session(uuid.UUID(sold)) as session:
+        session.info["job_id"] = job
+        session.execute(text("select pg_sleep(1.5)"))
+        with jobs.waiting_outside(session, 10):
+            left = owner_sql.execute(
+                "select extract(epoch from leased_until - clock_timestamp()) from job"
+                " where id = %s",
+                (job,),
+            ).fetchone()[0]
+    assert left > 10 + jobs._MARGIN - 1
 
 
 def test_an_answer_that_was_interrupted_is_tried_again(asha, sold, provider, monkeypatch):

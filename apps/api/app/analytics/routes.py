@@ -16,6 +16,7 @@ from app.core.numbers import ExactDecimal, ratio
 from app.metrics import pairs as pair_metrics
 from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, SourceUpload
 from app.metrics.period import Period
+from app.metrics.remembered import remembered
 from app.metrics.routes import InDates, period_out
 from app.metrics.sales import (
     UPLOAD_PRODUCTS,
@@ -212,7 +213,7 @@ class Started(BaseModel):
     state: State
 
 
-@router.get("/pairs")
+@remembered(router, "/pairs")
 def read_pairs(
     chosen: InDates,
     limit: Annotated[int, Query(ge=1, le=100)] = 10,

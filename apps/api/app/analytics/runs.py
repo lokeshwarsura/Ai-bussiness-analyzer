@@ -16,6 +16,7 @@ from app.core.jobs import enqueue, register
 from app.core.models import AnalysisRun, Organisation, Upload
 
 RUN = "run_analysis"
+LANE = "analyses"
 
 Kind = Literal["churn_risk", "review_themes", "forecast"]
 State = Literal["no_data", "not_started", "waiting", "failed", "ready"]
@@ -114,7 +115,7 @@ def start_again(session: Session, organisation_id: uuid.UUID, kind: Kind) -> Sta
 
 
 def _analyse(session: Session, organisation: Organisation, kind: Kind) -> dict[str, Any]:
-    # Imported here, so the web process never loads these large libraries.
+    # Imported here, so neither the API nor the worker loads these large libraries.
     if kind == "churn_risk":
         from app.analytics import churn_risk
 
@@ -156,4 +157,4 @@ def _mark_failed(session: Session, payload: dict[str, Any], message: str) -> Non
         run.status, run.failure, run.finished_at = "failed", message, func.now()
 
 
-register(RUN, run_analysis, _mark_failed)
+register(RUN, run_analysis, _mark_failed, lane=LANE)

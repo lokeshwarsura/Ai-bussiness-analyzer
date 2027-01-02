@@ -1,4 +1,4 @@
-import { render, screen as page } from '@testing-library/react'
+import { render, screen as page, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
@@ -28,12 +28,12 @@ function open(file: () => Promise<{ Sales: () => null }>) {
 it('reloads once when the file of a screen is gone after an update', async () => {
   open(gone)
   expect(await page.findByText('Opening the page')).toBeInTheDocument()
-  expect(reload).toHaveBeenCalledOnce()
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
 })
 
 it('says so when reloading did not help', async () => {
   open(gone)
-  await page.findByText('Opening the page')
+  await waitFor(() => expect(reload).toHaveBeenCalledOnce())
   reload.mockClear()
   open(gone)
   expect(await page.findByText('This screen stopped working')).toBeVisible()

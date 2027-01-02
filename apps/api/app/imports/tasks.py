@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.analytics import runs
 from app.core import audit
 from app.core.config import get_settings
-from app.core.jobs import register
+from app.core.jobs import TOO_LARGE, register
 from app.core.models import CustomerOrder, OrderLine, Organisation, Upload, UploadError, UploadFile
 from app.core.numbers import plain
 from app.imports import store
@@ -211,6 +211,8 @@ def _mark_failed(session: Session, payload: dict[str, Any], message: str) -> Non
     upload = session.scalars(
         select(Upload).where(Upload.id == uuid.UUID(payload["upload_id"]))
     ).first()
+    if message == TOO_LARGE:
+        message += " Split it into smaller files."
     if upload and upload.status in ("checking", "committing"):
         upload.status, upload.failure = "failed", message
 

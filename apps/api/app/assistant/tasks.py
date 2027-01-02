@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime
+from functools import partial
 from typing import Any
 
 from sqlalchemy import func, select
@@ -9,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.assistant import provider
 from app.core.config import get_settings
-from app.core.jobs import enqueue, register
+from app.core.jobs import enqueue, register, waiting_outside
 from app.core.models import Organisation, Question
 from app.organisations.context import OrgContext, Role
 from app.reports.tasks import committed_uploads
@@ -85,6 +86,7 @@ def answer_question(session: Session, payload: dict[str, Any]) -> None:
                 OrgContext(session, question.user_id, organisation, Role.viewer),
                 datetime.now(UTC),
                 wanted,
+                partial(waiting_outside, session),
             )
         except Stopped:
             outcome = Outcome("failed", failure=OFF)

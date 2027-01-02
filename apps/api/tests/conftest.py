@@ -30,6 +30,7 @@ import app.demo  # noqa: E402, F401
 from app.analytics.minimums import MINIMUMS  # noqa: E402
 from app.auth import identity  # noqa: E402
 from app.core import setup_db  # noqa: E402
+from app.metrics import remembered  # noqa: E402
 from tests.helpers import Person  # noqa: E402
 
 OWNER = f"postgresql://postgres:local-only-owner@{HOST}"
@@ -60,6 +61,7 @@ def client(owner_sql) -> TestClient:
 
     owner_sql.execute("truncate organisation, app_user, audit_log restart identity cascade")
     identity._seen.clear()
+    remembered.MEMORY.clear()
     return TestClient(app)
 
 
@@ -92,6 +94,7 @@ def minimum():
         for name, value in values.items():
             assert name in before
             object.__setattr__(MINIMUMS, name, value)
+        remembered.MEMORY.clear()
 
     yield change
     for name, value in before.items():

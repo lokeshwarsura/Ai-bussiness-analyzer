@@ -16,6 +16,7 @@ from app.metrics import customers, subscriptions
 from app.metrics.customers import CustomerSort, GapBasis, SegmentKey
 from app.metrics.figure import Analysis, Figure, PeriodOut, Provenance
 from app.metrics.period import Period
+from app.metrics.remembered import remembered
 from app.metrics.routes import Dates, InDates, period_out
 from app.metrics.sales import data_range, line_sources
 from app.organisations.context import OrgContext, Viewer
@@ -222,7 +223,7 @@ def _too_few(found: int) -> str:
     )
 
 
-@router.get("/summary")
+@remembered(router, "/summary")
 def read_customer_summary(chosen: InDates) -> CustomerSummary:
     context = chosen.context
     return CustomerSummary(
@@ -232,7 +233,7 @@ def read_customer_summary(chosen: InDates) -> CustomerSummary:
     )
 
 
-@router.get("/segments")
+@remembered(router, "/segments")
 def read_segments(chosen: InDates) -> Segments:
     ready = _Ready(chosen, customers.DEFINITIONS["segments"])
     currency = ready.organisation.currency
@@ -249,7 +250,7 @@ def read_segments(chosen: InDates) -> Segments:
     )
 
 
-@router.get("/list")
+@remembered(router, "/list")
 def list_customers(
     chosen: InDates,
     segment: SegmentKey | None = None,
@@ -307,7 +308,7 @@ def _lapsing_out(row: customers.Lapsing) -> LapsingOut:
     )
 
 
-@router.get("/lapsing")
+@remembered(router, "/lapsing")
 def read_lapsing(
     chosen: InDates,
     sort: Literal["revenue", "recent"] = "revenue",
@@ -339,7 +340,7 @@ def read_lapsing(
     )
 
 
-@router.get("/cohorts")
+@remembered(router, "/cohorts")
 def read_cohorts(chosen: InDates) -> Cohorts:
     ready = _Ready(chosen, customers.DEFINITIONS["cohorts"])
     windows = list(customers.WINDOWS)
@@ -353,7 +354,7 @@ def read_cohorts(chosen: InDates) -> Cohorts:
     )
 
 
-@router.get("/churn")
+@remembered(router, "/churn")
 def read_churn(context: Viewer) -> Churn:
     """Always the latest full months. Subscriptions have their own last day, and
     a company may have subscriptions and no sales."""

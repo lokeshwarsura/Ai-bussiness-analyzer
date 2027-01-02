@@ -17,6 +17,7 @@ from app.metrics import sales
 from app.metrics.attention import AttentionItem, attention
 from app.metrics.figure import Figure, PeriodOut, Provenance, SourceUpload
 from app.metrics.period import Period, Preset, resolve
+from app.metrics.remembered import remembered
 from app.metrics.sales import Dimension, Grain, GroupSort, SalesFilter
 from app.organisations.context import OrgContext, Viewer
 
@@ -209,7 +210,7 @@ def period_out(period: Period | None) -> PeriodOut | None:
     return PeriodOut(start=period.start, end=period.end) if period else None
 
 
-@router.get("/summary")
+@remembered(router, "/summary")
 def read_summary(scope: InScope) -> Summary:
     context = scope.context
     return Summary(
@@ -222,7 +223,7 @@ def read_summary(scope: InScope) -> Summary:
     )
 
 
-@router.get("/over-time")
+@remembered(router, "/over-time")
 def read_over_time(scope: InScope) -> OverTime:
     context = scope.context
     currency = context.organisation.currency
@@ -252,7 +253,7 @@ _NOTHING_RECORDED = {
 }
 
 
-@router.get("/breakdown/{dimension}")
+@remembered(router, "/breakdown/{dimension}")
 def read_breakdown(
     dimension: Dimension,
     scope: InScope,
@@ -311,7 +312,7 @@ def read_breakdown(
     )
 
 
-@router.get("/filters")
+@remembered(router, "/filters")
 def read_filters(scope: InScope) -> FilterOptions:
     context = scope.context
     if scope.data is None:
@@ -325,7 +326,7 @@ def read_filters(scope: InScope) -> FilterOptions:
     )
 
 
-@router.get("/orders")
+@remembered(router, "/orders")
 def read_orders(
     scope: InScope,
     sort: Literal["newest", "largest"] = "newest",
@@ -417,7 +418,7 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
     )
 
 
-@router.get("/attention")
+@remembered(router, "/attention")
 def read_attention(scope: InScope) -> list[AttentionItem]:
     if scope.period is None:
         return []

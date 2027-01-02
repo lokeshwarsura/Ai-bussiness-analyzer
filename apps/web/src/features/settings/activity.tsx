@@ -13,6 +13,8 @@ const ACTIONS: Record<string, string> = {
   invitation_withdrawn: 'Withdrew the invitation for',
   role_changed: 'Changed a role to',
   member_removed: 'Removed a person',
+  file_added: 'Added the file',
+  file_discarded: 'Discarded the file',
   import_committed: 'Imported',
   import_undone: 'Undid the import of',
   data_exported: 'Exported all data',

@@ -1,12 +1,12 @@
 # Business Analyzer: plan for the remaining work
 
-**Status:** all decisions are made. Phases 2A, 2B, 2C and the first live version (9B) are built. The rest is built without a stop for approval between the phases, and the owner tests at the end.
+**Status:** every phase of this plan is built. The owner tests the result now. What needs somebody else is in [section 9](#9-phase-9b-deployment-with-your-accounts), point 5.
 
 **Goal:** a company that sells products or subscriptions can upload the file its own system exports. The product recognises it, or says exactly what is missing. It never shows a wrong figure from a file that it accepted.
 
 **Design:** [2026-12-31-business-analyzer-redesign-design.md](superpowers/specs/2026-12-31-business-analyzer-redesign-design.md)
 
-**Where we are:** phases 0 to 8, 2A to 2C and a new design of all screens are built, and the app is [live on free plans](deployment.md). There is one pull request for each finished part, and none is merged. Phase 9A, hardening, comes next.
+**Where we are:** phases 0 to 8, 2A to 2C, 9A and a new design of all screens are built, and the app is [live on free plans](deployment.md). There is one pull request for each finished part, and none is merged.
 
 **Order of the remaining work**
 
@@ -270,6 +270,19 @@ Branch: `rebuild/phase-9a-hardening`
 | 4. Monitoring | `api/app/{main,worker}.py`, `api/app/core/jobs.py`, new `docs/runbook.md` | Logs without personal data. A health page that also reports a stuck worker and waiting jobs. Alerts for errors, a full disk and a failed backup | Stopping the worker turns the health check red. A test checks that logs hold no e-mail address or file content |
 | 5. Invitations by e-mail | `api/app/organisations/routes.py`, `api/app/worker.py` | Send the invitation. Today a person sees it only after signing in | The mail arrives in the local mailbox. A failed mail is retried and does not block the invitation |
 | 6. Shared database time | `api/app/assistant/tasks.py` | Do not keep a database transaction open while waiting for the AI model | A test with a slow stand-in model finds no open transaction |
+
+**Built**, with these results:
+
+| Task | Result |
+|---|---|
+| 1. Security review | 12 points fixed, 8 accepted with a reason: [security review](security-review.md) |
+| 2. Backups and restore | One encrypted file, restored in 21 seconds in the [drill](restore-drill.md), which runs on each pull request. Nothing makes the backups by itself on free plans |
+| 3. Load test | The target is met with 200,000 order lines and 20 people on this computer. It is not met on the free live server: 95 of 100 visits within 3.9 seconds with five people. See the [runbook](runbook.md#the-load-test). The limits stay at 200,000 rows and 25 MB, and at 50,000 rows and 10 MB on the live server |
+| 4. Monitoring | `/status` turns red when the worker is silent or jobs wait too long. A free service can call it and send a mail; that needs an account of yours |
+| 5. Invitations by e-mail | They are mailed, and tried again when the mail server is away. The live server sends none until it has a mail service |
+| 6. Shared database time | No transaction is open while the model writes |
+
+**Found while going live:** the first import on the live server worked, and the next one failed. The worker had loaded the libraries for the forecasts and kept them, and with 512 MB there was no room left for a second file. The analyses now run in a process of their own, which ends when they are done. A container with the same 512 MB then took 50,000 subscriptions, the demo and 50,000 sales rows, in this order, and the live server fills the demo right after another import. If the 50,000 sales rows come first, the analysis of the subscriptions can still run out of memory. The page then offers "Try again".
 
 ## 9. Phase 9B: deployment with your accounts
 

@@ -21,10 +21,14 @@ class ImportConflict(ValueError):
     """The message is shown to the user."""
 
 
-def lock_company(session: Session, organisation_id: uuid.UUID) -> None:
+CHANGING_DATA, ADDING_FILES = 0, 1
+
+
+def lock_company(session: Session, organisation_id: uuid.UUID, doing: int = CHANGING_DATA) -> None:
+    """Until the end of the transaction, nobody else does the same in this company."""
     session.execute(
-        text("select pg_advisory_xact_lock(hashtextextended(:id, 0))"),
-        {"id": str(organisation_id)},
+        text("select pg_advisory_xact_lock(hashtextextended(:id, :doing))"),
+        {"id": str(organisation_id), "doing": doing},
     )
 
 

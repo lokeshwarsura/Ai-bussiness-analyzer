@@ -22,6 +22,18 @@ COMPANY_ROUTES = [
     for method in operations
     if method in METHODS
 ]
+# Every other route. A new one belongs here only if it tells nothing about a company.
+FOR_EVERYBODY = {("GET", "/health"), ("GET", "/status")}
+FOR_SIGNED_IN = {
+    ("GET", "/me"),
+    ("GET", "/upload-limits"),
+    ("GET", "/datasets"),
+    ("GET", "/datasets/{dataset}/template"),
+    ("POST", "/organisations"),
+    ("POST", "/demo-company"),
+    ("POST", "/invitations/{invitation_id}/accept"),
+    ("POST", "/invitations/{invitation_id}/decline"),
+}
 # What every member may do, because it only touches their own questions.
 OWN_WRITES = [
     (method, "/organisations/{organisation_id}/assistant/questions")
@@ -100,6 +112,22 @@ def test_outsiders_get_404_and_change_nothing(method, path, asha, ben, shop, imp
 @pytest.mark.parametrize(("method", "path"), COMPANY_ROUTES)
 def test_signed_out_gets_401(method, path, client):
     url = API + fill(path, str(uuid.uuid4()), str(uuid.uuid4()), str(uuid.uuid4()))
+    assert client.request(method, url).status_code == 401
+
+
+def test_every_route_without_a_company_is_known():
+    assert {
+        (method.upper(), path.removeprefix(API))
+        for path, operations in app.openapi()["paths"].items()
+        if "{organisation_id}" not in path
+        for method in operations
+        if method in METHODS
+    } == FOR_EVERYBODY | FOR_SIGNED_IN
+
+
+@pytest.mark.parametrize(("method", "path"), sorted(FOR_SIGNED_IN))
+def test_routes_without_a_company_need_a_sign_in_too(method, path, client):
+    url = API + path.replace("{invitation_id}", str(uuid.uuid4())).replace("{dataset}", "sales")
     assert client.request(method, url).status_code == 401
 
 

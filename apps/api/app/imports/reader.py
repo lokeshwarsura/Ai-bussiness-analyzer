@@ -4,25 +4,18 @@ import csv
 import io
 import itertools
 import re
-import zipfile
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
-from openpyxl import load_workbook
-from openpyxl.utils.exceptions import InvalidFileException
-
 from app.imports.parsing import Cell, as_text, is_blank
 from app.imports.values import fits_one
+from app.imports.workbook import FileProblem, open_workbook, sheet_rows
 
 MAX_COLUMNS = 200
-MAX_UNZIPPED_BYTES = 400 * 1024 * 1024
+MAX_LINE = 1024 * 1024
 
 Row = tuple[int, list[Cell]]
-
-
-class FileProblem(ValueError):
-    """The file as a whole cannot be used. The message is shown to the user."""
 
 
 @dataclass
@@ -188,10 +181,15 @@ def _open_csv(content: bytes) -> Book:
     delimiter = _delimiter(text)
     del text  # read again piece by piece, because a whole text takes four times the file
 
+    def lines() -> Iterator[str]:
+        opened = io.TextIOWrapper(io.BytesIO(content), encoding, newline="")
+        for number, line in enumerate(opened, start=1):
+            if len(line) > MAX_LINE:
+                raise FileProblem(f"Row {number} of this CSV is too long.")
+            yield line
+
     def rows(_: str | None) -> Iterator[Row]:
-        reader = csv.reader(
-            io.TextIOWrapper(io.BytesIO(content), encoding, newline=""), delimiter=delimiter
-        )
+        reader = csv.reader(lines(), delimiter=delimiter)
         try:
             for number, cells in enumerate(reader, start=1):
                 yield number, list(cells)
@@ -205,26 +203,8 @@ def _open_csv(content: bytes) -> Book:
 
 
 def _open_excel(content: bytes) -> Book:
-    try:
-        with zipfile.ZipFile(io.BytesIO(content)) as archive:
-            if sum(item.file_size for item in archive.infolist()) > MAX_UNZIPPED_BYTES:
-                raise FileProblem("This Excel file is too large once opened. Upload it as CSV.")
-        workbook = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
-    except (InvalidFileException, zipfile.BadZipFile, KeyError, ValueError, OSError) as problem:
-        if isinstance(problem, FileProblem):
-            raise
-        raise FileProblem(
-            "This Excel file could not be opened. Save it as .xlsx again."
-        ) from problem
-
+    workbook = open_workbook(content)
     sheets = [item.title for item in workbook.worksheets if item.sheet_state == "visible"]
     if not sheets:
         raise FileProblem("This Excel file has no visible sheets.")
-
-    def rows(sheet: str | None) -> Iterator[Row]:
-        worksheet = workbook[sheet]
-        worksheet.reset_dimensions()
-        for number, cells in enumerate(worksheet.iter_rows(values_only=True), start=1):
-            yield number, list(cells)
-
-    return Book(sheets=sheets, rows_of=rows)
+    return Book(sheets=sheets, rows_of=lambda sheet: sheet_rows(workbook, sheet))

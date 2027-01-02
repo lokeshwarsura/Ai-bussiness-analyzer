@@ -10,6 +10,7 @@ from app.core.numbers import ExactDecimal
 from app.metrics import marketing
 from app.metrics.figure import Analysis, Figure, PeriodOut
 from app.metrics.period import Preset
+from app.metrics.remembered import remembered
 from app.metrics.routes import Dates, choose, period_out
 from app.organisations.context import Viewer
 
@@ -60,7 +61,7 @@ class ChannelList(Analysis):
     channels: list[ChannelOut]
 
 
-@router.get("/summary")
+@remembered(router, "/summary")
 def read_marketing(chosen: InDates) -> MarketingSummary:
     db, organisation = chosen.context.db, chosen.context.organisation
     figures = marketing.summary(db, organisation, chosen.period, chosen.data)
@@ -73,7 +74,7 @@ def read_marketing(chosen: InDates) -> MarketingSummary:
     )
 
 
-@router.get("/channels")
+@remembered(router, "/channels")
 def read_channels(
     chosen: InDates,
     limit: Annotated[int, Query(ge=1, le=200)] = 20,

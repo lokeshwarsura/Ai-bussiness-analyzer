@@ -2,7 +2,7 @@
 
 Shows a company its sales figures, and lets an owner or manager trace every number back to the files and rows it came from.
 
-Phases 0 to 8 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers, Products, Forecast, Marketing, Actions, Assistant and Reports screens. Phase 9, hardening and deployment, is not. The plans for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md), [phase 5](docs/superpowers/plans/2026-12-31-phase-5-forecast.md), [phase 6](docs/superpowers/plans/2026-12-31-phase-6-marketing.md), [phase 7](docs/superpowers/plans/2026-12-31-phase-7-actions-reports.md) and [phase 8](docs/superpowers/plans/2026-12-31-phase-8-assistant.md) list how segments, usual gaps, churn risk, review themes, the forecast, the return on ad spend and the suggestions are worked out, and how the assistant's answers are checked. See [Before real companies use it](#before-real-companies-use-it).
+Phases 0 to 8 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers, Products, Forecast, Marketing, Actions, Assistant and Reports screens. It also recognises the files of other systems, and it is [online on free plans](docs/deployment.md) for a trial. The plans for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md), [phase 5](docs/superpowers/plans/2026-12-31-phase-5-forecast.md), [phase 6](docs/superpowers/plans/2026-12-31-phase-6-marketing.md), [phase 7](docs/superpowers/plans/2026-12-31-phase-7-actions-reports.md) and [phase 8](docs/superpowers/plans/2026-12-31-phase-8-assistant.md) list how segments, usual gaps, churn risk, review themes, the forecast, the return on ad spend and the suggestions are worked out, and how the assistant's answers are checked. See [Before real companies use it](#before-real-companies-use-it).
 
 ## Start it
 
@@ -40,6 +40,7 @@ The default model, Claude Opus 5.6, works only for Anthropic accounts that allow
 | `apps/api` | Python API and background worker |
 | `apps/web` | React screens |
 | `demo` | Generator for the invented demo company |
+| `ops` | The live container, backups, and checks of the whole product |
 
 **API.** You need [uv](https://docs.astral.sh/uv/) and the database from `docker compose up`.
 
@@ -74,6 +75,14 @@ npm run api:types
 
 On Windows, if `npm test` fails with "Vitest failed to find the current suite", the terminal opened the folder with a lower-case drive letter. Run `cd C:\...` with a capital C and try again.
 
+**The whole product.** These use the running stack and need only Python.
+
+```
+python ops/backup/drill.py     # makes a backup and restores it into an empty copy
+python ops/load/load.py        # 200,000 order lines, 20 people at once
+bash ops/check-site.sh http://localhost:5173
+```
+
 ## Rules that must not break
 
 | Rule | Where it is checked |
@@ -90,12 +99,13 @@ Sales figures are defined only in `apps/api/app/metrics/sales.py`. Use it for an
 
 ## Before real companies use it
 
-The specification allows a supervised trial only after a security review, a secure deployment, and a privacy policy and terms. None of these is done. For the deployment:
+The specification allows a supervised trial only after a security review, a secure deployment, and a privacy policy and terms. There is [our own review](docs/security-review.md) and a [deployment on free plans](docs/deployment.md). A test by somebody outside the project, a privacy policy and terms are missing. For your own deployment:
 
 - Set `ENVIRONMENT=production` on the API and worker. They then refuse to start with the local passwords. `docker-compose.yml` is for local use and sets `development`.
 - Use Postgres 17 or later. The worker needs its `MAINTAIN` permission.
 - Serve everything over HTTPS.
 - Behind a load balancer, set nginx's `real_ip`. Without it all visitors share one rate limit.
 - With a hosted Supabase project, build the web image with `VITE_AUTH_URL` and `VITE_AUTH_KEY`, set `AUTH_ORIGIN` on the web container, and set `AUTH_ISSUER` and `AUTH_JWKS_URL` on the API.
-- Connect a real email service. Invitations send no email yet: the invited person sees them after signing in with that address.
-- Set up database backups and test restoring one.
+- Connect a real email service, for the sign-in emails and for invitations (`MAIL_SERVER` and the settings beside it). Without it, the invited person sees the invitation after signing in with that address.
+- Make a [backup](docs/restore-drill.md) every day, and practise restoring one.
+- Set an alarm on `/api/v1/status`. The [runbook](docs/runbook.md) says what to do when it goes off.

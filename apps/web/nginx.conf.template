@@ -34,12 +34,25 @@ server {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
 
+    proxy_read_timeout 90s;
+    client_max_body_size 1m;
+
     location /api/ {
         limit_req zone=api burst=100 nodelay;
-        # A little above the API's own limit, so the API can explain a refusal.
-        client_max_body_size 27m;
-        proxy_read_timeout 90s;
         proxy_pass $api;
+    }
+
+    # The only address that takes files. A little above the API's own limit, so
+    # that the API can explain a refusal.
+    location ~ ^/api/v1/organisations/[^/]+/uploads$ {
+        limit_req zone=api burst=100 nodelay;
+        client_max_body_size 27m;
+        proxy_pass $api;
+    }
+
+    # Nobody who uses the product asks for a hidden file, such as /.env.
+    location ~ /\. {
+        return 404;
     }
 
     # Local sign-in

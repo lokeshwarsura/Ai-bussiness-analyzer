@@ -18,6 +18,13 @@ x-runtime: &runtime
   AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:-local-only-sign-in-secret-change-me-please}
   # Without a key the assistant says that it is not set up. The rest works.
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  # Invitations by email. Here they end up in the local mailbox.
+  PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5173}
+  MAIL_SERVER: ${MAIL_SERVER:-mail:1025}
+  MAIL_SECURITY: ${MAIL_SECURITY:-none}
+  MAIL_USER: ${MAIL_USER:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM: ${MAIL_FROM:-no-reply@analyzer.local}
   ASSISTANT_MODEL: ${ASSISTANT_MODEL:-claude-opus-5-6}
 
 x-api-image: &api-image

@@ -136,6 +136,12 @@ def _sales(chosen: SharedDates) -> Section:
 
 def over_time(scope: Scope, revenue: Figure) -> Table:
     time = read_over_time(scope)
+    notes = []
+    if any(item.partial for item in time.buckets):
+        notes.append(f"The first or last {time.grain} is not complete in this period.")
+    if time.buckets and time.whole_orders:
+        orders = amounts.plural(time.whole_orders, "order was", "orders were", time.currency)
+        notes.append(f"{orders} uploaded without products and left out.")
     return Table(
         title="Revenue over time",
         columns=[
@@ -147,11 +153,7 @@ def over_time(scope: Scope, revenue: Figure) -> Table:
         rows=[(item.start, item.end, item.revenue, item.orders) for item in time.buckets],
         total=len(time.buckets),
         origin=revenue.provenance,
-        notes=(
-            [f"The first or last {time.grain} is not complete in this period."]
-            if any(item.partial for item in time.buckets)
-            else []
-        ),
+        notes=notes,
         reason=None if time.buckets else revenue.reason,
         chart=(0, 2),
         names=2,
@@ -163,6 +165,16 @@ def breakdown(found: Breakdown, title: str, revenue: Figure) -> Table:
     notes = []
     if any(group.gross_profit is not None and not group.fully_costed for group in found.groups):
         notes.append("Where the costs are not complete, profit covers only the lines with a cost.")
+    if any(not group.quantity_complete for group in found.groups):
+        notes.append("Quantities leave out orders that were uploaded without products.")
+    if found.groups and found.whole_orders:
+        orders = amounts.plural(found.whole_orders, "order was", "orders were", found.currency)
+        notes.append(
+            f"{orders} uploaded without products. They are not in this table, and the shares are "
+            "of the other sales."
+        )
+    if found.not_comparable:
+        notes.append(found.not_comparable)
     return Table(
         title=title,
         columns=[
@@ -193,7 +205,7 @@ def breakdown(found: Breakdown, title: str, revenue: Figure) -> Table:
             for group in found.groups
         ],
         total=found.total if found.groups else 0,
-        origin=revenue.provenance,
+        origin=found.provenance or revenue.provenance,
         notes=notes,
         reason=found.reason,
     )

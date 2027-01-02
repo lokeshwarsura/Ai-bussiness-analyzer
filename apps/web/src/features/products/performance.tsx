@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { companyPath, useCompany } from '../../app/company'
-import { Reason, Search, Share } from '../../components/analysis'
+import { Quantity, Reason, Search, Share, WithoutProducts } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
 import { Change, HowItWorks } from '../../components/working'
 import type { Schemas } from '../../lib/api'
-import { count, money, percent } from '../../lib/format'
+import { money, percent } from '../../lib/format'
 import { metrics, PRODUCT_SORTS } from '../../lib/metrics'
 import type { ProductSort } from '../../lib/metrics'
 import { keepPeriod } from '../../lib/scope'
@@ -34,6 +34,7 @@ export function PerformancePanel({ scope, provenance }: Props) {
     }),
   )
   const { data } = products
+  const source = data?.provenance ?? provenance
   return (
     <Panel
       title="Performance"
@@ -53,7 +54,7 @@ export function PerformancePanel({ scope, provenance }: Props) {
               ))}
             </select>
           </label>
-          {provenance && <HowItWorks label="Performance" provenance={provenance} />}
+          {source && <HowItWorks label="Performance" provenance={source} />}
         </div>
       }
     >
@@ -70,12 +71,12 @@ export function PerformancePanel({ scope, provenance }: Props) {
             : 'Nothing was sold in this period.'}
         </p>
       )}
+      {data && data.groups.length > 0 && <WithoutProducts orders={data.whole_orders} />}
       {data && data.groups.length > 0 && (
         <div className={products.isPlaceholderData ? 'table-wrap old' : 'table-wrap'}>
           <p className="panel-body soft">
-            Under each revenue is its change on the equal period before. &ldquo;No change
-            known&rdquo; means that your data does not cover that period, or that nothing was sold in
-            it.
+            {data.not_comparable ??
+              'Under each revenue is its change on the equal period before. “No change known” means that your data does not cover that period, or that nothing was sold in it.'}
           </p>
           <table>
             <thead>
@@ -121,7 +122,9 @@ export function PerformancePanel({ scope, provenance }: Props) {
                   <td className="share">
                     <Share value={group.share} />
                   </td>
-                  <td className="number">{count(group.quantity)}</td>
+                  <td className="number">
+                    <Quantity group={group} />
+                  </td>
                   <td className="number">
                     {group.gross_profit === null
                       ? MISSING

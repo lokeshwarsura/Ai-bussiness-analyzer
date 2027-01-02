@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCompany } from '../../app/company'
-import { Reason, Share } from '../../components/analysis'
+import { Quantity, Reason, Share, WithoutProducts } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
 import { count, money, percent } from '../../lib/format'
@@ -44,6 +44,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
         <ErrorBox error={breakdown.error} retry={() => void breakdown.refetch()} />
       )}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}
+      {data && data.groups.length > 0 && <WithoutProducts orders={data.whole_orders} />}
       {data && data.groups.length > 0 && (
         <div className={breakdown.isPlaceholderData ? 'table-wrap old' : 'table-wrap'}>
           <table>
@@ -89,7 +90,9 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
                     <Share value={group.share} />
                   </td>
                   <td className="number">{count(group.orders)}</td>
-                  <td className="number">{count(group.quantity)}</td>
+                  <td className="number">
+                    <Quantity group={group} />
+                  </td>
                   <td className="number">
                     {group.gross_profit ? money(group.gross_profit, data.currency) : 'Not available'}
                     {group.gross_profit && !group.fully_costed && (

@@ -189,6 +189,52 @@ LAYOUTS = {
         },
         {"amount": "Total"},
     ),
+    "a list of invoices": Layout(
+        lines(
+            "Invoice No,Invoice Date,Customer ID,Invoice Amount",
+            "INV-1,2026-04-03,C1,400",
+            "INV-2,2026-04-04,C2,300",
+        ),
+        "sales",
+        {"order_id": "Invoice No", "order_date": "Invoice Date", "customer_id": "Customer ID"}
+        | {"amount": "Invoice Amount"},
+    ),
+    "orders with their total and tax": Layout(
+        lines(
+            "Order Number,Order Date,Order Status,Subtotal,Tax,Order Total",
+            "1001,2026-04-03,completed,400,72,472",
+            "1002,2026-04-04,refunded,300,54,354",
+        ),
+        "sales",
+        {"order_id": "Order Number", "order_date": "Order Date", "status": "Order Status"},
+        {"amount": "one of two"},
+    ),
+    "orders with how many items they have": Layout(
+        lines(
+            "Order Number,Order Date,Quantity,Order Total",
+            "1001,2026-04-03,3,472",
+            "1002,2026-04-04,1,354",
+        ),
+        "sales",
+        {"order_id": "Order Number", "order_date": "Order Date", "amount": "Order Total"},
+    ),
+    # These have a number, a date and an amount, like a list of orders.
+    "a bank statement": Layout(
+        lines(
+            "Transaction ID,Transaction Date,Description,Amount",
+            "T1,2026-04-03,Rent,-20000",
+            "T2,2026-04-04,Deposit,5000",
+        ),
+        None,
+    ),
+    "a register of purchases": Layout(
+        lines(
+            "Bill Number,Bill Date,Supplier Name,Bill Amount",
+            "B1,2026-04-03,Harbour Traders,4000",
+            "B2,2026-04-04,Pine Works,300",
+        ),
+        None,
+    ),
     "a date column with words": Layout(
         lines(
             "Order ID,Date,Sold on,SKU,Qty,Amount",

@@ -30,7 +30,7 @@ from app.core.models import (
 )
 from app.core.models import UploadFile as StoredFile
 from app.imports import store, tasks
-from app.imports.datasets import DATASETS, mapping_problems
+from app.imports.datasets import DATASETS, Dataset, mapping_problems
 from app.imports.doubts import Answers
 from app.imports.reader import FileProblem
 from app.imports.service import change_layout, create_upload, same_file_imported
@@ -62,6 +62,8 @@ class DatasetOut(BaseModel):
     unlocks: list[str]
     fields: list[FieldOut]
     one_of: list[list[str]]
+    order_fields: list[FieldOut] | None
+    """The fields of a file with one row for each order. Empty where that cannot be."""
     uses_currency: bool
 
 
@@ -226,6 +228,20 @@ def read_upload_limits() -> UploadLimits:
     )
 
 
+def _fields(dataset: Dataset) -> list[FieldOut]:
+    return [
+        FieldOut(
+            key=item.key,
+            label=item.label,
+            required=item.required or (item.key,) in dataset.one_of,
+            help=item.help,
+            money=item.kind == "money",
+            one_value=item.one_value,
+        )
+        for item in dataset.fields
+    ]
+
+
 @router.get("/datasets", dependencies=[Depends(signed_in)])
 def list_datasets() -> list[DatasetOut]:
     return [
@@ -234,18 +250,9 @@ def list_datasets() -> list[DatasetOut]:
             label=item.label,
             description=item.description,
             unlocks=list(item.unlocks),
-            fields=[
-                FieldOut(
-                    key=f.key,
-                    label=f.label,
-                    required=f.required,
-                    help=f.help,
-                    money=f.kind == "money",
-                    one_value=f.one_value,
-                )
-                for f in item.fields
-            ],
+            fields=_fields(item),
             one_of=[list(group) for group in item.one_of],
+            order_fields=_fields(item.by_order) if item.by_order else None,
             uses_currency=any(f.kind == "money" for f in item.fields),
         )
         for item in DATASETS.values()
@@ -392,7 +399,11 @@ def check_file(upload_id: uuid.UUID, body: CheckIn, context: Analyst) -> UploadD
     ):
         raise HTTPException(409, "This file was changed in another window. Load this page again.")
     problems = mapping_problems(
-        DATASETS[upload.dataset], upload.columns, body.mapping, body.fixed_values
+        DATASETS[upload.dataset],
+        upload.columns,
+        body.mapping,
+        body.fixed_values,
+        body.answers.row_is,
     )
     if problems:
         raise HTTPException(422, " ".join(problems))
@@ -401,7 +412,9 @@ def check_file(upload_id: uuid.UUID, body: CheckIn, context: Analyst) -> UploadD
     upload.currency = body.currency
     upload.date_format = body.date_format
     upload.decimal_mark = body.decimal_mark
-    upload.answers = body.answers.model_dump(exclude_none=True)
+    # A line is the usual case. Versions from before whole orders do not know the question.
+    usual = {"row_is"} if body.answers.row_is == "line" else None
+    upload.answers = body.answers.model_dump(exclude_none=True, exclude=usual)
     upload.tax = body.tax
     upload.status = "checking"
     enqueue(db, context.organisation.id, tasks.CHECK, upload_id=str(upload.id))

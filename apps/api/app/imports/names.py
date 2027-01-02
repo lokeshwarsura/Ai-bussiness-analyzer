@@ -82,6 +82,13 @@ def words(header: str) -> tuple[str, ...]:
     return tuple(word for word in found if word not in _FILLER)
 
 
+def about_purchases(header: str) -> bool:
+    """Whether a heading shows that the company bought something."""
+    # Not "purchase" alone: Amazon calls the day of a sale the purchase date.
+    bought = ("supplier", "purchase order", "purchase invoice", "purchase bill")
+    return any(phrase in " ".join(words(header)) for phrase in bought)
+
+
 def same_name(header: str, name: str) -> bool:
     """The same letters, or the same words turned around as in "date of order"."""
     one, other = words(header), words(name)

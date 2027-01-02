@@ -6,7 +6,7 @@ import { canImport, companyPath, useCompany } from '../app/company'
 import { analyses } from '../lib/analyses'
 import type { AnalysisKind } from '../lib/analyses'
 import type { Figure, Schemas } from '../lib/api'
-import { percent } from '../lib/format'
+import { count, percent, plural } from '../lib/format'
 import { Button, Field, Problem } from './basics'
 import { WorkingProvider } from './working'
 
@@ -46,6 +46,28 @@ export function Reason({ reason, needs }: ReasonProps) {
       {needs && canImport(company) && (
         <Link to={companyPath(company, `/data/new?dataset=${needs}`)}>Add {needs}</Link>
       )}
+    </p>
+  )
+}
+
+/** How much a group sold. An order that came without products has no quantity. */
+export function Quantity({ group }: { group: Schemas['GroupOut'] }) {
+  if (group.quantity === null) return <span className="soft">Not available</span>
+  return (
+    <>
+      {count(group.quantity)}
+      {!group.quantity_complete && <span className="cell-note">Some orders have no quantity</span>}
+    </>
+  )
+}
+
+/** Above a table of products or categories, which cannot show such orders. */
+export function WithoutProducts({ orders }: { orders: number }) {
+  if (orders === 0) return null
+  return (
+    <p className="panel-body soft">
+      {plural(orders, 'order was', 'orders were')} uploaded without products. They are not in this
+      table, and the shares are of the other sales.
     </p>
   )
 }

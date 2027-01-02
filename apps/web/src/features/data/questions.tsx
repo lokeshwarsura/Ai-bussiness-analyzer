@@ -100,6 +100,10 @@ function Statuses({ question, chosen, choose }: StatusesProps) {
 }
 
 const SAID: { [key in keyof Answers]?: Record<string, string> } = {
+  row_is: {
+    line: 'Each row is one line of an order.',
+    order: 'Each row is one whole order.',
+  },
   date_format: { dmy: 'Dates start with the day.', mdy: 'Dates start with the month.' },
   decimal_mark: {
     '.': 'Numbers use a decimal point, as in 1,234.50.',

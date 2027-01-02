@@ -72,18 +72,29 @@ export function OrderPage() {
           </p>
         </div>
       )}
-      <Panel title="Lines">
+      {data.whole && (
+        <div className="notice">
+          <p>
+            This order was uploaded without its products, so its quantity and cost are not known.
+          </p>
+        </div>
+      )}
+      <Panel title={data.whole ? 'The row in your file' : 'Lines'}>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th scope="col">Product</th>
-                <th scope="col" className="number">
-                  Quantity
-                </th>
-                <th scope="col" className="number">
-                  Cost
-                </th>
+                {!data.whole && (
+                  <>
+                    <th scope="col">Product</th>
+                    <th scope="col" className="number">
+                      Quantity
+                    </th>
+                    <th scope="col" className="number">
+                      Cost
+                    </th>
+                  </>
+                )}
                 <th scope="col" className="number">
                   Discount
                 </th>
@@ -96,22 +107,26 @@ export function OrderPage() {
             <tbody>
               {data.lines.map((line) => (
                 <tr key={`${line.upload_id} ${line.row_number}`}>
-                  <th scope="row">
-                    {line.product_name ?? line.product ?? 'Not recorded'}
-                    {line.product_name && <span className="cell-note">{line.product}</span>}
-                  </th>
-                  <td className="number">{count(line.quantity)}</td>
-                  <td className="number">
-                    <Cost line={line} currency={data.currency} />
-                    {line.cost_from && (
-                      <span className="cell-note">
-                        From{' '}
-                        <Link to={companyPath(company, `/data/uploads/${line.cost_from.id}`)}>
-                          {line.cost_from.filename}
-                        </Link>
-                      </span>
-                    )}
-                  </td>
+                  {!data.whole && (
+                    <>
+                      <th scope="row">
+                        {line.product_name ?? line.product ?? 'Not recorded'}
+                        {line.product_name && <span className="cell-note">{line.product}</span>}
+                      </th>
+                      <td className="number">{line.quantity && count(line.quantity)}</td>
+                      <td className="number">
+                        <Cost line={line} currency={data.currency} />
+                        {line.cost_from && (
+                          <span className="cell-note">
+                            From{' '}
+                            <Link to={companyPath(company, `/data/uploads/${line.cost_from.id}`)}>
+                              {line.cost_from.filename}
+                            </Link>
+                          </span>
+                        )}
+                      </td>
+                    </>
+                  )}
                   <td className="number">
                     {line.discount ? money(line.discount, data.currency) : 'Not recorded'}
                   </td>

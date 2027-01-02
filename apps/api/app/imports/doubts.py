@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.numbers import money_per, plain
 from app.imports.datasets import SALES, Dataset, total_of_an_order
-from app.imports.names import currency_in, same_name, words
+from app.imports.names import about_purchases, currency_in, same_name, words
 from app.imports.parsing import Share
 from app.imports.reader import FileProblem
 
@@ -39,6 +39,8 @@ class Answers(BaseModel):
         ]
         | None
     ) = None
+    # What one row is. A line of an order, unless the person says otherwise.
+    row_is: Literal["line", "order"] | None = None
     amount_is: Literal["line", "order"] | None = None
     # Whether the unit price is from before or after the discount.
     price_is: Literal["before", "after"] | None = None
@@ -106,7 +108,7 @@ def _statuses(rows: list[Values], mapping: dict[str, str], answers: Answers) -> 
 
 def _amount(rows: list[Values], mapping: dict[str, str], answers: Answers) -> dict | None:
     """Many systems write the total of the order on its first row, or on every row."""
-    if "amount" not in mapping:
+    if "amount" not in mapping or answers.row_is == "order":
         return None
     column = mapping["amount"]
     if answers.amount_is == "order":
@@ -301,18 +303,25 @@ def find_warnings(
             for key, header in mapping.items()
             if dataset.field(key).kind == "money" and currency_in(header) not in (None, currency)
         )
-    if dataset is not SALES:
+    if dataset.key != SALES.key:
         return found
+    by_order = dataset is SALES.by_order
+    if by_order:
+        found.append(
+            "These orders come without products, so units, profit and every figure about products "
+            "will leave them out."
+        )
     not_used([*called("status"), *called("cancelled_on")], "Cancelled orders would count as sales.")
     not_used(
         [name for name in unused if any(word.startswith("refund") for word in words(name))],
         "Refunds in it will not be taken off.",
     )
     if "amount" in mapping:
-        if total_of_an_order(mapping["amount"], headers):
+        if total_of_an_order(mapping["amount"], headers, by_order=by_order):
+            better = "amount without them" if by_order else "amount of each line"
             found.append(
                 f"The column {mapping['amount']} may include shipping or tax. If the file has the "
-                "amount of each line, choose that."
+                f"{better}, choose that."
             )
     else:
         found.append(
@@ -323,11 +332,9 @@ def find_warnings(
                 [name for name in unused if "discount" in words(name)],
                 "Discounts in it will not be taken off.",
             )
-    # Not "purchase" alone: Amazon calls the day of a sale the purchase date.
-    bought = ("supplier", "purchase order", "purchase invoice", "purchase bill")
     found.extend(
         f"The column {name} suggests that this file lists what you bought, not what you sold."
         for name in headers
-        if any(phrase in " ".join(words(name)) for phrase in bought)
+        if about_purchases(name)
     )
     return found

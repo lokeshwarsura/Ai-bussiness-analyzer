@@ -300,6 +300,7 @@ export const salesFile: Schemas['DatasetOut'] = {
     { key: 'channel', label: 'Channel', required: false, help: '', money: false, one_value: true },
   ],
   one_of: [['amount', 'unit_price']],
+  order_fields: null,
   uses_currency: true,
 }
 
@@ -312,6 +313,7 @@ export const customerFile: Schemas['DatasetOut'] = {
     { key: 'customer_id', label: 'Customer ID', required: true, help: '', money: false, one_value: false },
   ],
   one_of: [],
+  order_fields: null,
   uses_currency: false,
 }
 
@@ -587,6 +589,7 @@ const replies = {
     currency: 'INR',
     grain: 'month',
     buckets: [{ ...march, partial: false, revenue: '4450.5', orders: 4 }],
+    whole_orders: 0,
   }),
   '/metrics/breakdown/product': (): Schemas['Breakdown'] => ({
     currency: 'INR',
@@ -599,6 +602,7 @@ const replies = {
         revenue: '4450.5',
         orders: 4,
         quantity: '7',
+        quantity_complete: true,
         share: '1',
         gross_profit: null,
         gross_margin: null,
@@ -606,6 +610,7 @@ const replies = {
         change: null,
       },
     ],
+    whole_orders: 0,
     reason: null,
     needs_upload: null,
   }),
@@ -621,6 +626,7 @@ const replies = {
     campaign: null,
     currency: 'INR',
     cancelled_on: null,
+    whole: false,
     lines: [
       {
         line_number: null,

@@ -318,7 +318,8 @@ class OrderLine(Versioned, Base):
     order_ref: Mapped[str]
     line_number: Mapped[str | None]
     product_ref: Mapped[str | None]
-    quantity: Mapped[Decimal]
+    # None for an order that its file gives in one row, without products.
+    quantity: Mapped[Decimal | None]
     # Only a line that does not count can lack its amount.
     amount: Mapped[Decimal | None]
     # What one unit cost or what the whole line cost, never both.

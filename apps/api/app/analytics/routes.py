@@ -18,6 +18,8 @@ from app.metrics.figure import Analysis, Exclusion, PeriodOut, Provenance, Sourc
 from app.metrics.period import Period
 from app.metrics.routes import InDates, period_out
 from app.metrics.sales import (
+    UPLOAD_PRODUCTS,
+    WITHOUT_PRODUCTS,
     SalesFilter,
     data_range,
     line_sources,
@@ -231,7 +233,9 @@ def read_pairs(
             reason="Upload your sales to see this.", needs_upload="sales", provenance=provenance
         )
     found = pair_metrics.pairs(db, organisation, chosen.period, limit, offset)
-    provenance.uploads, provenance.excluded = line_sources(db, organisation, chosen.period)
+    provenance.uploads, provenance.excluded = line_sources(
+        db, organisation, chosen.period, SalesFilter(with_products=True)
+    )
     provenance.records_used = found.orders
     if found.too_large:
         provenance.excluded.append(
@@ -240,8 +244,11 @@ def read_pairs(
                 count=found.too_large,
             )
         )
-    reason = None
-    if found.several_products < MINIMUMS.pairs_multi_item_orders:
+    reason = needs = None
+    whole = any(item.reason == WITHOUT_PRODUCTS for item in provenance.excluded)
+    if not found.orders and whole:
+        reason, needs = UPLOAD_PRODUCTS, "sales"
+    elif found.several_products < MINIMUMS.pairs_multi_item_orders:
         reason = (
             f"This needs {MINIMUMS.pairs_multi_item_orders} orders with two or more products. "
             f"This period has {found.several_products}."
@@ -250,6 +257,7 @@ def read_pairs(
         reason = "No two products are bought together more often than by chance."
     return Pairs(
         reason=reason,
+        needs_upload=needs,
         provenance=provenance,
         total=found.total,
         pairs=[PairOut.model_validate(item, from_attributes=True) for item in found.pairs],

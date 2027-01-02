@@ -1,10 +1,10 @@
 """Says what a file seems to be. The person confirms it or chooses otherwise."""
 
 import itertools
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.imports.datasets import DATASETS, Cells, Dataset, Suggestion, suggest
-from app.imports.names import same_name
+from app.imports.names import about_purchases, same_name
 from app.imports.reader import Book, FileProblem, Row, Table
 from app.imports.values import is_total
 
@@ -63,6 +63,11 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
     )
     needed = {item.key for item in dataset.fields if item.required}
     needed |= {key for group in dataset.one_of for key in group}
+    # A quantity can also be how many items the whole order has.
+    if dataset.by_order and found.isdisjoint(("line_number", "product")):
+        whole = _guess(dataset.by_order, headers, rows)
+        if not whole.missing:
+            return replace(whole, fits=whole.fits and _lists_orders(whole, headers))
     return Guess(
         dataset=dataset.key,
         suggestion=suggestion,
@@ -70,6 +75,16 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
         telling=telling,
         fits=telling and not groups and all(item.one_value for item in lacking),
         score=sum(2 if key in needed else 1 for key in found),
+    )
+
+
+def _lists_orders(guess: Guess, headers: list[str]) -> bool:
+    """A number, a date and an amount are also in a bank statement and in a list of
+    bills to pay. Those are only sales if the person says so."""
+    number = guess.suggestion.mapping.get("order_id")
+    vague = DATASETS[guess.dataset].field("order_id").or_else
+    return not any(number and same_name(number, name) for name in vague) and not any(
+        about_purchases(header) for header in headers
     )
 
 

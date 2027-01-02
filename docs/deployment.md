@@ -58,6 +58,12 @@ Set these on Render as environment variables. Never write the values into the re
 
 **Going back:** choose the earlier deployment on Render and "Rollback". Database changes stay, which is why they must fit both versions.
 
+One change does not fit once it is used: migration `0010`, orders without products. The versions before it cannot read such an order. To go back past it when companies have already uploaded some:
+
+1. See how many there are, as the owner: `select organisation_id, count(*) from order_line where quantity is null and is_current group by 1`. With none, only the rollback is needed.
+2. Make a backup. In `apps/api`, still with the newer code and with `OWNER_DATABASE_URL` set, run `python -m alembic downgrade 0009`. **This deletes these orders**, and the revenue of those companies falls by them.
+3. Roll back on Render, and tell the companies to upload those files again after the next update.
+
 ## Limits of the free plans
 
 | Limit | What people notice |

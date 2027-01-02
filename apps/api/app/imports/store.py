@@ -6,10 +6,10 @@ version of each. Both run in one transaction, one at a time per company.
 """
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from psycopg import sql
-from sqlalchemy import func, select, text, update
+from sqlalchemy import case, func, select, text, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
@@ -40,33 +40,58 @@ def count_replaced(
     )
 
 
+Stored = Literal["whole", "line", "product"]
+
+
+def _stored_as(line: dict[str, Any]) -> Stored:
+    if line["quantity"] is None:
+        return "whole"
+    return "product" if line["line_number"] is None else "line"
+
+
+def _clash(order: str, before: Stored, now: Stored) -> str:
+    if before == "whole":
+        said = f"Order {order} was imported as one whole order, and this file lists its lines"
+    elif now == "whole":
+        said = f"Order {order} was imported line by line, and this file has it as one whole order"
+    else:
+        words = ("without", "with") if now == "line" else ("with", "without")
+        return (
+            f"Order {order} was imported {words[0]} line numbers, and this file is mapped "
+            f"{words[1]} them, so its lines would count twice. Map the line number the same way "
+            "as before, or undo the earlier import first."
+        )
+    return (
+        f"{said}, so it would count twice. Undo the earlier import first, or take the order out "
+        "of this file."
+    )
+
+
 def check_line_identity(session: Session, organisation_id: uuid.UUID, records: Records) -> None:
-    """An order stored by product and sent again by line number would count twice."""
-    for numbered in (True, False):
-        refs = {
-            line["order_ref"]
-            for line in records.get(OrderLine, [])
-            if (line["line_number"] is not None) == numbered
-        }
-        if not refs:
-            continue
-        clash = session.scalars(
-            select(OrderLine.order_ref)
+    """There are three ways to store an order: whole, by line number and by product.
+    One that is stored in two of them would count twice."""
+    orders: dict[Stored, set[str]] = {}
+    for line in records.get(OrderLine, []):
+        orders.setdefault(_stored_as(line), set()).add(line["order_ref"])
+    kind = case(
+        (OrderLine.quantity.is_(None), "whole"),
+        (OrderLine.line_number.is_(None), "product"),
+        else_="line",
+    )
+    for now, refs in orders.items():
+        clash = session.execute(
+            select(OrderLine.order_ref, kind)
             .where(
                 OrderLine.organisation_id == organisation_id,
                 OrderLine.is_current,
                 OrderLine.order_ref == func.any(list(refs)),
-                OrderLine.line_number.is_(None) if numbered else OrderLine.line_number.is_not(None),
+                kind != now,
             )
             .limit(1)
         ).first()
         if clash:
-            before, now = ("without", "with") if numbered else ("with", "without")
-            raise ImportConflict(
-                f"Order {clash} was imported {before} line numbers, and this file is mapped {now} "
-                "them, so its lines would count twice. Map the line number the same way as "
-                "before, or undo the earlier import first."
-            )
+            order, before = clash
+            raise ImportConflict(_clash(order, before, now))
 
 
 def _replace(

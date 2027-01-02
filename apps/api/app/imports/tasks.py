@@ -32,7 +32,10 @@ def _run_check(session: Session, upload: Upload) -> Checked:
     dataset = DATASETS[upload.dataset]
     content = session.get_one(UploadFile, upload.id).content
     table = read_table(upload.filename, content, upload.sheet, upload.heading_row)
-    problems = mapping_problems(dataset, table.headers, upload.mapping, upload.fixed_values)
+    answers = Answers(**upload.answers)
+    problems = mapping_problems(
+        dataset, table.headers, upload.mapping, upload.fixed_values, answers.row_is
+    )
     if problems:
         raise FileProblem(" ".join(problems))
     timezone = ZoneInfo(organisation.timezone)
@@ -47,7 +50,7 @@ def _run_check(session: Session, upload: Upload) -> Checked:
             date_format=upload.date_format,
             decimal_mark=upload.decimal_mark,
             max_rows=settings.max_upload_rows,
-            answers=Answers(**upload.answers),
+            answers=answers,
             fixed=upload.fixed_values,
         ),
     )
@@ -74,7 +77,7 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
     upload.row_count = checked.row_count
     upload.valid_count = len(checked.rows)
     upload.rejected_count = checked.rejected_count
-    dataset = DATASETS[upload.dataset]
+    dataset = DATASETS[upload.dataset].read_as(upload.answers.get("row_is"))
     upload.preview = {
         "items": _preview(session, upload, checked),
         "warnings": find_warnings(dataset, checked.columns, upload.mapping, upload.currency),
@@ -123,6 +126,7 @@ def _sales_preview(checked: Checked, own: str) -> list[dict[str, Any]]:
     orders = {order["order_ref"]: order for order in checked.records[CustomerOrder]}
     stored = checked.records[OrderLine]
     lines = [(orders[line["order_ref"]], line) for line in stored if line["counts"]]
+    whole = any(line["quantity"] is None for line in stored)
 
     def sums(label: str, read: Callable[[dict[str, Any]], Decimal | None]) -> list[dict[str, Any]]:
         found = ((order["currency"], read(line)) for order, line in lines)
@@ -134,16 +138,26 @@ def _sales_preview(checked: Checked, own: str) -> list[dict[str, Any]]:
         with localcontext(EXACT):
             return line["quantity"] * line["unit_cost"]
 
+    def sold(line: dict[str, Any]) -> bool:
+        return line["amount"] >= 0 if line["quantity"] is None else line["quantity"] > 0
+
     items = [
         *sums("Revenue", lambda line: line["amount"]),
         *sums("Costs", cost),
-        *sums("Discounts", lambda line: line["discount"] if line["quantity"] > 0 else None),
+        *sums("Discounts", lambda line: line["discount"] if sold(line) else None),
         _item("Orders", len({order["order_ref"] for order, _ in lines})),
-        _item("Order lines", len(lines)),
-        _item("Returned lines", sum(line["quantity"] < 0 for _, line in lines)),
     ]
+    if whole:
+        if credited := sum(line["amount"] < 0 for _, line in lines):
+            items.append(_item("Orders with a negative amount", credited))
+    else:
+        items += [
+            _item("Order lines", len(lines)),
+            _item("Returned lines", sum(line["quantity"] < 0 for _, line in lines)),
+        ]
     if len(lines) < len(stored):
-        items.append(_item("Order lines that do not count", len(stored) - len(lines)))
+        what = "Orders" if whole else "Order lines"
+        items.append(_item(f"{what} that do not count", len(stored) - len(lines)))
     if lines:
         days = [order["order_date"] for order, _ in lines]
         items += [_item("First order", min(days), "date"), _item("Last order", max(days), "date")]

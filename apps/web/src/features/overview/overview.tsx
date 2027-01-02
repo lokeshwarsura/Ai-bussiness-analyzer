@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { companyPath, useCompany } from '../../app/company'
-import { CompanyWorking } from '../../components/analysis'
+import { CompanyWorking, WithoutProducts } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
@@ -72,6 +72,9 @@ function TopProducts({ scope }: { scope: Scope }) {
       {top.isPending && <Loading shape="rows" lines={6} />}
       {top.isError && <ErrorBox error={top.error} retry={() => void top.refetch()} />}
       {top.data?.reason && <p className="panel-body soft">{top.data.reason}</p>}
+      {top.data && top.data.groups.length > 0 && (
+        <WithoutProducts orders={top.data.whole_orders} />
+      )}
       {top.data && top.data.groups.length > 0 && (
         <div className={top.isPlaceholderData ? 'table-wrap old' : 'table-wrap'}>
           <table>

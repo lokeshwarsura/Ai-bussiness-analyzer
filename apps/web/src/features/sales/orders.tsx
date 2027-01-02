@@ -103,7 +103,13 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
                   )}
                   <td>{order.region ?? <span className="soft">Not recorded</span>}</td>
                   <td>{order.channel ?? <span className="soft">Not recorded</span>}</td>
-                  <td className="number">{count(order.lines)}</td>
+                  <td className="number">
+                    {order.lines === null ? (
+                      <span className="soft">Whole order</span>
+                    ) : (
+                      count(order.lines)
+                    )}
+                  </td>
                   <td className="number">{money(order.revenue, data.currency)}</td>
                 </tr>
               ))}

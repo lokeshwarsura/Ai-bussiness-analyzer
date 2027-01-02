@@ -80,7 +80,7 @@ export function Crashed({ inside }: { inside?: boolean }) {
 
   if (reloading) return <Loading label="Opening the page" />
   const message = (
-    <Empty title="This screen stopped working">
+    <Empty whole title="This screen stopped working">
       <p>Your data is safe. Reload the page to try again.</p>
       <Button look="main" onClick={() => window.location.reload()}>
         Reload

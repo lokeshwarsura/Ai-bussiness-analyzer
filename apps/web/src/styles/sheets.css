@@ -136,7 +136,7 @@
   max-width: 38rem;
 }
 
-.empty h2 {
+.empty > :is(h1, h2) {
   font-size: 1.375rem;
 }
 

@@ -19,7 +19,7 @@
 }
 
 /* The address of a long account may not push "Sign out" to a second line. */
-.top-bar .account {
+.signed-in {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
@@ -29,12 +29,13 @@
 }
 
 @media (max-width: 30rem) {
-  .top-bar .account {
+  .signed-in {
     flex-basis: 100%;
   }
 }
 
-.top-bar .account > .soft {
+.signed-in > .soft {
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
 }

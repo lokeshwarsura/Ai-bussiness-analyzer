@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { createBrowserRouter, Link, Navigate } from 'react-router'
 import { Empty, ErrorBox, Loading } from '../components/basics'
+import { PRODUCT } from '../lib/product'
 import { companyPath, meQuery } from './company'
 import { Crashed, Pages, screen } from './screen'
 import { RequireSession } from './session'
@@ -31,7 +32,8 @@ function Home() {
 function NotFound() {
   return (
     <main className="alone">
-      <Empty title="There is no page here">
+      <title>{`There is no page here, ${PRODUCT}`}</title>
+      <Empty whole title="There is no page here">
         <p>The address may have a mistake in it.</p>
         <Link className="button button-main" to="/">
           Go to the start

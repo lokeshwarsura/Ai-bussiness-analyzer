@@ -67,6 +67,10 @@ export function createServer(address: string | undefined, ask: Ask) {
     heard() {
       lastHeard = Date.now()
     },
+    /** A request got no answer, so the next one first asks whether the server is there. */
+    lost() {
+      if (navigator.onLine) lastHeard = -Infinity
+    },
     waking: () => waking,
     subscribe(listener: () => void) {
       listeners.add(listener)

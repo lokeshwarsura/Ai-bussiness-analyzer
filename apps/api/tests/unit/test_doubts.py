@@ -113,8 +113,7 @@ def test_one_of_the_two_is_needed():
 
 def test_a_return_without_amounts():
     assert line(run(f"{BASE},Rate", "1,2026-05-13,A,-2,100"))["amount"] == -200
-    checked = run(f"{BASE},Rate", "1,2026-05-13,A,-2,-100")
-    assert reasons(checked) == [("Rate", "This cannot be negative")]
+    assert line(run(f"{BASE},Rate", "1,2026-05-13,A,-2,-100"))["amount"] == -200
 
 
 PRICED = f"{BASE},Rate,Discount"

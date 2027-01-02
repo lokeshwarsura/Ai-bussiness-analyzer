@@ -14,8 +14,9 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.numbers import money_per, plain
+from app.imports.columns import Columns, is_called
 from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, total_of_an_order
-from app.imports.names import about_purchases, currency_in, same_name, words
+from app.imports.names import about_purchases, currency_in, words
 from app.imports.parsing import Share
 from app.imports.reader import FileProblem
 
@@ -43,6 +44,8 @@ class Answers(BaseModel):
     # What one row is. A line of an order, unless the person says otherwise. A sale
     # is an order of its own that has no number.
     row_is: Literal["line", "order", "sale"] | None = None
+    # Rows without an order number: lines of the order above, or mistakes.
+    blank_is: Literal["above", "missing"] | None = None
     amount_is: Literal["line", "order"] | None = None
     # Whether the unit price is from before or after the discount.
     price_is: Literal["before", "after"] | None = None
@@ -363,7 +366,7 @@ def find_warnings(
             return []
         item = dataset.field(key)
         names = (item.label, item.key, *item.also_called, *item.or_else)
-        return [header for header in unused if any(same_name(header, name) for name in names)]
+        return [header for header in unused if is_called(header, names)]
 
     not_used(called("currency"), f"Every amount will be read as {currency}.")
     if "currency" not in mapping:
@@ -393,7 +396,7 @@ def find_warnings(
         "Refunds in it will not be taken off.",
     )
     if "amount" in mapping:
-        if total_of_an_order(mapping["amount"], headers, by_order=by_order):
+        if total_of_an_order(mapping["amount"], Columns(headers), by_order=by_order):
             better = "amount without them" if by_order else "amount of each line"
             found.append(
                 f"The column {mapping['amount']} may include shipping or tax. If the file has the "

@@ -1,6 +1,14 @@
 import pytest
 
-from app.imports.names import currency_in, same_name, words
+from app.imports.names import (
+    about_purchases,
+    currency_in,
+    name_within,
+    names_a_vendor,
+    same_name,
+    words,
+)
+from app.imports.translations import HEADINGS
 from app.imports.values import fits, multiply
 
 
@@ -21,8 +29,17 @@ from app.imports.values import fits, multiply
         ("MONTHLY_CHARGES", ("monthly", "charges")),
         ("HTMLBody", ("html", "body")),
         # Letters of other scripts stay whole, with their vowel signs.
-        ("ऑर्डर संख्या", ("ऑर्डर", "संख्या")),
+        ("ஆர்டர் எண்", ("ஆர்டர்", "எண்")),
         ("Größe", ("größe",)),
+        ("Customer's State", ("customer", "state")),
+        ("Nº", ("number",)),
+        ("Order IDs", ("order", "ids")),
+        # Other languages, with and without their accents.
+        ("Bestell-Nr.", ("order", "number")),
+        ("Numéro de facture", ("invoice", "number")),
+        ("NUMERO DE FACTURA", ("invoice", "number")),
+        ("बिल नंबर", ("invoice", "number")),
+        ("注文番号", ("order", "number")),
         ("", ()),
         ("₹", ()),
     ],
@@ -84,3 +101,58 @@ def test_a_total_that_is_the_product_of_two_columns():
     assert multiply([("2", "50", "100"), ("3", "33.33", "100"), (None, "1", "1")])
     assert not multiply([("2", "50", "118"), ("3", "20", "60")])
     assert not multiply([])
+
+
+def test_a_heading_in_another_language_has_one_meaning():
+    """Each one is listed once, and is no English name of something else."""
+    headings = [heading for group in HEADINGS.values() for heading in group]
+    assert len(set(headings)) == len(headings)
+    for name, group in HEADINGS.items():
+        assert words(name) == tuple(name.split())
+        assert {words(heading) for heading in group} == {words(name)}
+
+
+@pytest.mark.parametrize(
+    ("header", "name"),
+    [
+        ("Oder Date", "orderdate"),
+        ("Prodcut", "product"),
+        ("Catagory", "category"),
+        ("Quanity", "quantity"),
+        ("Ammount", "amount"),
+        ("Costumer ID", "customerid"),
+        ("Order Date & Time", "orderdate"),
+        ("Order Timestamp", "orderdate"),
+        ("Qty (Nos)", "quantity"),
+        ("Amount in Rs.", "amount"),
+        ("Amount (incl. GST)", "amount"),
+        ("Created (UTC)", "created"),
+        # These are words of their own, or something else.
+        ("Produce", "produce"),
+        ("States", "states"),
+        ("Orders", "orders"),
+        ("Amount (refunded)", ""),
+        ("Amount (GST)", ""),
+        ("Date (2)", ""),
+    ],
+)
+def test_the_name_without_what_is_around_it(header, name):
+    assert name_within(header)[0] == name
+
+
+def test_several_things_are_named_like_one_but_a_single_word_can_be_a_count():
+    assert name_within("Order IDs")[1] == "orderid"
+    assert name_within("Product Names")[1] == "productname"
+    assert name_within("Quantities")[1] == "*quantity"
+    assert name_within("Orders")[1] == "*order"
+    assert name_within("Status")[1] == "status"
+
+
+def test_who_supplies_is_about_purchases_and_a_price_for_suppliers_is_not():
+    assert about_purchases("Supplier")
+    assert about_purchases("Supplier Name")
+    assert about_purchases("Lieferant")
+    assert not about_purchases("Supplier Discounted Price")
+    assert names_a_vendor("Vendor Name")
+    assert names_a_vendor("Vendor")
+    assert not names_a_vendor("Vendor Price")

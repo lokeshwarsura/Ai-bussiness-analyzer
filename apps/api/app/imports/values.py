@@ -21,6 +21,14 @@ _NUMBERS = ("money", "quantity", "count", "rating")
 _UTC = ZoneInfo("UTC")
 
 
+def number_in(cell: Cell) -> Decimal | None:
+    """The number in a cell, or None if it holds something else."""
+    try:
+        return _number(cell)
+    except CellError:
+        return None
+
+
 def _number(cell: Cell) -> Decimal | None:
     """The currency and the decimal mark are settled later, so any will do."""
     for mark in (".", ","):
@@ -42,7 +50,21 @@ def _date(cell: Cell) -> None:
     raise CellError("This is not a date")
 
 
-_READERS = {"date": _date, "currency": parsing.as_currency} | dict.fromkeys(_NUMBERS, _number)
+def _quantity(cell: Cell) -> None:
+    for mark in (".", ","):
+        try:
+            parsing.parse_quantity(cell, mark)
+            return
+        except CellError:
+            continue
+    raise CellError("This is not a number")
+
+
+_READERS = (
+    {"date": _date, "currency": parsing.as_currency}
+    | dict.fromkeys(_NUMBERS, _number)
+    | {"quantity": _quantity}
+)
 
 
 def fits_one(kind: str, cell: Cell) -> bool:
@@ -58,6 +80,12 @@ def fits(kind: str, cells: Iterable[Cell]) -> bool:
         return True
     filled = [cell for cell in cells if not is_blank(cell)]
     return sum(fits_one(kind, cell) for cell in filled) >= MOST * len(filled)
+
+
+def nearly_all_fit(kind: str, cells: Iterable[Cell]) -> bool:
+    """For a column whose name says nothing. A few odd cells can be in any column."""
+    filled = [cell for cell in cells if not is_blank(cell)]
+    return sum(fits_one(kind, cell) for cell in filled) >= NEARLY_ALL * max(1, len(filled))
 
 
 def is_total(cells: Iterable[Cell]) -> bool:

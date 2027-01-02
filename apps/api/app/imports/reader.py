@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 
-from app.imports.parsing import Cell, as_text, is_blank
+from app.imports.parsing import Cell, as_body, is_blank
 from app.imports.values import fits_one
 from app.imports.workbook import FileProblem, open_workbook, sheet_rows
 
@@ -118,7 +118,7 @@ def _with_headers(
 
     headers: list[str] = []
     for position, cell in enumerate(cells, start=1):
-        label = (as_text(cell, 10_000) or f"Column {position}")[:120]
+        label = (as_body(cell) or f"Column {position}")[:120]
         unique, copy = label, 2
         while unique in headers:
             unique, copy = f"{label} ({copy})", copy + 1

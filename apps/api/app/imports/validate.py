@@ -25,7 +25,7 @@ from app.core.models import (
     Versioned,
 )
 from app.core.numbers import plain
-from app.imports import parsing
+from app.imports import parsing, together
 from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, Field
 from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
 from app.imports.parsing import Cell, CellError, Share
@@ -39,6 +39,8 @@ Records = dict[type[Versioned], list[Values]]
 EXACT = Context(prec=100)
 
 TOTAL_ROW = "This row adds up others, so it is not an entry of its own"
+HEADING_ROW = "This row repeats the headings"
+NEGATIVE = "This cannot be negative"
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,8 @@ class Checked:
     row_count: int = 0
     # The columns of the file that hold something.
     columns: list[str] = field(default_factory=list)
+    # What could be wrong although every row is fine.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def rejected_count(self) -> int:
@@ -83,6 +87,19 @@ _NAMES_AN_ENTRY = {
     *("order_id", "line_number", "product", "product_id", "customer_id", "subscription_id"),
     "channel",
 }
+
+
+@dataclass(frozen=True)
+class _How:
+    """How the cells of this file are read."""
+
+    date_format: str
+    decimal_mark: str
+    # ID columns in which every cell ends with .0.
+    whole: set[str]
+    mixed_units: tuple[str, str] | None
+    # Whether a price below zero can belong to a return.
+    sales: bool
 
 
 def check(dataset: Dataset, table: Table, options: Options) -> Checked:
@@ -98,6 +115,10 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     position = {key: table.headers.index(header) for key, header in options.mapping.items()}
     mapped = [item for item in layout.fields if item.key in position]
     result = Checked(row_count=len(rows), columns=_in_use(table.headers, rows))
+    if dataset is SALES:
+        question = together.settle_blanks(rows, table.headers, position, options.answers.blank_is)
+        if question:
+            result.questions.append(question)
 
     date_format = options.date_format
     if date_format is None:
@@ -116,6 +137,24 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
             result.questions.append(question)
     if result.questions:
         return result
+
+    def column(key: str) -> Iterable[Cell]:
+        return (cells[position[key]] for _, cells in rows) if key in position else ()
+
+    how = _How(
+        date_format,
+        decimal_mark,
+        whole={
+            item.key
+            for item in mapped
+            if item.kind == "ref" and together.turned_into_numbers(column(item.key))
+        },
+        mixed_units=parsing.mixed_units(column("quantity")),
+        sales=dataset is SALES,
+    )
+    said = {}
+    if dataset is SALES:
+        said = together.says_no_sale(rows, table.headers, options.mapping.values())
 
     needed = {item.key for item in mapped if item.required}
     # Of each group, the first mapped field is needed too. A sales line that does
@@ -145,7 +184,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
         for item in mapped:
             cell = cells[position[item.key]]
             try:
-                value = _convert(item, cell, values["currency"], date_format, decimal_mark, options)
+                value = _convert(item, cell, values["currency"], how, options)
                 if value is None and item.key in needed:
                     raise CellError("This is empty")
                 if value is not None:
@@ -162,9 +201,15 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
             failed.add(number)
             totals.add(number)
             result.errors[before:] = [RowError(number, None, None, TOTAL_ROW)]
+        elif together.repeats_headings(cells, table.headers):
+            failed.add(number)
+            totals.add(number)
+            result.errors[before:] = [RowError(number, None, None, HEADING_ROW)]
         everything.append((number, values))
     if dataset is SALES:
-        entries = [values for number, values in everything if number not in totals]
+        real = [row for row in everything if row[0] not in totals]
+        failed |= _settle_signs(real, result, options)
+        entries = [values for _, values in real]
         if options.answers.row_is == "sale":
             _name_sales(entries)
         _settle_status(entries)
@@ -179,6 +224,13 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     bad = {error.row_number for error in result.errors}
     result.rows = [row for row in result.rows if row[0] not in bad]
     result.errors.sort(key=lambda error: error.row_number)
+    if said:
+        counted = {
+            number
+            for number, values in result.rows
+            if values["counts"] and (values["amount"] or 0) > 0
+        }
+        result.notes = together.name_no_sales(said, counted)
     return result
 
 
@@ -247,6 +299,49 @@ def _name_sales(rows: list[Values]) -> None:
         values["order_id"] = WITHOUT_NUMBER + name
 
 
+def _settle_signs(rows: list[tuple[int, Values]], result: Checked, options: Options) -> set[int]:
+    """Some systems put a minus sign before every number of a return, and some before
+    every discount. Returns the rows in which such a sign makes no sense."""
+    refused: set[int] = set()
+
+    def refuse(number: int, values: Values, key: str) -> None:
+        refused.add(number)
+        shown = _written(values[key])
+        result.errors.append(RowError(number, options.mapping[key], shown, NEGATIVE))
+        values[key] = None
+
+    sold = []
+    for number, values in rows:
+        returned = (values["quantity"] or 0) < 0 or (values["amount"] or 0) < 0
+        for key in ("unit_price", "unit_cost"):
+            if (values[key] or 0) >= 0:
+                continue
+            if returned:
+                values[key] = abs(values[key])
+            else:
+                refuse(number, values, key)
+        if values["discount"] is not None and returned:
+            values["discount"] = _without_sign(values["discount"])
+        elif values["discount"] is not None:
+            sold.append((number, values))
+    below = [row for row in sold if _size(row[1]["discount"]) < 0]
+    both = any(_size(values["discount"]) > 0 for _, values in sold)
+    for number, values in below:
+        if both:
+            refuse(number, values, "discount")
+        else:
+            values["discount"] = _without_sign(values["discount"])
+    return refused
+
+
+def _size(discount: Decimal | Share) -> Decimal:
+    return discount.part if isinstance(discount, Share) else discount
+
+
+def _without_sign(discount: Decimal | Share) -> Decimal | Share:
+    return Share(abs(discount.part)) if isinstance(discount, Share) else abs(discount)
+
+
 def _settle_status(rows: list[Values]) -> None:
     """A line without a status has the first one of its order, and a cancellation
     date counts for all lines. Refused rows can still say either."""
@@ -270,40 +365,46 @@ def _written(value: Decimal | Share | None) -> str | None:
     return f"{value.part * 100:f}%" if isinstance(value, Share) else _shown(value)
 
 
-def _convert(
-    item: Field, cell: Cell, currency: str, date_format: str, mark: str, options: Options
-) -> Any:
+def _convert(item: Field, cell: Cell, currency: str, how: _How, options: Options) -> Any:
     match item.kind:
         case "ref":
+            if item.key in how.whole and isinstance(cell, str):
+                cell = cell.strip().removesuffix(".0")
             return parsing.as_ref(cell)
         case "text":
             return parsing.as_text(cell, item.limit)
         case "body":
-            return parsing.as_text(cell, parsing.MAX_BODY)
+            return parsing.as_body(cell)
         case "date":
-            found = parsing.parse_date(cell, date_format, options.timezone, options.today)
+            found = parsing.parse_date(cell, how.date_format, options.timezone, options.today)
             if found and not item.allow_future and found > parsing.latest_allowed(options.today):
                 raise CellError("This date is in the future")
             return found
         case "currency":
             return parsing.as_currency(cell)
     whose = parsing.ROW_IS if "currency" in options.mapping else parsing.UPLOAD_IS
+    mark = how.decimal_mark
     if item.key == "discount":
         number = parsing.parse_discount(cell, mark, currency, whose)
+    elif item.kind == "quantity":
+        if how.mixed_units and parsing.unit_of(cell):
+            one, other = how.mixed_units
+            raise CellError(
+                f"This column has both {one} and {other}. Give all quantities in one of them"
+            )
+        number = parsing.parse_quantity(cell, mark, currency, whose)
     else:
         number = parsing.parse_number(cell, mark, currency, whose)
     if number is None:
         return None
-    size = number.part if isinstance(number, Share) else number
     never_below_zero = item.kind in ("count", "rating") or item.key in _NEVER_BELOW_ZERO
-    # The cost of a whole returned line can be given with a minus sign.
-    whole_line = item.key == "unit_cost" and options.answers.cost_is == "line"
-    if size < 0 and never_below_zero and not whole_line:
-        raise CellError("This cannot be negative")
+    if never_below_zero and _size(number) < 0 and not how.sales:
+        raise CellError(NEGATIVE)
     return number
 
 
-_NEVER_BELOW_ZERO = {"unit_cost", "unit_price", "price", "spend", "discount"}
+# In a sale it depends on the rest of the row. See _settle_signs.
+_NEVER_BELOW_ZERO = {"unit_cost", "price", "spend"}
 
 
 # --- Building records ---------------------------------------------------------
@@ -452,7 +553,7 @@ def _settle_amounts(values: Values, options: Options) -> None:
     values["total_cost"] = None
     if cost is not None and answers.cost_is == "line":
         if cost < 0 <= quantity:
-            raise _Refused("unit_cost", "This cannot be negative")
+            raise _Refused("unit_cost", NEGATIVE)
         values["unit_cost"] = None
         values["total_cost"] = -abs(cost) if quantity < 0 else cost
     values["amount"], values["discount"] = amount, discount

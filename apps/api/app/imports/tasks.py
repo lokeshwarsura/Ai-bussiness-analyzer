@@ -79,6 +79,7 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
     upload.rejected_count = checked.rejected_count
     dataset = DATASETS[upload.dataset].read_as(upload.answers.get("row_is"))
     warnings = find_warnings(dataset, checked.columns, upload.mapping, upload.currency)
+    warnings += checked.notes
     if upload.dataset == SALES.key:
         warnings += find_misfits(checked.rows, upload.mapping)
         warnings += store.find_overlap(session, upload.organisation_id, checked.records)

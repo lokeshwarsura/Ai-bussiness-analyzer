@@ -396,8 +396,8 @@ LAYOUTS = {
         ),
         None,
     ),
-    "hindi headings": Layout(
-        lines("ऑर्डर संख्या,तारीख,मात्रा,राशि", "1,2026-04-03,2,100"),
+    "headings in a language that we do not know": Layout(
+        lines("ஆர்டர் எண்,தேதி,அளவு,தொகை", "1,2026-04-03,2,100"),
         None,
     ),
     "a survey": Layout(
@@ -661,6 +661,7 @@ LAYOUTS = {
             "category": "Category",
             "quantity": "Qty",
             "amount": "Net Sales",
+            "discount": "Discounts",
             "customer_id": "Customer ID",
             "region": "Location",
         },
@@ -706,6 +707,7 @@ LAYOUTS = {
             "product": "SKU",
             "product_name": "Product Title",
             "quantity": "Item Quantity",
+            "discount": "Total Discount",
         },
         # Of one unit or of all? Its name does not say.
         {"amount": "Price after discount"},

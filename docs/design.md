@@ -14,12 +14,13 @@
 | Main action | On every screen one: refresh, open the rows behind a figure, add a file, make a report |
 | Widths | 1920, 1440, 1366, 1024, 768, 390 and 360 pixels, without sideways scrolling of the page |
 | Keyboard | Everything can be reached and left again, the focus is always visible |
+| Changes | A change that is written as 0.0 has no sign, no arrow and no colour |
 | Contrast | Text 4.5 to 1, edges of controls and marks in charts 3 to 1, in both looks |
 | Motion | Under 0.3 s, only as an answer or when a chart arrives. None for people who switched it off |
 
 | State | What the screen does |
 |---|---|
-| Loading | Keeps the place of what will come, in its shape |
+| Loading | Keeps the place of what will come, in its shape. While a demo company is being prepared, the line above every page says so, and the open page fills by itself |
 | Empty | Says what is missing and offers the file that fills it |
 | Error | Says what went wrong, and "Try again" asks only for that part |
 | Partial | Shows what there is, and names what was left out and how many rows that is |

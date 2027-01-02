@@ -323,3 +323,11 @@ def test_an_earlier_loss_is_shown_although_it_gives_no_percentage():
     content = document("Sales")
     content.sections[0].figures[:] = [profit]
     assert "Was -₹61,000.00" in " ".join(" ".join(text(content)).split())
+
+
+def test_the_workbook_writes_no_sign_for_a_change_that_is_too_small_to_show():
+    """Excel was asked: 0.0004 is then shown as 0.0%, and 0.0005 still as +0.1%. The cell
+    keeps the exact change."""
+    formats = {cell.number_format for cell in cells(sheets(document())["Figures"])}
+    assert "[>=0.0005]+0.0%;[<=-0.0005]-0.0%;0.0%" in formats
+    assert '[>=0.05]+0.0" points";[<=-0.05]-0.0" points";0.0" points"' in formats

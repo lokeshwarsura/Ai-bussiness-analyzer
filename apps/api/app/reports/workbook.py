@@ -73,6 +73,11 @@ def _number(value: Cell) -> str:
     return f"#,##0.{'0' * places}" if places else "#,##0"
 
 
+# What is written as nothing has no sign: 0.0, neither +0.0 nor -0.0.
+_CHANGE = "[>=0.0005]+0.0%;[<=-0.0005]-0.0%;0.0%"
+_POINTS = '[>=0.05]+0.0" points";[<=-0.05]-0.0" points";0.0" points"'
+
+
 def _format(kind: Kind, currency: str) -> str:
     places = "0" * amounts.decimals(currency)
     match kind:
@@ -83,7 +88,7 @@ def _format(kind: Kind, currency: str) -> str:
         case "whole_ratio":
             return "0%"
         case "change":
-            return "+0.0%;-0.0%;0.0%"
+            return _CHANGE
         case "multiple":
             return '0.00"×"'
         case "date":
@@ -174,7 +179,7 @@ def _change(figure: Figure, comparison: Comparison | None) -> tuple[Cell, str]:
     if comparison is None or comparison.change is None:
         return None, ""
     if comparison.change_unit == "points":
-        return comparison.change * 100, '+0.0" points";-0.0" points";0.0" points"'
+        return comparison.change * 100, _POINTS
     return comparison.change, _format("change", figure.currency or "USD")
 
 

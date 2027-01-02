@@ -33,47 +33,49 @@ export function Donut({ slices, of }: DonutProps) {
     onMouseLeave: () => setActive(null),
   })
   return (
-    <div className="donut">
-      {/* Everything the ring shows is in the list beside it. */}
-      <div className="donut-ring" aria-hidden="true">
-        <svg viewBox="0 0 120 120">
-          {slices.map(({ key, number, part: colour }, index) => {
-            const length = Math.max(0.4, part(number) - (slices.length > 1 ? GAP : 0))
-            return (
-              <circle
-                key={key}
-                cx="60"
-                cy="60"
-                r="49"
-                pathLength="100"
-                strokeDasharray={`${length} ${100 - length}`}
-                strokeDashoffset={-before(index)}
-                className={active !== null && active !== key ? 'slice slice-back' : 'slice'}
-                style={{ stroke: `var(--part-${colour})` }}
-                {...point(key)}
+    <div className="donut-room">
+      <div className="donut">
+        {/* Everything the ring shows is in the list beside it. */}
+        <div className="donut-ring" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            {slices.map(({ key, number, part: colour }, index) => {
+              const length = Math.max(0.4, part(number) - (slices.length > 1 ? GAP : 0))
+              return (
+                <circle
+                  key={key}
+                  cx="60"
+                  cy="60"
+                  r="49"
+                  pathLength="100"
+                  strokeDasharray={`${length} ${100 - length}`}
+                  strokeDashoffset={-before(index)}
+                  className={active !== null && active !== key ? 'slice slice-back' : 'slice'}
+                  style={{ stroke: `var(--part-${colour})` }}
+                  {...point(key)}
+                />
+              )
+            })}
+          </svg>
+          <p className="donut-middle">
+            <strong>{count(seen?.number ?? total)}</strong>
+            <span>{seen?.name ?? of}</span>
+          </p>
+        </div>
+        <ul className="donut-names">
+          {slices.map((slice) => (
+            <li key={slice.key} {...point(slice.key)}>
+              <span
+                className="donut-key"
+                style={{ background: `var(--part-${slice.part})` }}
+                aria-hidden="true"
               />
-            )
-          })}
-        </svg>
-        <p className="donut-middle">
-          <strong>{count(seen?.number ?? total)}</strong>
-          <span>{seen?.name ?? of}</span>
-        </p>
+              <Link to={slice.to}>{slice.name}</Link>{' '}
+              <span className="donut-number">{count(slice.number)}</span>{' '}
+              <span className="donut-share soft">{percent(slice.share)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <ul className="donut-names">
-        {slices.map((slice) => (
-          <li key={slice.key} {...point(slice.key)}>
-            <span
-              className="donut-key"
-              style={{ background: `var(--part-${slice.part})` }}
-              aria-hidden="true"
-            />
-            <Link to={slice.to}>{slice.name}</Link>{' '}
-            <span className="donut-number">{count(slice.number)}</span>{' '}
-            <span className="donut-share soft">{percent(slice.share)}</span>
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }

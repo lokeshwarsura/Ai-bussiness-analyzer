@@ -65,6 +65,15 @@ const inCompany = [
     path: 'products',
     lazy: screen(() => import('../features/products/products'), 'Products'),
   },
+  { path: 'churn', lazy: screen(() => import('../features/churn/churn'), 'Churn') },
+  {
+    path: 'segments',
+    lazy: screen(() => import('../features/segments/segments'), 'Segments'),
+  },
+  {
+    path: 'sentiment',
+    lazy: screen(() => import('../features/sentiment/sentiment'), 'Sentiment'),
+  },
   {
     path: 'forecast',
     lazy: screen(() => import('../features/forecast/forecast'), 'Forecast'),

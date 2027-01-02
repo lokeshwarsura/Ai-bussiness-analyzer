@@ -56,6 +56,10 @@ export function percent(value: string, digits = 1) {
   }).format(value as Decimal)
 }
 
+/** One count as a part of another, or nothing when there is nothing to divide by. */
+export const shareOf = (part: number, whole: number) =>
+  whole > 0 ? (part / whole).toFixed(6) : null
+
 export function points(value: string) {
   return `${formatter(READER, {
     minimumFractionDigits: 1,

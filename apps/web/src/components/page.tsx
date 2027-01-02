@@ -2,7 +2,7 @@ import { useContext } from 'react'
 import type { ReactNode } from 'react'
 import { CompanyContext } from '../app/company'
 import type { Schemas } from '../lib/api'
-import { count, range } from '../lib/format'
+import { count, longDay, range } from '../lib/format'
 import { PRODUCT } from '../lib/product'
 import { PRESETS } from '../lib/scope'
 import type { Preset, Scope } from '../lib/scope'
@@ -53,9 +53,14 @@ export function LoadingFigures({ figures, className = 'strip', children }: Loadi
   )
 }
 
-type PeriodProps = { scope: Scope; shown: Schemas['PeriodOut'] | null | undefined }
+type PeriodProps = {
+  scope: Scope
+  shown: Schemas['PeriodOut'] | null | undefined
+  /** For a screen that counts everything up to the last day of the period. */
+  upTo?: boolean
+}
 
-export function PeriodPicker({ scope, shown }: PeriodProps) {
+export function PeriodPicker({ scope, shown, upTo }: PeriodProps) {
   const { preset, start, end } = scope.period
   return (
     <div className="period">
@@ -89,7 +94,11 @@ export function PeriodPicker({ scope, shown }: PeriodProps) {
       {preset === 'custom' ? (
         <Dates key={`${start} ${end}`} scope={scope} />
       ) : (
-        shown && <p className="period-dates">{range(shown.start, shown.end)}</p>
+        shown && (
+          <p className="period-dates">
+            {upTo ? `Everything up to ${longDay(shown.end)}` : range(shown.start, shown.end)}
+          </p>
+        )
       )}
     </div>
   )

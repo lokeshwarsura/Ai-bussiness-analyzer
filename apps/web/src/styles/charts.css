@@ -237,9 +237,15 @@
   text-align: right;
 }
 
-@media (max-width: 36rem) {
+/* The names go below the ring where its own panel is narrow, not where the window is. */
+.donut-room {
+  container-type: inline-size;
+}
+
+@container (max-width: 26rem) {
   .donut {
     grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
 
   .donut-ring {
@@ -270,4 +276,53 @@
   gap: 0.25rem 1rem;
   margin-top: 0.5rem;
   font-size: 0.875rem;
+}
+
+.column-part {
+  pointer-events: none;
+}
+
+.key-customers {
+  background: var(--part-1);
+}
+
+/* Two bars for each name, drawn to one scale */
+.worth {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.75rem;
+}
+
+.worth > li {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 3px 0.75rem;
+}
+
+.worth-name {
+  grid-row: span 2;
+  align-self: center;
+}
+
+.worth-line {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* The number beside the longest bar needs its room too. */
+.worth-bar {
+  flex: 0 1 auto;
+  min-width: 2px;
+  max-width: calc(100% - 4rem);
+  height: 0.6rem;
+  border-radius: 0 3px 3px 0;
+  background: var(--sold);
+}
+
+.worth-customers {
+  background: var(--part-1);
 }

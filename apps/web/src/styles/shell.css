@@ -55,6 +55,15 @@
   }
 }
 
+/* What is inside keeps its width while the menu opens, so no name breaks on the way. */
+.side:not(.side-narrow) {
+  overflow: hidden;
+}
+
+.side:not(.side-narrow) > * {
+  width: calc(16.5rem - 1px);
+}
+
 .side-head {
   display: flex;
   flex: none;

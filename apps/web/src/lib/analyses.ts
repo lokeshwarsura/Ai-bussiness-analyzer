@@ -5,13 +5,22 @@ import { key } from './metrics'
 import type { PeriodQuery } from './scope'
 
 export type AnalysisKind = 'churn_risk' | 'review_themes' | 'forecast'
+export const MOODS = {
+  happy: 'Happy',
+  mixed: 'Mixed',
+  unhappy: 'Unhappy',
+  not_judged: 'Not judged',
+} as const
+export type Mood = keyof typeof MOODS
+
+type Page = { limit: number; offset: number }
 type Running = { state: Schemas['Started']['state'] }
 
 /** An analysis takes a few seconds after an import. Look again until it is done. */
 const untilReady = (data: Running | undefined) => (data?.state === 'waiting' ? 2000 : false)
 
 export const analyses = {
-  churnRisk: (company: string, query: { limit: number; offset: number }) =>
+  churnRisk: (company: string, query: Page & { level?: 'all' | Schemas['RiskLevel']['level'] }) =>
     queryOptions({
       queryKey: key(company, 'analyses', 'churn_risk', query),
       queryFn: ({ signal }) =>
@@ -35,6 +44,23 @@ export const analyses = {
             signal,
           }),
         ),
+      refetchInterval: ({ state }) => untilReady(state.data),
+    }),
+
+  singleReviews: (
+    company: string,
+    query: Page & { mood?: Mood; product?: string; search?: string },
+  ) =>
+    queryOptions({
+      queryKey: key(company, 'analyses', 'single_reviews', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/analyses/reviews/list', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
       refetchInterval: ({ state }) => untilReady(state.data),
     }),
 

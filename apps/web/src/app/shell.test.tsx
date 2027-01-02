@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { preferences } from '../lib/preferences'
@@ -6,6 +6,7 @@ import { auth } from '../lib/session'
 import { openApp } from '../test-app'
 import { demo, json, shop } from '../test-data'
 import { GROUPS, SCREENS } from './screens'
+import { RequireSession } from './session'
 import { Shell } from './shell'
 
 beforeEach(() => {
@@ -58,7 +59,15 @@ describe('the menu', () => {
     },
   )
 
+  it('starts narrow where the window is, until somebody decides', async () => {
+    openApp(shop)
+    await userEvent.click(await screen.findByRole('button', { name: 'Make the menu wide' }))
+    expect(screen.getByRole('button', { name: 'Make the menu narrow' })).toBeVisible()
+    expect(preferences.get().side).toBe('open')
+  })
+
   it('can be made narrow, keeps its names, and stays so', async () => {
+    preferences.set({ side: 'open' })
     openApp(shop)
     await userEvent.click(await screen.findByRole('button', { name: 'Make the menu narrow' }))
     const wider = screen.getByRole('button', { name: 'Make the menu wide' })
@@ -70,7 +79,7 @@ describe('the menu', () => {
     await userEvent.unhover(link)
     expect(screen.queryByRole('tooltip')).toBeNull()
     // Somebody with a keyboard sees the name too, and can close it.
-    focusOn(link)
+    act(() => link.focus())
     expect(screen.getByRole('tooltip')).toHaveTextContent('Reports')
     await userEvent.keyboard('{Escape}')
     expect(screen.queryByRole('tooltip')).toBeNull()
@@ -92,7 +101,8 @@ describe('the menu', () => {
       { index: true, element: <p>Here</p> },
       { path: 'sales', lazy: () => new Promise<object>(() => {}) },
     ]
-    openApp(shop, '', undefined, [{ path: '/c/:companyId', element: <Shell />, children }])
+    const company = { path: '/c/:companyId', element: <Shell />, children }
+    openApp(shop, '', undefined, [{ element: <RequireSession />, children: [company] }])
     const link = await screen.findByRole('link', { name: 'Sales' })
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveClass('active')
     await userEvent.click(link)
@@ -116,8 +126,6 @@ describe('the menu', () => {
     expect(link).toHaveAttribute('href', '/companies')
   })
 })
-
-const focusOn = (element: HTMLElement) => fireEvent.focus(element)
 
 describe('the bar at the top', () => {
   it('says where you are, and leads back from a page below a screen', async () => {
@@ -268,7 +276,7 @@ describe('the search', () => {
     openApp(shop, '/reports')
     const field = await open()
     await userEvent.type(field, 's')
-    const all = await screen.findAllByRole('option')
+    const all = await within(screen.getByRole('listbox', { name: 'Found' })).findAllByRole('option')
     expect(all[0]).toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard('{ArrowDown}')
     expect(all[1]).toHaveAttribute('aria-selected', 'true')

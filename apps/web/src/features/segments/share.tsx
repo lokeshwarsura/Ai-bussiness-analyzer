@@ -9,14 +9,18 @@ import { longDay } from '../../lib/format'
 import { keepPeriod } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
 
-export function SegmentShare({ scope }: { scope: Scope }) {
+/** `compared` when the segments are compared on the same screen. */
+export function SegmentShare({ scope, compared }: { scope: Scope; compared?: boolean }) {
   const company = useCompany()
   const segments = useQuery(customers.segments(company.id, scope.period))
   const { data } = segments
   const go = (path: string, only = {}) =>
     companyPath(company, `${path}${keepPeriod(scope.params, only)}`)
   return (
-    <Panel title="Customer segments" aside={<Link to={go('/segments')}>Compare them</Link>}>
+    <Panel
+      title="Customer segments"
+      aside={!compared && <Link to={go('/segments')}>Compare them</Link>}
+    >
       {segments.isPending && <Loading shape="rows" lines={6} />}
       {segments.isError && (
         <ErrorBox error={segments.error} retry={() => void segments.refetch()} />

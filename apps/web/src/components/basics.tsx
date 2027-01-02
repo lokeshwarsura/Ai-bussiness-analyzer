@@ -142,7 +142,10 @@ export function Dialog({ title, close, children, look }: DialogProps) {
   const id = useId()
   useEffect(() => {
     const dialog = ref.current
-    if (dialog && !dialog.open) dialog.showModal()
+    if (!dialog || dialog.open) return
+    // The browser puts the focus on the first button, which here is "Close".
+    dialog.showModal()
+    dialog.querySelector<HTMLElement>('[data-first]')?.focus()
   }, [])
   return (
     // A click on the dialog element itself is a click on the area around it.

@@ -179,8 +179,7 @@ function Finder({ company, close }: { company: Company; close: () => void }) {
         autoComplete="off"
         maxLength={200}
         // The dialog was opened to type here.
-        // eslint-disable-next-line jsx-a11y/no-autofocus
-        autoFocus
+        data-first
         value={text}
         onChange={(event) => {
           setText(event.target.value)

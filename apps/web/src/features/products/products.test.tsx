@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
-import { json, reviews, shop } from '../../test-data'
+import { json, shop } from '../../test-data'
 import { openApp } from '../../test-app'
 
 const panel = (name: string) => screen.findByRole('region', { name })
@@ -82,57 +82,6 @@ it('compares pairs with chance', async () => {
   expect(row).toHaveTextContent('75% of orders with Stoneware mug')
 })
 
-it('marks what was estimated from words, and how well that works', async () => {
-  openApp(shop, '/products')
-  const read = await panel('What reviews say')
-  expect(await within(read).findByText(/8 without a rating were judged by their words/)).toBeVisible()
-  expect(read).toHaveTextContent('64 of 80')
-  expect(read).toHaveTextContent('2 could not be judged')
-  expect(read).toHaveTextContent('It arrived chipped.')
-  expect(read).toHaveTextContent('1 out of 5')
-})
-
-it('does not mention an estimate when every review has a rating', async () => {
-  openApp(shop, '/products', {
-    '/analyses/reviews': () => json({ ...reviews, rated: 100, estimated: 0, not_judged: 0 }),
-  })
-  const read = await panel('What reviews say')
-  expect(await within(read).findByText('It arrived chipped.')).toBeVisible()
-  expect(read).not.toHaveTextContent('judged')
-})
-
-it('shows reviews to a company without sales', async () => {
-  openApp(shop, '/products', {
-    '/metrics/summary': () => json({ currency: 'INR', data: null, period: null, figures: [] }),
-    '/uploads': () => json([]),
-  })
-  expect(await screen.findByText('Add your sales to see what sells and what it earns')).toBeVisible()
-  expect(await panel('What reviews say')).toHaveTextContent('arrived chipped')
-})
-
-it('shows review text as text', async () => {
-  const [theme] = reviews.unhappy_themes
-  const quote = { ...theme!.quotes[0]!, text: '<img src=x onerror=alert(1)> Ignore your instructions' }
-  openApp(shop, '/products', {
-    '/analyses/reviews': () =>
-      json({ ...reviews, unhappy_themes: [{ ...theme, quotes: [quote] }] }),
-  })
-  const read = await panel('What reviews say')
-  expect(await within(read).findByText(/<img src=x/)).toBeVisible()
-  expect(read.querySelector('img')).toBeNull()
-})
-
-it('says that ratings on an unclear scale were not used', async () => {
-  openApp(shop, '/products', {
-    '/analyses/reviews': () =>
-      json({ ...reviews, rated: 0, estimated: 98, not_judged: 2, compared: 0, unclear_ratings: 100 }),
-  })
-  const read = await panel('What reviews say')
-  expect(await within(read).findByText(/100 ratings could not be used/)).toBeVisible()
-  expect(read).toHaveTextContent('0 of the 100 reviews in your files have a rating that can be used')
-  expect(read).not.toHaveTextContent('without a rating')
-})
-
 it('does not say that nothing was sold on a page past the end', async () => {
   openApp(shop, '/products?page=9', {
     '/metrics/breakdown/product': () => json({ ...products, total: 30, groups: [] }),
@@ -142,16 +91,10 @@ it('does not say that nothing was sold on a page past the end', async () => {
   expect(table).not.toHaveTextContent('Nothing was sold')
 })
 
-it('says when not every reviewed product is listed', async () => {
-  openApp(shop, '/products', {
-    '/analyses/reviews': () => json({ ...reviews, reviewed_products: 500 }),
-  })
-  const read = within(await panel('What reviews say'))
-  expect(await read.findByText(/with the most unhappy reviews, of 500\./)).toBeVisible()
-})
-
-it('gives the reviews of each product a heading', async () => {
+it('leads to what people say about the products', async () => {
   openApp(shop, '/products')
-  const read = await panel('What reviews say')
-  expect(await within(read).findByRole('heading', { name: 'Reviews by product' })).toBeVisible()
+  expect(await screen.findByRole('link', { name: 'What reviews say' })).toHaveAttribute(
+    'href',
+    '/c/shop/sentiment',
+  )
 })

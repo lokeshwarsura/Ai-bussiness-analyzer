@@ -6,13 +6,14 @@ import { canImport, companyPath, useCompany } from '../../app/company'
 import { CompanyWorking, RunState, Share } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page } from '../../components/page'
+import { PredictionMark } from '../../components/prediction'
 import { ems, HowItWorks } from '../../components/working'
 import { analyses } from '../../lib/analyses'
 import type { Schemas } from '../../lib/api'
-import { count, money, percent, plural, range, roughly } from '../../lib/format'
-import { ordersIn } from '../../lib/scope'
+import { addUp, count, money, percent, plural, range, roughly } from '../../lib/format'
+import { ordersIn, useScope } from '../../lib/scope'
 import { NoSales } from '../overview/no-sales'
-import { WeekByWeek } from './chart'
+import { WeekByWeek } from '../../components/weeks'
 
 type Data = Schemas['Forecast']
 type Test = Schemas['ForecastTest']
@@ -26,7 +27,10 @@ export function Forecast() {
   const empty = data?.state === 'ready' && !data.gap && !data.partial_weeks && !data.history.length
   const noSales = data?.state === 'no_data' || empty
   return (
-    <Page title="Forecast">
+    <Page
+      title="Sales Forecasting"
+      lead={<p>What your own sales lead to expect, and how close earlier forecasts were.</p>}
+    >
       {forecast.isPending && (
         <div className="panel">
           <Loading shape="chart" />
@@ -75,13 +79,54 @@ function GapNotice({ gap }: { gap: Gap }) {
 
 type ResultProps = { data: Data; total: Schemas['Expected']; test: Test }
 
+/** How far somebody can look, besides all the weeks there are. */
+const AHEAD = [1, 4, 8, 13, 26]
+
+/** What a part of the weeks adds up to. Only single weeks and all of them together were
+ * tested, so only those have a range. */
+function expectedIn(weeks: Schemas['ExpectedWeek'][], data: Data, total: Schemas['Expected']) {
+  if (weeks.length === data.weeks.length) return total
+  if (weeks.length === 1) return weeks[0]!
+  return { expected: addUp(weeks.map((week) => week.expected)), low: null, high: null }
+}
+
 function Result({ data, total, test }: ResultProps) {
-  const { currency, weeks } = data
-  const title = `Revenue expected in the next ${plural(weeks.length, 'week', 'weeks')}`
-  const amount = roughly(total.expected, currency)
+  const { params, change } = useScope()
+  const { currency } = data
+  const all = data.weeks.length
+  const choices = [...AHEAD.filter((number) => number < all), all]
+  const wanted = Number(params.get('weeks'))
+  const ahead = choices.includes(wanted) ? wanted : all
+  const weeks = data.weeks.slice(0, ahead)
+  const title = `Revenue expected in the next ${plural(ahead, 'week', 'weeks')}`
+  const { expected, low, high } = expectedIn(weeks, data, total)
+  const amount = roughly(expected, currency)
   return (
     <>
-      <Panel title={title} aside={<HowItWorks label={title} provenance={data.provenance} />}>
+      <Panel
+        title={title}
+        aside={
+          <div className="panel-tools">
+            <PredictionMark />
+            <HowItWorks label={title} provenance={data.provenance} />
+          </div>
+        }
+      >
+        <div className="panel-body">
+          <div className="choices" role="group" aria-label="How far ahead">
+            {choices.map((number) => (
+              <button
+                key={number}
+                type="button"
+                aria-pressed={number === ahead}
+                onClick={() => change({ weeks: number === all ? null : String(number) })}
+              >
+                {number === all && 'All '}
+                {plural(number, 'week', 'weeks')}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="statement">
           <div className="statement-main">
             <div className="figure figure-lead">
@@ -91,9 +136,16 @@ function Result({ data, total, test }: ResultProps) {
               >
                 {amount}
               </p>
-              <p>
-                Likely between {roughly(total.low, currency)} and {roughly(total.high, currency)}
-              </p>
+              {low && high ? (
+                <p>
+                  Likely between {roughly(low, currency)} and {roughly(high, currency)}
+                </p>
+              ) : (
+                <p className="soft">
+                  There is no range for {plural(ahead, 'week', 'weeks')} together. Only single weeks
+                  and all {count(all)} together were tested.
+                </p>
+              )}
               <p className="soft">{range(weeks[0]!.start, weeks.at(-1)!.end)}</p>
             </div>
             <WeekByWeek sold={data.history} expected={weeks} currency={currency} />
@@ -101,7 +153,7 @@ function Result({ data, total, test }: ResultProps) {
           <Accuracy data={data} test={test} />
         </div>
       </Panel>
-      <TestsPanel test={test} weeks={weeks.length} currency={currency} />
+      <TestsPanel test={test} weeks={all} currency={currency} />
       <MethodsPanel test={test} used={data.method} currency={currency} />
     </>
   )

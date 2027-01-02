@@ -228,6 +228,60 @@ def test_the_model_is_plain_numbers():
     assert found["horizon_days"] == churn_risk.HORIZON
 
 
+def test_every_chance_is_counted_once_in_the_spread_and_the_levels():
+    rows = club(monthly_leaves)
+    found = predict(build(rows, [], None), KNOWN)
+    staying = sum(row[2] is None for row in rows)
+    assert sum(found["spread"]) == staying
+    assert len(found["spread"]) == 10
+    assert sum(found["levels"].values()) == staying
+    # Half of a tenth and more is high, so those bars and that level agree.
+    assert found["levels"]["high"] == sum(found["spread"][5:])
+    assert found["levels"]["medium"] == sum(found["spread"][2:5])
+    assert found["levels"]["low"] == sum(found["spread"][:2])
+
+
+def test_everybody_after_the_tenth_follows_in_the_same_order():
+    found = predict(build(club(monthly_leaves), [], None), KNOWN)
+    everyone = [*found["customers"], *found["others"]]
+    chances = [float(item["chance"]) for item in everyone]
+    assert chances == sorted(chances, reverse=True)
+    assert len({item["customer_id"] for item in everyone}) == len(everyone)
+    assert len(everyone) == min(churn_risk.MAX_LISTED, sum(found["spread"]))
+    assert set(found["others"][0]) == set(found["customers"][0])
+
+
+def test_what_became_of_each_level_in_the_test():
+    found = predict(build(club(monthly_leaves), [], None), KNOWN)
+    test = found["test"]
+    assert list(test["levels"]) == ["high", "medium", "low"]
+    assert sum(item["subscribers"] for item in test["levels"].values()) == test["subscribers"]
+    assert sum(item["cancelled"] for item in test["levels"].values()) == test["cancelled"]
+
+    def share(level):
+        return test["levels"][level]["cancelled"] / test["levels"][level]["subscribers"]
+
+    present = [level for level, item in test["levels"].items() if item["subscribers"] >= 20]
+    assert len(present) >= 2
+    assert [share(level) for level in present] == sorted(map(share, present), reverse=True)
+
+
+@pytest.mark.parametrize(
+    ("chance", "level"),
+    [
+        (1, "high"),
+        (0.5, "high"),
+        (0.495001, "high"),
+        (0.49, "medium"),
+        (0.2, "medium"),
+        (0.194, "low"),
+        (0, "low"),
+    ],
+)
+def test_a_level_follows_the_chance_that_is_shown(chance, level):
+    assert churn_risk.level_of(f"{chance:.2f}") == level
+
+
 # --- Reviews --------------------------------------------------------------------
 
 
@@ -304,6 +358,35 @@ def test_words_are_compared_with_ratings():
     ]
     found = summarise(rows)
     assert (found["rated"], found["estimated"], found["compared"], found["agreed"]) == (3, 1, 2, 1)
+
+
+def test_the_mood_of_every_review_is_kept_in_their_order():
+    """A capital says that the rating decided, a small letter that the words did."""
+    rows = [
+        review("I love it, this is great", 5),
+        review("This is terrible, I hate it"),
+        review("It is a mug", 3),
+        review("It is a mug"),
+    ]
+    found = summarise(rows)
+    assert found["moods"] == "Hum-".replace("m", "M")
+    assert found["scales"] == {"1": 5}
+
+
+def test_moods_are_counted_by_month():
+    rows = [
+        review("Mug", 5, day=date(2026, 1, 3)),
+        review("Mug", 1, day=date(2026, 1, 30)),
+        review("Mug", 3, day=date(2026, 3, 1)),
+        review("It is a mug", day=date(2026, 3, 2)),
+        review("Mug", 5),
+    ]
+    # February had no review, and that is a month too.
+    assert summarise(rows)["months"] == [
+        {"month": "2026-01-01", "happy": 1, "mixed": 0, "unhappy": 1, "not_judged": 0},
+        {"month": "2026-02-01", "happy": 0, "mixed": 0, "unhappy": 0, "not_judged": 0},
+        {"month": "2026-03-01", "happy": 0, "mixed": 1, "unhappy": 0, "not_judged": 1},
+    ]
 
 
 def test_themes_are_what_sets_unhappy_reviews_apart():

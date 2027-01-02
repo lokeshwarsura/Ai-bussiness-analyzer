@@ -65,6 +65,15 @@ const inCompany = [
     path: 'products',
     lazy: screen(() => import('../features/products/products'), 'Products'),
   },
+  { path: 'churn', lazy: screen(() => import('../features/churn/churn'), 'Churn') },
+  {
+    path: 'segments',
+    lazy: screen(() => import('../features/segments/segments'), 'Segments'),
+  },
+  {
+    path: 'sentiment',
+    lazy: screen(() => import('../features/sentiment/sentiment'), 'Sentiment'),
+  },
   {
     path: 'forecast',
     lazy: screen(() => import('../features/forecast/forecast'), 'Forecast'),
@@ -73,6 +82,15 @@ const inCompany = [
     path: 'marketing',
     lazy: screen(() => import('../features/marketing/marketing'), 'Marketing'),
   },
+  {
+    path: 'insights',
+    lazy: screen(() => import('../features/insights/insights'), 'InsightsPage'),
+  },
+  {
+    path: 'models',
+    lazy: screen(() => import('../features/models/models'), 'Models'),
+  },
+  { path: 'help', lazy: screen(() => import('../features/help/help'), 'Help') },
   {
     path: 'actions',
     lazy: screen(() => import('../features/actions/actions'), 'Actions'),

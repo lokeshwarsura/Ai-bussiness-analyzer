@@ -3,7 +3,8 @@
   left: -100vw;
   z-index: 10;
   padding: 0.5rem 1rem;
-  background: var(--panel);
+  border-radius: var(--control);
+  background: var(--solid);
 }
 
 .skip:focus {
@@ -13,149 +14,471 @@
 
 .shell {
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   min-height: 100vh;
-}
-
-/* The cover of the account book. */
-.side {
-  position: sticky;
-  top: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  height: 100vh;
-  padding: 1.25rem 0.75rem 1rem;
-  overflow-y: auto;
-  background: var(--rail);
-  color: var(--rail-ink);
-}
-
-.side :focus-visible,
-.cover :focus-visible,
-.top-bar :focus-visible {
-  outline-color: var(--rail-ink);
-  outline-offset: -2px;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.65rem;
+  min-width: 0;
   font-size: 1.0625rem;
-  font-stretch: 110%;
+  font-stretch: 105%;
   font-weight: 600;
   line-height: 1.2;
 }
 
 .brand svg {
   flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
+  width: 2rem;
+  height: 2rem;
 }
 
-.side .brand {
-  padding-inline: 0.65rem;
+/* The menu beside the page */
+.side {
+  position: sticky;
+  z-index: 7;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: 16.5rem;
+  height: 100vh;
+  height: 100dvh;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .side {
+    transition: width 0.18s ease-out;
+  }
+}
+
+/* What is inside keeps its width while the menu opens, so no name breaks on the way. */
+.side:not(.side-narrow) {
+  overflow: hidden;
+}
+
+.side:not(.side-narrow) > * {
+  width: calc(16.5rem - 1px);
+}
+
+.side-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: var(--top);
+  padding: 0 0.75rem 0 1rem;
+}
+
+.side-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.side-scroll {
+  height: 100%;
+  padding: 0.5rem 0.75rem 1.25rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
 .side-company {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
-  gap: 0 0.5rem;
-  padding: 0.5rem 0.65rem;
-  border: 1px solid color-mix(in srgb, var(--rail-soft) 45%, transparent);
+  gap: 0.65rem;
+  padding: 0.5rem;
+  border: 1px solid var(--line);
   border-radius: var(--control);
-  color: var(--rail-ink);
-  line-height: 1.35;
+  background: var(--sunken);
+  color: var(--ink);
+  line-height: 1.3;
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
 
 .side-company:hover {
-  background: var(--rail-on);
+  border-color: var(--edge);
 }
 
-.side-company span {
-  grid-row: 2;
-  color: var(--rail-soft);
+.side-company > svg {
+  flex: none;
+  color: var(--ink-soft);
+}
+
+.side-company .side-words {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.side-company .side-words > span {
+  display: block;
+  color: var(--ink-soft);
   font-size: 0.8125rem;
 }
 
-.side-company svg {
-  grid-row: 1 / 3;
-  grid-column: 2;
-  color: var(--rail-soft);
-}
-
-.side nav {
+.side-letter,
+.letter {
   display: grid;
-  gap: 0.125rem;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  line-height: 1;
 }
 
-.side nav a {
+.side-group {
+  margin-top: 1.25rem;
+}
+
+.side-group > p {
+  padding: 0 0.65rem 0.35rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.side-group ul {
+  display: grid;
+  gap: 2px;
+}
+
+.side-group a {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  min-height: 2.375rem;
-  padding: 0 0.65rem;
+  gap: 0.75rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
   border-radius: var(--control);
-  color: var(--rail-ink);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.25;
   text-decoration: none;
 }
 
-/* Three groups: what happened, what to do, and the company's own files. */
-.side nav .nav-gap {
-  margin-top: 0.9rem;
-}
-
-.side nav a svg {
+.side-group a > svg {
   flex: none;
-  color: var(--rail-soft);
+  color: var(--ink-soft);
 }
 
-.side nav a:hover,
-.side nav a.active {
-  background: var(--rail-on);
+.side-group a:hover {
+  background: var(--sunken);
 }
 
-.side nav a.active {
-  font-weight: 600;
+.side-group a.active {
+  background: var(--accent-soft);
+  font-weight: 500;
 }
 
-.side nav a.active svg {
-  color: var(--rail-ink);
+.side-group a.active > svg {
+  color: var(--accent);
 }
 
-.nav-more {
+/* The line at the edge marks the open screen also without the colour. */
+.side-group a.active::before {
+  position: absolute;
+  inset: 0.45rem auto 0.45rem 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+  content: '';
+}
+
+.side a:focus-visible,
+.dialog-menu a:focus-visible {
+  border-radius: var(--control);
+  outline-offset: -2px;
+}
+
+/* Only the icons. The words stay for people who hear the page. */
+.side-narrow {
+  width: 4.5rem;
+}
+
+.side-narrow .side-head {
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.35rem;
+  height: auto;
+  padding: 0.875rem 0 0.25rem;
+}
+
+.side-narrow .brand > span,
+.side-narrow .side-words,
+.side-narrow .side-group > p {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.side-narrow .side-company {
+  justify-content: center;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+
+.side-narrow .side-company > svg {
   display: none;
 }
 
-.side-foot {
-  display: grid;
-  justify-items: start;
-  gap: 0.125rem;
-  margin-top: auto;
-  font-size: 0.875rem;
+.side-narrow .side-group {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
 }
 
-.side-email {
-  max-width: 100%;
-  padding: 0 0.65rem;
+.side-narrow .side-group a {
+  justify-content: center;
+  padding: 0;
+}
+
+.side-name {
+  position: absolute;
+  z-index: 1;
+  left: calc(100% + 0.25rem);
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: var(--control);
+  background: var(--solid);
+  box-shadow: var(--lift);
+  font-size: 0.875rem;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* The bar above the page. Its glass is a layer of its own, or the cards that open
+   from it could not see through to the page. */
+.top {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  height: var(--top);
+  padding: 0 2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.top::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--bar);
+  backdrop-filter: var(--blur);
+  content: '';
+}
+
+.top-menu {
+  display: none;
+}
+
+.here {
+  flex: 1 1 0;
+  min-width: 0;
+  font-size: 0.9375rem;
+}
+
+.here ol {
+  display: flex;
+  min-width: 0;
+}
+
+.here li {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.here li > * {
   overflow: hidden;
-  color: var(--rail-soft);
   text-overflow: ellipsis;
 }
 
-.side-foot .button {
-  padding-inline: 0.65rem;
-  color: var(--rail-ink);
+.here li + li::before {
+  flex: none;
+  margin-inline: 0.5rem;
+  color: var(--ink-soft);
+  content: '/';
 }
 
-.side-foot .button:hover {
-  background: var(--rail-on);
+.here a {
+  color: var(--ink-soft);
+  text-decoration: none;
 }
 
+.here a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.here [aria-current] {
+  font-weight: 500;
+}
+
+.top-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.top-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: clamp(13rem, 24vw, 22rem);
+  height: 2.25rem;
+  margin-right: 0.35rem;
+  padding: 0 0.5rem 0 0.7rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--control);
+  background: var(--field);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.top-search:hover {
+  border-color: var(--ink-soft);
+}
+
+.top-search:focus-visible {
+  border-radius: var(--control);
+}
+
+.top-search svg {
+  flex: none;
+}
+
+kbd {
+  margin-left: auto;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--sunken);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.bell-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 1.05rem;
+  padding: 0 0.25rem;
+  border-radius: 0.6rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.top-account {
+  display: grid;
+  place-items: center;
+  margin-left: 0.25rem;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.top-account:focus-visible,
+.top-account .letter {
+  border-radius: 50%;
+}
+
+.top-account:hover .letter,
+.top-account[aria-expanded='true'] .letter {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* A card that opens from a button of the bar */
+.dropdown {
+  position: relative;
+}
+
+.dropdown-card {
+  position: absolute;
+  top: calc(100% + 0.6rem);
+  right: 0;
+  display: grid;
+  gap: 0.75rem;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 6rem);
+  padding: 1rem;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--float);
+  box-shadow: var(--lift-high);
+  backdrop-filter: var(--blur);
+}
+
+.top-account + .dropdown-card {
+  width: min(17rem, calc(100vw - 2rem));
+}
+
+.dropdown-card > .button {
+  justify-self: start;
+  margin-inline: -0.5rem;
+}
+
+.account-who {
+  display: grid;
+  overflow-wrap: anywhere;
+}
+
+.account-links {
+  display: grid;
+  margin-inline: -0.5rem;
+  padding-block: 0.5rem;
+  border-block: 1px solid var(--line);
+}
+
+.account-links a {
+  display: block;
+  padding: 0.4rem 0.5rem;
+  border-radius: var(--control);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.account-links a:hover {
+  background: var(--sunken);
+}
+
+.notices > li {
+  display: grid;
+  justify-items: start;
+  gap: 0.15rem;
+  padding-block: 0.75rem;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* The page itself */
 .content {
   min-width: 0;
 }
@@ -164,13 +487,14 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
-  max-width: 82rem;
-  padding: 1.75rem 2.25rem 4rem;
+  max-width: 100rem;
+  margin-inline: auto;
+  padding: 1.5rem 2rem 4rem;
 }
 
 /* On every screen of the demo company, but quieter than a warning. */
 .demo {
-  padding: 0.4rem 2.25rem;
+  padding: 0.4rem 2rem;
   border-bottom: 1px solid var(--line);
   background: var(--sunken);
   color: var(--ink-soft);
@@ -190,113 +514,119 @@
   min-height: 2.5rem;
 }
 
+.page-sub {
+  margin-top: 0.15rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 64rem) {
+  .top,
+  .demo {
+    padding-inline: 1.25rem;
+  }
+
+  .content main {
+    padding-inline: 1.25rem;
+  }
+
+  .top-search {
+    width: 2.25rem;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    border-color: transparent;
+    background: none;
+  }
+
+  .top-search:hover {
+    background: var(--sunken);
+  }
+
+  .top-search > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .top-search > kbd {
+    display: none;
+  }
+}
+
+/* A phone: the menu opens from the bar. */
 @media (max-width: 48rem) {
   .shell {
     display: block;
   }
 
-  .side {
-    position: static;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    height: auto;
-    padding: 0.5rem 0.5rem 0.5rem 0.75rem;
-    /* Or the fixed bar below would be cut off. */
-    overflow: visible;
-  }
-
-  .side .brand,
-  .side-email {
+  .side,
+  .here li:not(:last-child) {
     display: none;
   }
 
-  .side-company {
-    border-color: transparent;
-    padding: 0.25rem 0.5rem;
+  .here li + li::before {
+    content: none;
   }
 
-  .side-foot {
-    flex: none;
-    margin: 0;
+  .top {
+    gap: 0.35rem;
+    padding-inline: 0.5rem 0.75rem;
   }
 
-  .side nav {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 5;
-    /* What "More" opens stacks up above the first row, which stays in place. */
-    display: flex;
-    flex-wrap: wrap-reverse;
+  .top-menu {
+    display: inline-grid;
+  }
+
+  .top-menu,
+  .top-search,
+  .top .icon-button {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .top-tools {
     gap: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    background: var(--rail);
   }
 
-  .side nav a,
-  .nav-more {
-    display: flex;
-    flex: 0 0 20%;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.15rem;
-    min-height: 3.5rem;
-    padding: 0;
-    border-radius: 0;
-    font-size: 0.8125rem;
+  /* As wide as the page, whichever button it opens from. */
+  .dropdown {
+    position: static;
   }
 
-  .side nav .nav-gap {
-    margin-top: 0;
-  }
-
-  .nav-more {
-    border: 0;
-    background: none;
-    color: var(--rail-ink);
-    font-family: inherit;
-    cursor: pointer;
-  }
-
-  .nav-more svg {
-    color: var(--rail-soft);
-  }
-
-  .nav-more.active {
-    background: var(--rail-on);
-    font-weight: 600;
-  }
-
-  .side nav:not(.nav-open) .nav-rest {
-    display: none;
+  .dropdown-card {
+    right: 0.75rem;
   }
 
   .content main {
     gap: 1rem;
-    padding: 1.25rem 1rem 6rem;
+    padding: 1.25rem 1rem 4rem;
   }
 
   .demo {
     padding-inline: 1rem;
-  }
-
-  /* Focus must not end up under the fixed navigation. */
-  html {
-    scroll-padding-bottom: 5rem;
   }
 }
 
 /* The next page is on its way. Not shown for the blink that it usually takes. */
 .opening {
   position: fixed;
-  z-index: 5;
+  z-index: 20;
   inset: 0 0 auto;
-  height: 3px;
-  background: var(--accent);
-  box-shadow: 0 1px 0 var(--panel);
+  height: 2px;
+  background: linear-gradient(90deg, var(--accent), var(--purple));
   animation: arrive 0.2s 0.25s backwards;
+}
+
+/* The server sleeps on a free plan. Above the page, which waits for it. */
+.waking {
+  position: relative;
+  z-index: 8;
+  padding: 0.6rem 1.25rem;
+  background: var(--solid);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  text-align: center;
 }
 
 @keyframes arrive {

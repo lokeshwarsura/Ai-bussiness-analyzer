@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCompany } from '../../app/company'
+import { screenName } from '../../app/screens'
+import { CompanyWorking } from '../../components/analysis'
 import { Button, Field, Panel, Problem } from '../../components/basics'
-import { range } from '../../lib/format'
+import { FigureStrip } from '../../components/working'
+import { listed, range } from '../../lib/format'
 import { key, metrics } from '../../lib/metrics'
 import { reports } from '../../lib/reports'
-import { PRESETS, useScope } from '../../lib/scope'
+import { ordersIn, PRESETS, useScope } from '../../lib/scope'
 import type { Preset } from '../../lib/scope'
+
+const INSIDE = ['/sales', '/customers', '/products', '/forecast', '/marketing', '/actions']
 
 /** One form with one button, so typed dates can never be left out by mistake. */
 export function NewReport() {
@@ -36,8 +41,8 @@ export function NewReport() {
         }}
       >
         <p className="soft">
-          Every figure of the Sales, Customers, Products, Forecast, Marketing and Actions screens
-          for one period, as a PDF to read and an Excel file with every table.
+          Every figure of {listed(INSIDE.map(screenName))} for one period, as a PDF to read and an
+          Excel file with every table.
         </p>
         <div className="period">
           <Field label="Period">
@@ -88,6 +93,16 @@ export function NewReport() {
         </div>
         {make.isError && <Problem>{make.error.message}</Problem>}
       </form>
+      {!custom && days.data && days.data.figures.length > 0 && (
+        <CompanyWorking orders={(dates) => ordersIn(dates)}>
+          <h3 className="panel-sub">What it will say first</h3>
+          <FigureStrip
+            figures={days.data.figures}
+            className={days.isPlaceholderData ? 'strip-below old' : 'strip-below'}
+            inside
+          />
+        </CompanyWorking>
+      )}
     </Panel>
   )
 }

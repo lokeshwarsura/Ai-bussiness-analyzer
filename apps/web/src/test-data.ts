@@ -408,7 +408,17 @@ export const subscribers: Figure = {
 
 export const churn: Schemas['Churn'] = {
   known_until: march.end,
-  figures: [subscribers],
+  figures: [
+    subscribers,
+    {
+      ...subscribers,
+      key: 'churn',
+      label: 'Churn in March 2026',
+      unit: 'ratio',
+      value: '0.05',
+      provenance: { ...subscribers.provenance, definition: 'Cancelled divided by subscribers.' },
+    },
+  ],
   months: [{ month: march.start, subscribers: 340, cancelled: 17, rate: '0.05' }],
 }
 
@@ -428,6 +438,17 @@ export const risk: Schemas['ChurnRisk'] = {
     better_than_random: true,
   },
   already_ending: 2,
+  predicted: 347,
+  levels: [
+    { level: 'high', at_least: '0.5', subscribers: 12, tested: 20, cancelled: 11 },
+    { level: 'medium', at_least: '0.2', subscribers: 60, tested: 80, cancelled: 20 },
+    { level: 'low', at_least: '0', subscribers: 275, tested: 249, cancelled: 15 },
+  ],
+  spread: [180, 95, 30, 18, 12, 6, 4, 2, 0, 0].map((subscribers, index) => ({
+    start: (index / 10).toFixed(1),
+    end: ((index + 1) / 10).toFixed(1),
+    subscribers,
+  })),
   total: 1,
   customers: [
     {
@@ -508,6 +529,39 @@ export const reviews: Schemas['ReviewThemes'] = {
       judged: 98,
       unhappy: 10,
       unhappy_share: '0.102',
+    },
+  ],
+  months: [
+    { month: '2026-02-01', happy: 30, mixed: 8, unhappy: 2, not_judged: 1 },
+    { month: '2026-03-01', happy: 40, mixed: 10, unhappy: 8, not_judged: 1 },
+  ],
+}
+
+export const singleReviews: Schemas['Reviews'] = {
+  state: 'ready',
+  total: 2,
+  reviews: [
+    {
+      product: 'TEA',
+      name: 'Assam tea',
+      text: 'It arrived chipped.',
+      cut: false,
+      rating: '1',
+      scale: 5,
+      day: '2026-03-02',
+      mood: 'unhappy',
+      from_words: false,
+    },
+    {
+      product: 'MUG',
+      name: null,
+      text: 'Lovely, keeps the tea warm',
+      cut: true,
+      rating: null,
+      scale: null,
+      day: null,
+      mood: 'happy',
+      from_words: true,
     },
   ],
 }
@@ -591,6 +645,7 @@ const replies = {
   '/metrics/over-time': (): Schemas['OverTime'] => ({
     currency: 'INR',
     grain: 'month',
+    grains: ['week', 'month'],
     buckets: [{ ...march, partial: false, revenue: '4450.5', orders: 4 }],
     whole_orders: 0,
   }),
@@ -727,6 +782,7 @@ const replies = {
     ],
   }),
   '/analyses/reviews': (): Schemas['ReviewThemes'] => reviews,
+  '/analyses/reviews/list': (): Schemas['Reviews'] => singleReviews,
   '/analyses/forecast': (): Schemas['Forecast'] => forecast,
   '/analyses/forecast/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/analyses/churn_risk/start': (): Schemas['Started'] => ({ state: 'waiting' }),

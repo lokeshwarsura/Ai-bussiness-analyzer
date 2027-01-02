@@ -11,5 +11,9 @@ export default defineConfig(
   jsxA11y.flatConfigs.recommended,
   reactHooks.configs.flat.recommended,
   { files: ['hosting/*.mjs'], languageOptions: { globals: { URL: false, process: false, console: false } } },
+  {
+    files: ['public/*.js'],
+    languageOptions: { globals: { document: false, localStorage: false, matchMedia: false } },
+  },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
 )

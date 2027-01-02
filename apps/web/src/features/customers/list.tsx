@@ -1,15 +1,70 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { customerPath, useCompany } from '../../app/company'
 import { Reason, Search } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
+import { Dropdown } from '../../components/dropdown'
 import { Pager } from '../../components/page'
+import type { Schemas } from '../../lib/api'
 import { CUSTOMER_SORTS, customers, SEGMENTS } from '../../lib/customers'
 import type { CustomerSort, SegmentKey } from '../../lib/customers'
 import { count, longDay, money } from '../../lib/format'
+import { preferences, usePreferences } from '../../lib/preferences'
 import type { Scope } from '../../lib/scope'
 
 const SIZE = 10
+
+type Row = Schemas['CustomerOut']
+type Column = {
+  name: string
+  look?: 'number' | 'date'
+  cell: (row: Row, currency: string) => ReactNode
+}
+
+/** Everything beside the customer, which is always there. */
+const COLUMNS: Record<string, Column> = {
+  segment: {
+    name: 'Segment',
+    cell: ({ segment }) =>
+      segment ? SEGMENTS[segment] : <span className="soft">Not available</span>,
+  },
+  first: { name: 'First purchase', look: 'date', cell: (row) => longDay(row.first_purchase) },
+  last: { name: 'Last purchase', look: 'date', cell: (row) => longDay(row.last_purchase) },
+  purchases: { name: 'Purchases', look: 'number', cell: (row) => count(row.purchases) },
+  revenue: {
+    name: 'Revenue',
+    look: 'number',
+    cell: (row, currency) => money(row.revenue, currency),
+  },
+}
+
+function ColumnChoice({ hidden }: { hidden: string[] }) {
+  return (
+    <Dropdown label="Columns" className="button button-quiet" button="Columns">
+      {() => (
+        <div className="column-choice">
+          {Object.entries(COLUMNS).map(([key, { name }]) => (
+            <label key={key}>
+              <input
+                type="checkbox"
+                checked={!hidden.includes(key)}
+                onChange={({ target }) =>
+                  preferences.set({
+                    hidden: target.checked
+                      ? hidden.filter((item) => item !== key)
+                      : [...hidden, key],
+                  })
+                }
+              />
+              {name}
+            </label>
+          ))}
+        </div>
+      )}
+    </Dropdown>
+  )
+}
 
 type Props = { scope: Scope; chosen: SegmentKey | undefined }
 
@@ -33,6 +88,8 @@ export function CustomersPanel({ scope, chosen }: Props) {
   // Below the minimum there are no segments to choose from.
   const segments = useQuery(customers.segments(company.id, scope.period))
   const { data } = list
+  const { hidden } = usePreferences()
+  const shown = Object.entries(COLUMNS).filter(([key]) => !hidden.includes(key))
 
   return (
     <Panel
@@ -70,6 +127,7 @@ export function CustomersPanel({ scope, chosen }: Props) {
               ))}
             </select>
           </label>
+          <ColumnChoice hidden={hidden} />
         </div>
       }
     >
@@ -101,15 +159,11 @@ export function CustomersPanel({ scope, chosen }: Props) {
             <thead>
               <tr>
                 <th scope="col">Customer</th>
-                <th scope="col">Segment</th>
-                <th scope="col">First purchase</th>
-                <th scope="col">Last purchase</th>
-                <th scope="col" className="number">
-                  Purchases
-                </th>
-                <th scope="col" className="number">
-                  Revenue
-                </th>
+                {shown.map(([key, { name, look }]) => (
+                  <th key={key} scope="col" className={look === 'number' ? look : undefined}>
+                    {name}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
@@ -118,17 +172,11 @@ export function CustomersPanel({ scope, chosen }: Props) {
                   <th scope="row">
                     <Link to={customerPath(company, row.customer_id)}>{row.customer_id}</Link>
                   </th>
-                  <td>
-                    {row.segment ? (
-                      SEGMENTS[row.segment]
-                    ) : (
-                      <span className="soft">Not available</span>
-                    )}
-                  </td>
-                  <td className="date">{longDay(row.first_purchase)}</td>
-                  <td className="date">{longDay(row.last_purchase)}</td>
-                  <td className="number">{count(row.purchases)}</td>
-                  <td className="number">{money(row.revenue, data.currency)}</td>
+                  {shown.map(([key, { look, cell }]) => (
+                    <td key={key} className={look}>
+                      {cell(row, data.currency)}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

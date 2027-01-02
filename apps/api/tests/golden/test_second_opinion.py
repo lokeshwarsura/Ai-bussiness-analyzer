@@ -186,14 +186,13 @@ def test_every_cohort(demo):
         expected.append((month.isoformat(), len(months[month]), shares))
     found = asha.get(f"/organisations/{company}/customers/cohorts", **ALL)["months"]
     assert [
-        (row["month"], row["customers"], [share and float(share) for share in row["came_back"]])
+        (
+            row["month"],
+            row["customers"],
+            [None if share is None else float(share) for share in row["came_back"]],
+        )
         for row in found
-    ] == [
-        (month, count, [None if share is None else share or "0" for share in shares])
-        if 0 in shares
-        else (month, count, shares)
-        for month, count, shares in expected
-    ]
+    ] == expected
 
 
 def test_every_pair(demo):

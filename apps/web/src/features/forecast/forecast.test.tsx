@@ -179,3 +179,31 @@ it('asks for sales when there are none', async () => {
     '/c/shop/data/new?dataset=sales',
   )
 })
+
+it('looks a shorter time ahead, and adds up only those weeks', async () => {
+  const { router } = open()
+  await panel(EXPECTED)
+  const ahead = screen.getByRole('group', { name: 'How far ahead' })
+  expect(within(ahead).getAllByRole('button').map((button) => button.textContent)).toEqual([
+    '1 week',
+    '4 weeks',
+    'All 5 weeks',
+  ])
+  await userEvent.click(within(ahead).getByRole('button', { name: '4 weeks' }))
+  const lead = await panel('Revenue expected in the next 4 weeks')
+  // 1,02,469.13 + 1,03,469.13 + 1,04,469.13 + 1,05,469.13
+  expect(lead).toHaveTextContent('₹4,16,000')
+  expect(lead).toHaveTextContent('30 Mar 2026 to 26 Apr 2026')
+  expect(lead).not.toHaveTextContent('Likely between')
+  expect(lead).toHaveTextContent(/no range for 4 weeks together/)
+  expect(router.state.location.search).toBe('?weeks=4')
+  await userEvent.click(within(lead).getByRole('button', { name: 'Show as table' }))
+  expect(within(lead).getAllByRole('row')).toHaveLength(1 + 30 + 4)
+})
+
+it('has a tested range for one week', async () => {
+  openApp(shop, '/forecast?weeks=1')
+  const lead = await panel('Revenue expected in the next 1 week')
+  expect(lead).toHaveTextContent('₹1,02,000')
+  expect(lead).toHaveTextContent('Likely between ₹90,100 and ₹1,15,000')
+})

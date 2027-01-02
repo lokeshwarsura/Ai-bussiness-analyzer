@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCompany } from '../../app/company'
+import { Link } from 'react-router'
+import { companyPath, useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
 import { ErrorBox, Loading } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
@@ -8,7 +9,6 @@ import { keepPeriod, useScope } from '../../lib/scope'
 import { NoSales } from '../overview/no-sales'
 import { PairsPanel } from './pairs'
 import { PerformancePanel } from './performance'
-import { ReviewsPanel } from './reviews'
 
 export function Products() {
   const company = useCompany()
@@ -35,21 +35,24 @@ export function Products() {
     return (
       <Page title="Products">
         <NoSales title="Add your sales to see what sells and what it earns" />
-        <CompanyWorking>
-          <ReviewsPanel onlyWithData />
-        </CompanyWorking>
       </Page>
     )
   }
   const revenue = summary.data.figures.find(({ key }) => key === 'revenue')
   return (
-    <Page title="Products" aside={<PeriodPicker scope={scope} shown={summary.data.period} />}>
+    <Page
+      title="Products"
+      lead={
+        <p>
+          What sells and what it earns. <Link to={companyPath(company, '/sentiment')}>What reviews say</Link>{' '}
+          has a screen of its own.
+        </p>
+      }
+      aside={<PeriodPicker scope={scope} shown={summary.data.period} />}
+    >
       <CompanyWorking orders={() => `/sales${keepPeriod(scope.params)}#orders`}>
         <PerformancePanel scope={scope} provenance={revenue?.provenance} />
         <PairsPanel scope={scope} />
-      </CompanyWorking>
-      <CompanyWorking>
-        <ReviewsPanel />
       </CompanyWorking>
     </Page>
   )

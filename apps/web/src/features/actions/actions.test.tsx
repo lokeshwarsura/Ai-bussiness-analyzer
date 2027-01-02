@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { openApp } from '../../test-app'
+import type { Schemas } from '../../lib/api'
 import { actions, json, shop } from '../../test-data'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -156,4 +157,67 @@ it('looks again while an analysis is running', async () => {
   })
   await suggestion('What was checked')
   await waitFor(() => expect(asked).toBe(2), { timeout: 4000 })
+})
+
+const extra = (rule: Schemas['Action']['rule'], title: string, link: Schemas['ActionLink']) => ({
+  rule,
+  title,
+  link,
+  evidence: [],
+})
+
+const more = () =>
+  json({
+    ...actions,
+    actions: [
+      extra('bought_together', 'Show Assam tea with Big mug', { screen: 'products' }),
+      extra('unhappy_reviews', 'Look into the reviews of Assam tea', { screen: 'products', product: 'TEA' }),
+      extra('overdue', 'Contact 3 customers', { screen: 'customers' }),
+      extra('may_cancel', 'Talk to 12 subscribers', { screen: 'customers' }),
+      ...actions.actions,
+    ],
+  })
+
+const titles = () =>
+  screen
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent)
+    .filter((name) => name !== 'What was checked')
+
+it('puts the most urgent first, and says what each is about', async () => {
+  openApp(shop, '/actions', { '/actions': more })
+  const mug = await suggestion('Give smaller discounts on Big mug')
+  expect(mug).toHaveTextContent('High priority')
+  expect(mug).toHaveTextContent('Revenue')
+  expect(titles()).toEqual([
+    'Talk to 12 subscribers',
+    'Give smaller discounts on Big mug',
+    'Look into the reviews of Assam tea',
+    'Contact 3 customers',
+    'Review what you spend on Social',
+    'Show Assam tea with Big mug',
+  ])
+})
+
+it('keeps one kind or one priority', async () => {
+  const { router } = openApp(shop, '/actions', { '/actions': more })
+  const priority = await screen.findByRole('group', { name: 'Priority' })
+  await userEvent.click(within(priority).getByRole('button', { name: 'Medium 3' }))
+  await userEvent.selectOptions(screen.getByLabelText('About'), 'Retention')
+  expect(titles()).toEqual(['Contact 3 customers'])
+  expect(router.state.location.search).toBe('?priority=medium&about=retention')
+})
+
+it('leads to the screen that says more about it', async () => {
+  openApp(shop, '/actions', { '/actions': more })
+  const cancel = await suggestion('Talk to 12 subscribers')
+  expect(within(cancel).getByRole('link', { name: 'Open in Churn Prediction' })).toHaveAttribute(
+    'href',
+    '/c/shop/churn',
+  )
+  const tea = await suggestion('Look into the reviews of Assam tea')
+  expect(within(tea).getByRole('link', { name: 'Open in Sentiment Analysis' })).toHaveAttribute(
+    'href',
+    '/c/shop/sentiment?product=TEA&mood=unhappy',
+  )
 })

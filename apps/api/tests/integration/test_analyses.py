@@ -166,6 +166,70 @@ def test_too_few_reviews(asha, shop):
     assert found["unhappy_themes"] == found["products"] == []
 
 
+def listed(person, company, status=200, **params):
+    return person.get(f"/organisations/{company}/analyses/reviews/list", status, **params)
+
+
+MIXED_REVIEWS = (
+    "Product ID,Rating,Date,Review text\n"
+    + "\n".join(f"MUG,1,2026-01-{1 + n % 28:02d},The handle broke {n}" for n in range(40))
+    + "\n"
+    + "\n".join(f"CUP,5,2026-02-{1 + n % 28:02d},A lovely cup {n}" for n in range(20))
+    + "\nCUP,,2026-03-01,This is great and I love it\nCUP,,,100% cotton_bag\n"
+)
+
+
+def test_single_reviews_with_their_mood(asha, ben, shop):
+    asha.add_member(shop, ben, "viewer")
+    asha.import_file(shop, "products", "Product ID,Name\nMUG,Stoneware mug\n")
+    asha.import_file(shop, "reviews", MIXED_REVIEWS)
+    found = listed(ben, shop, limit=5)
+    assert (found["state"], found["total"], len(found["reviews"])) == ("ready", 62, 5)
+    assert found["reviews"][0] == {
+        "product": "CUP",
+        "name": None,
+        "text": "This is great and I love it",
+        "cut": False,
+        "rating": None,
+        "scale": None,
+        "day": "2026-03-01",
+        "mood": "happy",
+        "from_words": True,
+    }
+    unhappy = listed(ben, shop, mood="unhappy", limit=100)
+    assert unhappy["total"] == 40
+    assert {(item["mood"], item["name"]) for item in unhappy["reviews"]} == {
+        ("unhappy", "Stoneware mug")
+    }
+    assert unhappy["reviews"][0]["rating"] == "1"
+    assert unhappy["reviews"][0]["scale"] == 5
+    assert listed(ben, shop, mood="not_judged")["total"] == 1
+    assert listed(ben, shop, product="CUP", mood="happy")["total"] == 21
+    # What somebody types is text, also when the database reads it as a pattern.
+    assert listed(ben, shop, search="100%")["total"] == 1
+    assert listed(ben, shop, search="n_b")["total"] == 1
+    assert listed(ben, shop, search="LOVELY")["total"] == 20
+    last = listed(ben, shop, limit=5, offset=60)["reviews"]
+    assert (len(last), last[-1]["day"]) == (2, None)
+
+
+def test_single_reviews_count_by_month_as_the_summary_does(asha, shop):
+    asha.import_file(shop, "reviews", MIXED_REVIEWS)
+    months = reviews(asha, shop)["months"]
+    assert [(item["month"], item["happy"], item["unhappy"]) for item in months] == [
+        ("2026-01-01", 0, 40),
+        ("2026-02-01", 20, 0),
+        ("2026-03-01", 1, 0),
+    ]
+
+
+def test_no_single_reviews_before_they_were_read(asha, shop):
+    assert listed(asha, shop)["state"] == "no_data"
+    confirm(asha, shop, "reviews", reviews_csv())
+    waiting = listed(asha, shop)
+    assert (waiting["state"], waiting["total"], waiting["reviews"]) == ("waiting", 0, [])
+
+
 def test_ratings_on_an_unclear_scale_are_reported_as_left_out(asha, shop):
     asha.import_file(shop, "reviews", reviews_csv(60, rating=85))
     found = reviews(asha, shop)
@@ -255,6 +319,25 @@ def test_who_may_cancel_next(asha, shop):
     assert one["suggestion"]["title"] == "Talk to them before they cancel"
 
 
+def test_subscribers_by_how_likely_they_are_to_cancel(asha, shop):
+    asha.import_file(shop, "subscriptions", subscriptions_csv())
+    tenth = churn(asha, shop, limit=100)
+    found = churn(asha, shop, level="all", limit=100)
+    assert found["customers"][: tenth["total"]] == tenth["customers"][: len(found["customers"])]
+    levels = {item["level"]: item for item in found["levels"]}
+    assert [item["level"] for item in found["levels"]] == ["high", "medium", "low"]
+    assert [item["at_least"] for item in found["levels"]] == ["0.5", "0.2", "0"]
+    assert sum(item["subscribers"] for item in found["levels"]) == found["predicted"]
+    assert sum(item["subscribers"] for item in found["spread"]) == found["predicted"]
+    assert (found["spread"][0]["start"], found["spread"][-1]["end"]) == ("0", "1")
+    assert sum(item["tested"] for item in found["levels"]) == found["test"]["subscribers"]
+
+    some = churn(asha, shop, level="medium", limit=100)
+    assert some["total"] == levels["medium"]["subscribers"] > 0
+    assert all(0.2 <= float(item["chance"]) < 0.5 for item in some["customers"])
+    asha.get(f"/organisations/{shop}/analyses/churn-risk", 422, level="huge")
+
+
 def test_too_few_subscribers(asha, shop):
     asha.import_file(shop, "subscriptions", subscriptions_csv(100))
     found = churn(asha, shop)
@@ -326,6 +409,33 @@ def test_a_forecast_from_the_figures_on_sales(asha, ben, shop):
     assert source["period"] == {"start": MONDAY.isoformat(), "end": last.isoformat()}
     assert [upload["filename"] for upload in source["uploads"]] == ["file.csv"]
     assert source["excluded"] == []
+
+
+@pytest.mark.parametrize(
+    ("days", "possible"),
+    [
+        (1, ["day"]),
+        (20, ["day", "week"]),
+        (100, ["day", "week", "month"]),
+        (365, ["week", "month"]),
+        (1500, ["month"]),
+    ],
+)
+def test_revenue_by_the_chosen_step(days, possible, asha, shop):
+    first = date(2022, 1, 1)
+    last = first + timedelta(days=days - 1)
+    asha.import_file(shop, "sales", sales_csv(f"A,1,TEA,{first},1,70", f"B,1,TEA,{last},1,80"))
+    path = f"/organisations/{shop}/metrics/over-time"
+    usual = asha.get(path, preset="all")
+    assert usual["grains"] == possible
+    assert usual["grain"] in possible
+    for grain in ("day", "week", "month"):
+        found = asha.get(path, preset="all", grain=grain)
+        # A step that would give hundreds of points is not drawn.
+        assert found["grain"] == (grain if grain in possible else usual["grain"])
+        assert sum(float(bucket["revenue"]) for bucket in found["buckets"]) == 150
+        assert len(found["buckets"]) <= 130
+    asha.get(path, 422, preset="all", grain="hour")
 
 
 def test_what_a_forecast_leaves_out(asha, shop):

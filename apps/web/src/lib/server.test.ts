@@ -26,6 +26,14 @@ it('asks the server once whether it is there, for all who wait', async () => {
   expect(shown).toEqual([])
 })
 
+// A browser keeps a request open until its answer was read, and then reports it as
+// failed when the time is over.
+it('reads the answer to the end', async () => {
+  const answer = new Response('{"status":"ok"}')
+  await server(() => Promise.resolve(answer)).ready()
+  expect(answer.bodyUsed).toBe(true)
+})
+
 it.each([
   ['answers 502', asleep],
   ['gives an answer that the page may not see', hidden],

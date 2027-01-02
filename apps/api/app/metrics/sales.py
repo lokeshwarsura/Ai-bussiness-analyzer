@@ -643,6 +643,19 @@ class Bucket:
     partial: bool
 
 
+# From how many days up to how many. More would be hundreds of points, and fewer
+# would be a single one.
+POSSIBLE: dict[Grain, tuple[int, int]] = {
+    "day": (1, 120),
+    "week": (14, 800),
+    "month": (46, 1_000_000),
+}
+
+
+def grains_for(period: Period) -> list[Grain]:
+    return [grain for grain, (least, most) in POSSIBLE.items() if least <= period.days <= most]
+
+
 def grain_for(period: Period) -> Grain:
     if period.days <= 45:
         return "day"
@@ -662,9 +675,14 @@ def _next_bucket(start: date, grain: Grain) -> date:
 
 
 def over_time(
-    db: Session, organisation: Organisation, period: Period, data: Period, filters: SalesFilter
+    db: Session,
+    organisation: Organisation,
+    period: Period,
+    data: Period,
+    filters: SalesFilter,
+    wanted: Grain | None = None,
 ) -> tuple[Grain, list[Bucket]]:
-    grain = grain_for(period)
+    grain = wanted if wanted in grains_for(period) else grain_for(period)
     return grain, _buckets(db, organisation, period, data, filters, grain)
 
 

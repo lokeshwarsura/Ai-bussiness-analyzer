@@ -1,43 +1,20 @@
 import { useId, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { useCompany } from '../../app/company'
-import { RunState, Share } from '../../components/analysis'
-import { ErrorBox, Loading, Panel } from '../../components/basics'
+import { Share } from '../../components/analysis'
+import { Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
 import { HowItWorks } from '../../components/working'
-import { analyses } from '../../lib/analyses'
 import type { Schemas } from '../../lib/api'
 import { count, longDay, plural } from '../../lib/format'
+import type { Scope } from '../../lib/scope'
 
 type Themes = Schemas['ReviewThemes']
 
 const TITLE = 'What reviews say'
 
-/** All reviews, whatever the period: most companies have few of them.
- * `onlyWithData` leaves the panel out instead of asking for a file. */
-export function ReviewsPanel({ onlyWithData }: { onlyWithData?: boolean }) {
-  const company = useCompany()
-  const reviews = useQuery(analyses.reviews(company.id))
-  const { data } = reviews
-  if (onlyWithData && (reviews.isPending || data?.state === 'no_data')) return null
+/** How the moods were found, and the words that go with them. */
+export function Read({ data }: { data: Themes }) {
   return (
-    <Panel title={TITLE} aside={data && <HowItWorks label={TITLE} provenance={data.provenance} />}>
-      {reviews.isPending && <Loading lines={6} />}
-      {reviews.isError && <ErrorBox error={reviews.error} retry={() => void reviews.refetch()} />}
-      {data && <RunState kind="review_themes" data={data} />}
-      {data && data.state === 'ready' && !data.reason && <Read data={data} />}
-    </Panel>
-  )
-}
-
-function Read({ data }: { data: Themes }) {
-  const moods = [
-    ['Happy', data.happy, data.happy_share],
-    ['Mixed', data.mixed, data.mixed_share],
-    ['Unhappy', data.unhappy, data.unhappy_share],
-  ] as const
-  return (
-    <>
+    <Panel title={TITLE} aside={<HowItWorks label={TITLE} provenance={data.provenance} />}>
       <p className="panel-body soft">
         {data.rated === data.reviews
           ? `All ${plural(data.reviews, 'review', 'reviews')} in your files have a rating`
@@ -52,36 +29,11 @@ function Read({ data }: { data: Themes }) {
           ` On reviews with both, the words and the rating agreed ${count(data.agreed)} of ${count(data.compared)} times.`}
         {data.not_judged > 0 && ` ${count(data.not_judged)} could not be judged.`}
       </p>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Mood</th>
-              <th scope="col" className="number">
-                Reviews
-              </th>
-              <th scope="col">Share</th>
-            </tr>
-          </thead>
-          <tbody>
-            {moods.map(([mood, number, share]) => (
-              <tr key={mood}>
-                <th scope="row">{mood}</th>
-                <td className="number">{count(number)}</td>
-                <td className="share">
-                  <Share value={share} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       <div className="split">
         <ThemeList mood="unhappy" total={data.unhappy} themes={data.unhappy_themes} />
         <ThemeList mood="happy" total={data.happy} themes={data.happy_themes} />
       </div>
-      <ByProduct rows={data.products} of={data.reviewed_products} scale={data.rating_scale} />
-    </>
+    </Panel>
   )
 }
 
@@ -126,16 +78,17 @@ function ThemeList({ mood, total, themes }: ListProps) {
 
 const SIZE = 10
 
-type ByProductProps = { rows: Themes['products']; of: number; scale: number | null }
+type ProductsProps = { data: Themes; scope: Scope }
 
-function ByProduct({ rows, of, scale }: ByProductProps) {
+export function ReviewedProducts({ data, scope }: ProductsProps) {
   const [page, setPage] = useState(1)
+  const { products: rows, reviewed_products: all, rating_scale: scale } = data
+  const chosen = scope.params.get('product')
   return (
-    <>
-      <h3 className="panel-sub by-product">Reviews by product</h3>
-      {of > rows.length && (
+    <Panel title="Reviews by product">
+      {all > rows.length && (
         <p className="panel-body soft">
-          The {count(rows.length)} products with the most unhappy reviews, of {count(of)}.
+          The {count(rows.length)} products with the most unhappy reviews, of {count(all)}.
         </p>
       )}
       <div className="table-wrap">
@@ -159,7 +112,17 @@ function ByProduct({ rows, of, scale }: ByProductProps) {
             {rows.slice((page - 1) * SIZE, page * SIZE).map((row) => (
               <tr key={row.product}>
                 <th scope="row">
-                  {row.name ?? row.product}
+                  <button
+                    type="button"
+                    className="link-button"
+                    title="Show only its reviews in the list below"
+                    aria-pressed={chosen === row.product}
+                    onClick={() =>
+                      scope.change({ product: chosen === row.product ? null : row.product })
+                    }
+                  >
+                    {row.name ?? row.product}
+                  </button>
                   {row.name && <span className="cell-note">{row.product}</span>}
                 </th>
                 <td className="number">{count(row.reviews)}</td>
@@ -182,6 +145,6 @@ function ByProduct({ rows, of, scale }: ByProductProps) {
         total={rows.length}
         turn={setPage}
       />
-    </>
+    </Panel>
   )
 }

@@ -35,7 +35,9 @@ export function createServer(address: string | undefined, ask: Ask) {
   async function answers() {
     try {
       const signal = AbortSignal.timeout(30_000)
-      return (await ask(`${address}/api/v1/health`, { signal })).ok
+      const answer = await ask(`${address}/api/v1/health`, { signal })
+      await answer.text() // or the browser keeps the request open until its time is over
+      return answer.ok
     } catch {
       return false // a sleeping server also answers in a way that the page may not see
     }

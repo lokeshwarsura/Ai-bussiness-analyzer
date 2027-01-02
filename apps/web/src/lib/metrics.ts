@@ -1,5 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, call } from './api'
+import type { Schemas } from './api'
 import type { Dimension, MetricQuery, PeriodQuery } from './scope'
 
 // Everything here starts with 'metrics', so one import can refresh it all.
@@ -13,6 +14,7 @@ export const PRODUCT_SORTS = {
 } as const
 
 export type ProductSort = keyof typeof PRODUCT_SORTS
+export type Grain = NonNullable<Schemas['OverTime']['grain']>
 
 export const metrics = {
   summary: (company: string, query: MetricQuery) =>
@@ -28,7 +30,7 @@ export const metrics = {
       placeholderData: keepPreviousData,
     }),
 
-  overTime: (company: string, query: MetricQuery) =>
+  overTime: (company: string, query: MetricQuery & { grain?: Grain }) =>
     queryOptions({
       queryKey: key(company, 'over-time', query),
       queryFn: ({ signal }) =>

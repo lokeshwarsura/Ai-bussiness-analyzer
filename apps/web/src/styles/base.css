@@ -4,9 +4,14 @@
   box-sizing: border-box;
 }
 
+/* The bar at the top covers what the keyboard reaches there. */
+html {
+  background: var(--page);
+  scroll-padding-top: calc(var(--top) + 1rem);
+}
+
 body {
   margin: 0;
-  background: var(--page);
   color: var(--ink);
   font:
     400 1rem/1.5 'Anek',
@@ -14,6 +19,19 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
   -webkit-text-size-adjust: 100%;
+}
+
+/* Two lamps behind the glass, which stay where they are when the page scrolls. */
+body::before {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(60rem 40rem at 12% -12%, var(--light-blue), transparent 70%),
+    radial-gradient(52rem 38rem at 100% 8%, var(--light-purple), transparent 70%),
+    radial-gradient(70rem 36rem at 55% 118%, var(--light-blue), transparent 72%);
+  content: '';
+  pointer-events: none;
 }
 
 h1,
@@ -38,12 +56,12 @@ h3 {
 }
 
 h1 {
-  font-size: 1.875rem;
+  font-size: 1.75rem;
   overflow-wrap: anywhere;
 }
 
 h2 {
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
 }
 
 h3 {
@@ -71,6 +89,7 @@ strong {
 }
 
 :focus-visible {
+  border-radius: 4px;
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -114,6 +133,13 @@ h2:focus {
   }
 }
 
+@keyframes slide-right {
+  from {
+    transform: translateX(-2rem);
+    opacity: 0;
+  }
+}
+
 @keyframes wait {
   to {
     opacity: 0.45;
@@ -121,7 +147,9 @@ h2:focus {
 }
 
 @media print {
+  body::before,
   .side,
+  .top,
   .skip,
   .button,
   .pager {

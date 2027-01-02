@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { customerPath, useCompany } from '../../app/company'
 import { Reason } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
-import { Pager } from '../../components/page'
+import { Pager, PeriodPicker } from '../../components/page'
 import { HowItWorks } from '../../components/working'
 import { customers } from '../../lib/customers'
 import { count, longDay, money, plural } from '../../lib/format'
@@ -21,7 +21,15 @@ export function LapsingPanel({ scope }: { scope: Scope }) {
   const { data } = lapsing
   const left = data?.subscribers_left_out ?? 0
   return (
-    <Panel title={TITLE} aside={data && <HowItWorks label={TITLE} provenance={data.provenance} />}>
+    <Panel
+      title={TITLE}
+      aside={
+        <div className="panel-tools">
+          {data && <HowItWorks label={TITLE} provenance={data.provenance} />}
+          <PeriodPicker scope={scope} shown={data?.provenance.period} upTo />
+        </div>
+      }
+    >
       {lapsing.isPending && <Loading shape="rows" lines={SIZE} />}
       {lapsing.isError && <ErrorBox error={lapsing.error} retry={() => void lapsing.refetch()} />}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}

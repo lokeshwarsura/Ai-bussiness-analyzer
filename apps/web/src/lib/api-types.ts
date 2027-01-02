@@ -800,7 +800,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read Churn Risk */
+        /**
+         * Read Churn Risk
+         * @description Without a level, the tenth with the highest chance, which the test is about.
+         */
         get: operations["read_churn_risk"];
         put?: never;
         post?: never;
@@ -819,6 +822,26 @@ export interface paths {
         };
         /** Read Reviews */
         get: operations["read_reviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/analyses/reviews/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Single Reviews
+         * @description The reviews that were counted, the newest first, each with its mood.
+         */
+        get: operations["read_single_reviews"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1268,6 +1291,15 @@ export interface components {
              * @default 0
              */
             already_ending: number;
+            /**
+             * Predicted
+             * @default 0
+             */
+            predicted: number;
+            /** Levels */
+            levels: components["schemas"]["RiskLevel"][];
+            /** Spread */
+            spread: components["schemas"]["RiskBar"][];
             /**
              * Total
              * @default 0
@@ -2078,6 +2110,8 @@ export interface components {
             currency: string;
             /** Grain */
             grain: ("day" | "week" | "month") | null;
+            /** Grains */
+            grains?: ("day" | "week" | "month")[];
             /** Buckets */
             buckets: components["schemas"]["BucketOut"][];
             /**
@@ -2327,6 +2361,43 @@ export interface components {
             /** Outdated */
             outdated: boolean;
         };
+        /** ReviewMonth */
+        ReviewMonth: {
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /** Happy */
+            happy: number;
+            /** Mixed */
+            mixed: number;
+            /** Unhappy */
+            unhappy: number;
+            /** Not Judged */
+            not_judged: number;
+        };
+        /** ReviewOut */
+        ReviewOut: {
+            /** Product */
+            product: string;
+            /** Name */
+            name: string | null;
+            /** Text */
+            text: string;
+            /** Cut */
+            cut: boolean;
+            /** Rating */
+            rating: string | null;
+            /** Scale */
+            scale: number | null;
+            /** Day */
+            day: string | null;
+            /** Mood */
+            mood: ("happy" | "mixed" | "unhappy") | null;
+            /** From Words */
+            from_words: boolean;
+        };
         /** ReviewThemes */
         ReviewThemes: {
             /** Reason */
@@ -2408,6 +2479,8 @@ export interface components {
             reviewed_products: number;
             /** Products */
             products: components["schemas"]["ReviewedProduct"][];
+            /** Months */
+            months: components["schemas"]["ReviewMonth"][];
         };
         /** ReviewedProduct */
         ReviewedProduct: {
@@ -2425,6 +2498,36 @@ export interface components {
             unhappy: number;
             /** Unhappy Share */
             unhappy_share: string | null;
+        };
+        /** Reviews */
+        Reviews: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "no_data" | "not_started" | "waiting" | "failed" | "ready";
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Reviews */
+            reviews?: components["schemas"]["ReviewOut"][];
+        };
+        /** RiskBar */
+        RiskBar: {
+            /**
+             * Start
+             * Format: decimal
+             */
+            start: string;
+            /**
+             * End
+             * Format: decimal
+             */
+            end: string;
+            /** Subscribers */
+            subscribers: number;
         };
         /** RiskCustomer */
         RiskCustomer: {
@@ -2444,6 +2547,29 @@ export interface components {
             since: string;
             /** Reasons */
             reasons: string[];
+        };
+        /**
+         * RiskLevel
+         * @description How many subscribers have such a chance now, and what became of those who
+         *     had it in the test.
+         */
+        RiskLevel: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "high" | "medium" | "low";
+            /**
+             * At Least
+             * Format: decimal
+             */
+            at_least: string;
+            /** Subscribers */
+            subscribers: number;
+            /** Tested */
+            tested: number;
+            /** Cancelled */
+            cancelled: number;
         };
         /** RiskOut */
         RiskOut: {
@@ -3928,6 +4054,7 @@ export interface operations {
     read_over_time: {
         parameters: {
             query?: {
+                grain?: ("day" | "week" | "month") | null;
                 product?: string | null;
                 category?: string | null;
                 region?: string | null;
@@ -4592,6 +4719,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                level?: ("high" | "medium" | "low") | "all" | null;
             };
             header?: never;
             path: {
@@ -4639,6 +4767,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewThemes"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_single_reviews: {
+        parameters: {
+            query?: {
+                mood?: ("happy" | "mixed" | "unhappy" | "not_judged") | null;
+                product?: string | null;
+                search?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reviews"];
                 };
             };
             /** @description Validation Error */

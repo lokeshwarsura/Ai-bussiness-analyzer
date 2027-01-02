@@ -9,7 +9,7 @@ import { customers, SEGMENTS } from '../../lib/customers'
 import { count, longDay, money, percent, plural } from '../../lib/format'
 import { useScope } from '../../lib/scope'
 import { OrdersPanel } from '../sales/orders'
-import { segmentRule } from './segments'
+import { segmentRule } from '../segments/compared'
 
 type Detail = Schemas['CustomerDetail']
 

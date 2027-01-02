@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { count, days, figure, longDay, money, percent, range, roughly } from './format'
+import { addUp, count, days, figure, longDay, money, percent, range, roughly } from './format'
 import { keepPeriod, readScope } from './scope'
 import { ticks } from './ticks'
 
@@ -79,4 +79,12 @@ describe('scope', () => {
     const scope = readScope(new URLSearchParams('period=nonsense'))
     expect(scope.period).toEqual({ preset: 'last_12_months' })
   })
+})
+
+it('adds amounts up without rounding', () => {
+  expect(addUp(['0.1', '0.2'])).toBe('0.3')
+  expect(addUp(['102469.13', '103469.13', '1'])).toBe('205939.26')
+  expect(addUp(['-5.05', '5'])).toBe('-0.05')
+  expect(addUp(['7', '-7'])).toBe('0')
+  expect(addUp([])).toBe('0')
 })

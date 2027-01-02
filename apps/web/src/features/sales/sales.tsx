@@ -47,9 +47,7 @@ export function Sales() {
           <FigureStrip figures={summary.data.figures} />
         </div>
       </CompanyWorking>
-      <div className="panel">
-        <TrendPanel scope={scope} />
-      </div>
+      <TrendPanel scope={scope} />
       <BreakdownPanel scope={scope} />
       <OrdersPanel scope={scope} />
     </Page>

@@ -11,7 +11,7 @@ followed as an instruction and never sent anywhere.
 import uuid
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -38,6 +38,9 @@ LEANS = 0.05
 # A file with fewer ratings than this, none above 5, may still be out of 10.
 CLEAR_RATINGS = 20
 MIN_SHARE_ABOVE_5 = 0.05
+
+LETTERS: dict[Mood | None, str] = {"happy": "h", "mixed": "m", "unhappy": "u", None: "-"}
+"""One letter for each review, so that the moods of many reviews stay small."""
 
 Row = tuple[str, str, Decimal | None, date | None, uuid.UUID]
 """Product, text, rating, day and the import it came from."""
@@ -182,6 +185,24 @@ def _products(reviews: list[Read], scale: int | None) -> list[dict[str, Any]]:
     return rows
 
 
+def _months(reviews: list[Read]) -> list[dict[str, Any]]:
+    """Every month from the first review to the last, also those without one."""
+    counts = Counter((item.day.replace(day=1), item.mood) for item in reviews if item.day)
+    if not counts:
+        return []
+    month, last = min(month for month, _ in counts), max(month for month, _ in counts)
+    months = []
+    while month <= last:
+        months.append(
+            {
+                "month": month.isoformat(),
+                **{mood or "not_judged": counts[month, mood] for mood in LETTERS},
+            }
+        )
+        month = (month + timedelta(days=32)).replace(day=1)
+    return months
+
+
 def analyse(session: Session, organisation: Organisation) -> dict[str, Any]:
     rows = session.execute(
         select(Review.product_ref, Review.body, Review.rating, Review.review_date, Review.upload_id)
@@ -245,4 +266,10 @@ def summarise(rows: list[Row]) -> dict[str, Any]:
         "happy_themes": _themes(reviews, "happy"),
         "reviewed_products": len(products),
         "products": products[:MAX_PRODUCTS],
+        "months": _months(reviews),
+        # In the order of the rows. A capital when the rating decided.
+        "moods": "".join(
+            LETTERS[item.mood].upper() if item.scale else LETTERS[item.mood] for item in reviews
+        ),
+        "scales": {str(upload): scale for upload, scale in scales.items() if scale},
     }

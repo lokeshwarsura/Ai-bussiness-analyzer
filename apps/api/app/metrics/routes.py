@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import and_, select
 from sqlalchemy.orm import aliased
 
@@ -124,6 +124,8 @@ class BucketOut(BaseModel):
 class OverTime(BaseModel):
     currency: str
     grain: Grain | None
+    grains: list[Grain] = Field(default_factory=list)
+    """Which steps can be asked for. Another one gives the usual step instead."""
     buckets: list[BucketOut]
     whole_orders: int = 0
     """Orders without products, which a chart of one product or category leaves out."""
@@ -282,17 +284,18 @@ def read_summary(scope: InScope) -> Summary:
 
 
 @remembered(router, "/over-time")
-def read_over_time(scope: InScope) -> OverTime:
+def read_over_time(scope: InScope, grain: Grain | None = None) -> OverTime:
     context = scope.context
     currency = context.organisation.currency
     if scope.period is None or scope.data is None:
         return OverTime(currency=currency, grain=None, buckets=[])
-    grain, buckets = sales.over_time(
-        context.db, context.organisation, scope.period, scope.data, scope.filters
+    used, buckets = sales.over_time(
+        context.db, context.organisation, scope.period, scope.data, scope.filters, grain
     )
     return OverTime(
         currency=currency,
-        grain=grain,
+        grain=used,
+        grains=sales.grains_for(scope.period),
         buckets=[BucketOut.model_validate(item, from_attributes=True) for item in buckets],
         whole_orders=(
             sales.whole_orders(context.db, context.organisation, scope.period, scope.filters)

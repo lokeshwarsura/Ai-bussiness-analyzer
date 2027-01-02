@@ -2,7 +2,18 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Schemas } from '../../lib/api'
-import { json, profit, revenue, shop } from '../../test-data'
+import {
+  churn,
+  forecast,
+  json,
+  profit,
+  revenue,
+  reviews,
+  risk,
+  segments,
+  shop,
+  upload,
+} from '../../test-data'
 import type { Changed } from '../../test-data'
 import { openApp } from '../../test-app'
 
@@ -182,7 +193,7 @@ describe('the figures', () => {
   })
 })
 
-describe('needs attention', () => {
+describe('AI insights', () => {
   const item = (number: number): Schemas['AttentionItem'] => ({
     key: `loss:${number}`,
     title: `Cup ${number} is sold at a loss`,
@@ -194,21 +205,176 @@ describe('needs attention', () => {
     upload: null,
   })
 
-  it('shows the first three, and the others when asked', async () => {
+  it('shows the most urgent ones and leads to all of them', async () => {
     open({ '/metrics/attention': () => json([1, 2, 3, 4, 5].map(item)) })
-    await screen.findByText('Cup 3 is sold at a loss')
-    expect(screen.queryByText('Cup 4 is sold at a loss')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Show all 5' }))
-    expect(screen.getByText('Cup 5 is sold at a loss')).toBeVisible()
+    const panel = await list('AI Insights')
+    expect(await panel.findByText('Cup 3 is sold at a loss')).toBeVisible()
+    expect(panel.queryByText('Cup 4 is sold at a loss')).toBeNull()
+    expect(panel.getAllByRole('listitem')[0]).toHaveTextContent('High')
+    expect(panel.getByRole('link', { name: /^See all \d+ insights$/ })).toHaveAttribute(
+      'href',
+      '/c/shop/insights',
+    )
+  })
+
+  it('says that they come from fixed rules', async () => {
+    open()
+    expect(
+      (await list('AI Insights')).getByText(/fixed rules over your own figures/),
+    ).toBeVisible()
   })
 
   it('leads to the import that can be read again', async () => {
     const title = 'sales.csv has 2 columns that the app can use now'
-    const news = { ...item(1), value: null, unit: null, title, action: 'open_upload', upload: 'file-1' }
-    open({ '/metrics/attention': () => json([news]) })
+    const news = {
+      ...{ ...item(1), key: 'new_columns:file-1', title, action: 'open_upload', upload: 'file-1' },
+      ...{ value: null, unit: null },
+    }
+    open({
+      '/metrics/attention': () => json([news]),
+      '/customers/segments': () => json({ ...segments, segments: [] }),
+    })
     expect(await screen.findByRole('link', { name: 'Open the import' })).toHaveAttribute(
       'href',
       '/c/shop/data/uploads/file-1',
     )
+  })
+
+  it('still shows the others when some figures do not load', async () => {
+    open({
+      '/metrics/attention': () => json([item(1)]),
+      '/customers/segments': () => json({}, 500),
+    })
+    const panel = await list('AI Insights')
+    expect(await panel.findByText('Cup 1 is sold at a loss')).toBeVisible()
+    expect(panel.getByText(/Some figures did not load/)).toBeVisible()
+    expect(panel.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+})
+
+describe('the welcome', () => {
+  it('says what the figures are made of, and works them out again', async () => {
+    const app = open()
+    const head = await screen.findByText(/^Good (morning|afternoon|evening)\./)
+    expect(head).toBeVisible()
+    const from = screen.getByText(/^Figures from/)
+    expect(from).toHaveTextContent('Figures from march sales.csv up to 31 Mar 2026, worked out')
+    expect(within(from).getByRole('link', { name: 'march sales.csv' })).toHaveAttribute(
+      'href',
+      '/c/shop/data',
+    )
+    const before = app.fetch.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    expect(await screen.findByText('Up to date')).toBeVisible()
+    expect(app.fetch.mock.calls.length).toBeGreaterThan(before + 5)
+  })
+})
+
+describe('the key figures', () => {
+  const figures = async () => within(await screen.findByRole('region', { name: 'Key figures' }))
+
+  it('are customers, revenue, churn and how well a model did', async () => {
+    open()
+    const keys = await figures()
+    for (const name of ['Customers', 'Revenue', 'Churn in March 2026', 'Model performance']) {
+      expect(await keys.findByRole('heading', { name })).toBeVisible()
+    }
+    expect(keys.getByRole('button', { name: /^8.2%, see how/ })).toBeVisible()
+    expect(keys.getByText('Average error of the sales forecast')).toBeVisible()
+    expect(keys.getByText('Exponential smoothing. The best simple rule: 12.1%')).toBeVisible()
+  })
+
+  it('say what to add when there is nothing to work them out from', async () => {
+    const none = { value: null, reason: 'Upload your subscriptions.', needs_upload: 'subscriptions' }
+    open({
+      '/customers/churn': () =>
+        json({ known_until: null, months: [], figures: [{ ...churn.figures[1]!, ...none }] }),
+      '/analyses/forecast': () =>
+        json({ ...forecast, total: null, test: null, weeks: [], reason: 'Too few weeks.' }),
+      '/analyses/churn-risk': () => json({ ...risk, test: null, levels: [], customers: [] }),
+      '/analyses/reviews': () => json({ ...reviews, compared: 0, agreed: 0 }),
+    })
+    const keys = await figures()
+    expect(await keys.findByRole('link', { name: 'Add subscriptions' })).toBeVisible()
+    expect(await keys.findByText('Too few weeks.')).toBeVisible()
+    expect(keys.getAllByText('Not available')).toHaveLength(2)
+  })
+
+  it('take the next best model when sales cannot be forecast', async () => {
+    open({
+      '/analyses/forecast': () => json({ ...forecast, total: null, test: null, weeks: [] }),
+    })
+    const keys = await figures()
+    expect(await keys.findByText('Of those it picked, the share that cancelled')).toBeVisible()
+    expect(keys.getByRole('button', { name: /^42.9%, see how/ })).toBeVisible()
+    expect(keys.getByText('Cancellation risk. At random: 13.2%')).toBeVisible()
+  })
+
+  it('say which of them stay the same while only some sales are shown', async () => {
+    open({}, '?category=Drinks')
+    const keys = await figures()
+    expect(await keys.findAllByText('For all sales')).toHaveLength(2)
+  })
+})
+
+describe('segments and activity', () => {
+  it('names each segment with its customers and share', async () => {
+    open()
+    const panel = await list('Customer segments')
+    const best = (await panel.findByRole('link', { name: 'Best' })).closest('li')!
+    expect(best).toHaveTextContent('Best 20 20.0%')
+    expect(panel.getByRole('link', { name: 'Best' })).toHaveAttribute(
+      'href',
+      '/c/shop/customers?segment=best',
+    )
+  })
+
+  it('lists what happened, the newest first', async () => {
+    const at = (day: number) => `2026-04-0${day}T09:00:00Z`
+    open({
+      '/uploads': () =>
+        json([
+          { ...upload, id: 'a', filename: 'a.csv', status: 'committed', committed_at: at(3) },
+          { ...upload, id: 'b', filename: 'b.csv', status: 'undone', undone_at: at(5) },
+        ]),
+    })
+    const panel = await list('Recent activity')
+    await panel.findByText('b.csv')
+    expect(panel.getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      expect.stringContaining('b.csv'),
+      expect.stringContaining('a.csv'),
+      expect.stringContaining('Report for 1 Mar 2026 to 31 Mar 2026'),
+      expect.stringContaining('Report for 1 Feb 2026 to 28 Feb 2026'),
+      expect.stringContaining('Could not be made'),
+    ])
+  })
+})
+
+describe('the chart over time', () => {
+  it('groups by what the period allows, and keeps that in the address', async () => {
+    const app = open({
+      '/metrics/over-time': (only) =>
+        json({ ...time, grain: only.get('grain') ?? 'month', grains: ['week', 'month'] }),
+    })
+    const group = within(await screen.findByRole('group', { name: 'Group by' }))
+    expect(group.getAllByRole('button').map((button) => button.textContent)).toEqual(['Week', 'Month'])
+    expect(group.getByRole('button', { pressed: true })).toHaveTextContent('Month')
+    await userEvent.click(group.getByRole('button', { name: 'Week' }))
+    expect(app.router.state.location.search).toBe('?grain=week')
+    expect(await screen.findByRole('region', { name: 'Revenue by week' })).toBeVisible()
+  })
+
+  it('shows what is expected next when asked', async () => {
+    open()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'With forecast' }))
+    const chart = await list('Revenue sold and expected')
+    expect(chart.getByText('Expected')).toBeVisible()
+  })
+
+  it('has no forecast for a part of the sales', async () => {
+    open({}, '?category=Drinks')
+    await screen.findByRole('region', { name: 'Revenue by month' })
+    await screen.findByText('Exponential smoothing. The best simple rule: 12.1%')
+    expect(screen.queryByRole('checkbox', { name: 'With forecast' })).toBeNull()
   })
 })

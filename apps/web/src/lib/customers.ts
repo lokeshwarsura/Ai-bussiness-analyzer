@@ -118,3 +118,14 @@ export const customers = {
         ),
     }),
 }
+
+/** The segments as parts of a ring. Each has the same colour wherever it is shown. */
+export const segmentSlices = (data: Schemas['Segments'], to: (segment: SegmentKey) => string) =>
+  data.segments.map(({ key, customers, share }) => ({
+    key,
+    name: SEGMENTS[key],
+    number: customers,
+    share,
+    part: Object.keys(SEGMENTS).indexOf(key) + 1,
+    to: to(key),
+  }))

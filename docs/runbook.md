@@ -25,7 +25,8 @@ For whoever keeps the service running: how to see that something is wrong, and w
 | People see "Other files are being read right now" | Several large files arrived at once | Normal for a moment. If it stays, look at the memory and raise `UPLOADS_AT_ONCE` on a larger server |
 | "The email could not be sent" next to an invitation | The mail server refused it, or was away for more than an hour | Look for `An invitation was not mailed` in the log. The invitation works anyway. Withdraw it and invite again to send a new mail |
 | The AI says this server's key is not accepted | `GEMINI_API_KEY` (or `ANTHROPIC_API_KEY`) is wrong or was deleted, or its account has no money left. A new key from Google can need a minute | Look at the keys in [Google AI Studio](https://aistudio.google.com/apikey), or at the account with Anthropic |
-| The AI says its provider allows no more requests today | The free key has used up its day | Wait until tomorrow, look at [the limits](https://aistudio.google.com/rate-limit), or turn on billing and set `GEMINI_PAID=true` |
+| The AI says its provider is busy | Google had no room for a free key at that moment, on any of the models. The log says which model rests, and for how long | Wait a minute. If it happens often, add another model to `GEMINI_BACKUP_MODELS`, or use a paid key |
+| The AI says its provider allows no more requests today | The free key has used up its day on every model | Wait until tomorrow, look at [the limits](https://aistudio.google.com/rate-limit), or turn on billing and set `GEMINI_PAID=true` |
 | The AI is off in every company after a change of its key | Another provider or other terms apply, and owners agreed only to the earlier ones | An owner reads what is sent and turns it on again |
 
 ## The load test

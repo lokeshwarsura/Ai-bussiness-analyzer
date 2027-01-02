@@ -5983,6 +5983,13 @@
             "type": "string",
             "title": "Model"
           },
+          "backup_models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Backup Models"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/QuestionOut"
@@ -5999,6 +6006,7 @@
           "free",
           "agreed_before",
           "model",
+          "backup_models",
           "questions"
         ],
         "title": "Assistant"

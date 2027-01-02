@@ -130,10 +130,12 @@ def test_the_evidence_of_a_suggestion_says_what_it_is_about():
     )
     facts, text = look_up(groups=[group])
     title, lost = ref(text, "Check the price of Tea"), ref(text, "-₹120.00")
-    assert f'\n## {title}="Check the price of Tea"\n- Gross profit (Tea): {lost}=' in text
+    about = ref(text, "Tea")
+    lines = [f'## {title}="Check the price of Tea"', f'About: {about}="Tea"']
+    assert "\n".join(["", *lines, f"- Gross profit (Tea): {lost}="]) in text
     answer = check(f"{title}: its gross profit was {lost}.", facts)
     assert [item.label for item in answer.figures] == ["Gross profit (Tea)"]
-    assert "Name “Tea” with it" in refused(f"The gross profit was {lost}.", facts)
+    assert f"Name {about} with it" in refused(f"The gross profit was {lost}.", facts)
     average = ref(text, "10.0%")
     assert f"- Discount on all sales: {average}=" in text
     assert shown(check(f"Discounts were {average}.", facts)) == "Discounts were 10.0%."
@@ -207,6 +209,16 @@ def test_names_from_a_file_cannot_pass_for_something_else():
 
 
 # --- The check: what passes ---------------------------------------------------
+
+
+def test_the_names_in_a_suggestion_have_their_own_reference():
+    """So that an answer can say it in its own words."""
+    margin = Evidence(figure("Gross margin", "-0.066", "ratio"), ("Down pillow",))
+    group = Group("Give smaller discounts on Down pillow", [margin])
+    _, written = look_up(groups=[group])
+    assert re.search(r'^About: \{f\d+\}="Down pillow"$', written, re.MULTILINE)
+    _, written = look_up(groups=[Group("Contact people", [Evidence(figure())])])
+    assert "About:" not in written
 
 
 def test_references_become_values():
@@ -469,3 +481,118 @@ def test_what_is_kept_of_a_text_passes_by_itself():
     assert found.left_out == 1
     assert check_partly("It is {f9}.\nLook at it.", Facts("INR")) is None
     assert check_partly("", Facts("INR")) is None
+
+
+# --- What a small model writes around a value ---------------------------------
+
+YEAR = Comparison(basis="last_year", period=FEBRUARY, value="1000000", change="0.091")
+LESS = Comparison(basis="last_year", period=FEBRUARY, value="1000000", change="-0.306")
+BEFORE = Comparison(basis="previous_period", period=FEBRUARY, value="1000000", change="0.05")
+
+
+def said(text: str, of: Comparison = YEAR) -> str:
+    """{C} is the change, {V} the value and {N} the change of the region North."""
+    facts, written = look_up(regions(NORTH), figures=[figure(comparisons=[of])])
+    change = re.search(r"(\{f\d+\})=[\d.]+% \w+ than", written)[1]
+    values = {"C": change, "V": ref(written, "₹12,34,567.50"), "N": ref(written, "25.0% more")}
+    return re.sub(r"\{([CVN])\}", lambda found: values[found[1]], text), facts
+
+
+def reads(text: str, of: Comparison = YEAR) -> str:
+    return shown(check(*said(text, of)))
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("It was {V}, {C}.", "It was ₹12,34,567.50, 9.1% more than a year earlier."),
+        ("It was {C} more than a year earlier.", "It was 9.1% more than a year earlier."),
+        ("It was {C} higher.", "It was 9.1% more than a year earlier."),
+        ("It was {C} higher than the previous period.", "It was 9.1% more than a year earlier."),
+        (
+            "It was {C} compared to the year earlier ({V}).",
+            "It was 9.1% more than a year earlier (₹12,34,567.50).",
+        ),
+        ("It was {C} compared with last year, and", "It was 9.1% more than a year earlier, and"),
+        ("It was up {C}.", "It was 9.1% more than a year earlier."),
+        ("Revenue, up {C} more, rose.", "Revenue, 9.1% more than a year earlier, rose."),
+        (
+            "It was {C} and more than planned.",
+            "It was 9.1% more than a year earlier and more than planned.",
+        ),
+        ("North: {N} on the period before.", "North: 25.0% more on the period before."),
+        (
+            "North: {N} more than in the period before.",
+            "North: 25.0% more than in the period before.",
+        ),
+        ("North showed {N} growth.", "North showed 25.0% more."),
+        ("North had {N} higher sales.", "North had 25.0% more sales."),
+    ],
+)
+def test_what_a_change_says_already_is_not_said_twice(written, read):
+    assert reads(written) == read
+
+
+def test_the_same_for_a_change_downwards():
+    assert reads("Customers, down {C} less than a year earlier.", LESS) == (
+        "Customers, 30.6% less than a year earlier."
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "of"),
+    [
+        ("Revenue was up {C}.", LESS),
+        ("There was an increase of {C}.", LESS),
+        ("Revenue grew by {C}.", LESS),
+        ("Revenue was down {C}.", YEAR),
+        ("Revenue fell {C}.", YEAR),
+        ("It was {C} lower.", YEAR),
+        ("It was {C} higher.", LESS),
+    ],
+)
+def test_a_change_cannot_be_turned_around(text, of):
+    """A right figure with the wrong direction is a wrong answer."""
+    assert "already says" in refused(*said(text, of))
+
+
+def test_a_change_cannot_be_compared_with_something_else():
+    assert "already says" in refused(*said("It was {C} more than a year earlier.", BEFORE))
+
+
+TITLE = "Give smaller discounts on Down pillow"
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("{T}", TITLE),
+        ("- {T}.", f"{TITLE}."),
+        ("Do this first: {T}.", f"Do this first: {TITLE}."),
+        ("That is not all. {T}.", f"That is not all. {TITLE}."),
+        ("The next step is {T}, which helps.", f"The next step is “{TITLE}”, which helps."),
+        ("The next step is “{T}”.", f"The next step is “{TITLE}”."),
+        ('The next step is "{T}".', f'The next step is "{TITLE}".'),
+    ],
+)
+def test_a_suggestion_inside_a_sentence_is_quoted(written, read):
+    facts, looked_up = look_up(groups=[Group(TITLE, [Evidence(figure())])])
+    assert shown(check(written.replace("{T}", ref(looked_up, TITLE)), facts)) == read
+
+
+REASON = "The earlier value is not above zero, so there is no growth rate."
+
+
+@pytest.mark.parametrize(
+    ("written", "read"),
+    [
+        ("{R}", REASON),
+        ("Growth: {R}", f"Growth: {REASON}"),
+        ("Growth: {R}.", f"Growth: {REASON}"),
+        ("It has none, because {R}.", f"It has none, because “{REASON}”"),
+        ("As {R}, it has none.", f"As “{REASON}”, it has none."),
+    ],
+)
+def test_a_reason_of_the_app_reads_well_wherever_it_stands(written, read):
+    facts, looked_up = look_up(notes=[REASON])
+    assert shown(check(written.replace("{R}", ref(looked_up, REASON)), facts)) == read

@@ -6,7 +6,7 @@
 
 **Design:** [2026-12-31-business-analyzer-redesign-design.md](superpowers/specs/2026-12-31-business-analyzer-redesign-design.md)
 
-**Where we are:** phases 0 to 8, 2A to 2C, 9A and a new design of all screens are built, and the app is [live on free plans](deployment.md). There is one pull request for each finished part, and none is merged.
+**Where we are:** phases 0 to 8, 2A to 2C, 9A and a new design of all screens are built, and the app is [live on free plans](deployment.md). Each finished part had its own pull request, and all of them are merged into `main`.
 
 **Order of the remaining work**
 
@@ -342,7 +342,7 @@ Branch: `rebuild/phase-9b-deployment`. Needs decision 9.
 
 1. **Server set-up:** new `ops/production/` and `docs/deployment.md`. HTTPS, secrets outside the code, encrypted disks, three separate database users. *Check:* a new server can be built from the document alone.
 2. **Sign-in and e-mail:** a hosted Supabase project and a real e-mail service. *Check:* sign-up, invitation and password reset work with a real address.
-3. **The assistant with the real model:** a key and a spending limit from you. This has never been tried. *Check:* the test questions return only calculated figures or "not available".
+3. **The assistant with the real model:** tried with a free key for Gemini and the demo company. Google is often too busy for a free key, so other Gemini models step in. A paid key needs a spending limit from you. *Check:* the test questions return only calculated figures or "not available".
 4. **Drills on the real server:** restore, load test, and an alert that reaches a person. *Check:* the results are in `docs/restore-drill.md`.
 5. **Before the first company:** a security review by somebody who did not build this, and a privacy policy and terms from a qualified person. I can prepare the facts for them, but I cannot replace them.
 

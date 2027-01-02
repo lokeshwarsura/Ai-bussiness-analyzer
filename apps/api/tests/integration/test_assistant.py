@@ -144,6 +144,17 @@ def test_the_screen_knows_who_gets_the_figures(asha, shop, monkeypatch):
     assert who() == (True, "google", False, "gemini-3.8-flash")
 
 
+def test_the_screen_knows_which_models_can_step_in(asha, shop, monkeypatch):
+    settings = get_settings()
+    assert state(asha, shop)["backup_models"] == ["gemini-3.5-flash-lite", "gemini-3.6-flash"]
+    monkeypatch.setattr(settings, "gemini_backup_models", " gemini-x , gemini-3.8-flash,, gemini-x")
+    assert state(asha, shop)["backup_models"] == ["gemini-x"]
+    monkeypatch.setattr(settings, "gemini_backup_models", "")
+    assert state(asha, shop)["backup_models"] == []
+    connect(monkeypatch, "anthropic")
+    assert state(asha, shop)["backup_models"] == []
+
+
 def test_an_owner_agrees_to_one_provider_only(asha, sold, monkeypatch):
     """Whoever said yes to one company did not say yes to another, or to other terms."""
     connect(monkeypatch, "anthropic")
@@ -415,6 +426,38 @@ def test_it_waits_as_long_as_google_asks_for(asha, sold, gemini, monkeypatch):
     assert 37 in slept
 
 
+def test_another_model_answers_at_once_when_the_first_is_busy(asha, sold, monkeypatch):
+    slept = []
+    monkeypatch.setattr("app.assistant.conversation.time.sleep", slept.append)
+    gemini = connect(monkeypatch, "google", ["gemini-small"])
+    gemini.says(use("sales_figures"), BUSY, HELLO)
+    switch(asha, sold)
+    assert answer_text(answered(asha, sold)) == HELLO
+    assert ["gemini-small" in address for address in gemini.addresses] == [False, False, True]
+    assert slept == []
+    first, second = gemini.requests[1:]
+    assert first == second  # the other model gets the look-ups so far as they were
+
+
+def test_another_model_gets_nothing_after_it_was_turned_off(asha, sold, monkeypatch):
+    gemini = connect(monkeypatch, "google", ["gemini-small"])
+    switch(asha, sold)
+    gemini.says(BUSY, HELLO)
+    gemini.before = lambda: switch(asha, sold, on=False)
+    ask(asha, sold)
+    run_all()
+    assert "turned off" in last(asha, sold)["failure"]
+    assert len(gemini.requests) == 1
+
+
+def test_every_model_is_busy(asha, sold, monkeypatch):
+    gemini = connect(monkeypatch, "google", ["gemini-small"])
+    switch(asha, sold)
+    gemini.says(*[BUSY] * 9)
+    assert "busy" in answered(asha, sold)["failure"]
+    assert len(gemini.requests) == 4  # both at once, and one after each pause
+
+
 def test_thoughts_are_not_part_of_the_answer(asha, sold, gemini):
     parts = [{"text": "I wonder.", "thought": True}, {"text": HELLO}]
     reply = {"candidates": [{"content": {"parts": parts}, "finishReason": "STOP"}]}
@@ -613,7 +656,8 @@ def test_the_client_is_made_with_our_key(monkeypatch):
     assert (made.client.api_key, made.client.max_retries) == ("for-anthropic", 0)
     monkeypatch.setattr(get_settings(), "gemini_api_key", SecretStr("for-google"))
     made = connected()
-    assert isinstance(made, Gemini) and made.name == "gemini-3.8-flash"
+    assert isinstance(made, Gemini)
+    assert made.names == ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash"]
     assert made.client.headers["x-goog-api-key"] == "for-google"
 
 

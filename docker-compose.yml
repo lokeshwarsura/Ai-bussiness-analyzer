@@ -19,6 +19,7 @@ x-runtime: &runtime
   # Without a key the AI says that it is not set up. The rest works.
   GEMINI_API_KEY: ${GEMINI_API_KEY:-}
   GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+  GEMINI_BACKUP_MODELS: ${GEMINI_BACKUP_MODELS-gemini-3.5-flash-lite,gemini-3.6-flash}
   GEMINI_PAID: ${GEMINI_PAID:-false}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   # Invitations by email. Here they end up in the local mailbox.

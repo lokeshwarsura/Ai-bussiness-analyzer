@@ -10,7 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from app.assistant.check import Reply
-from app.assistant.provider import Company, company, model_name, terms
+from app.assistant.provider import Company, company, model_names, terms
 from app.assistant.tasks import ANSWER, NOT_SET_UP, ask, is_on
 from app.core import audit
 from app.core.config import get_settings
@@ -60,6 +60,8 @@ class Assistant(BaseModel):
     """An owner turned it on for another provider or under other terms, so it is off
     until an owner does that again."""
     model: str
+    backup_models: list[str]
+    """Of the same provider. One of them answers while the first cannot."""
     questions: list[QuestionOut]
     """Your own, the oldest first. Nobody else gets them."""
 
@@ -110,6 +112,7 @@ def _own(context: OrgContext, *, writings: bool = False):
 @router.get("")
 def read_assistant(context: Viewer) -> Assistant:
     settings, organisation = get_settings(), context.organisation
+    model, *backups = model_names(settings)
     questions = context.db.scalars(
         select(Question).where(*_own(context)).order_by(Question.created_at, Question.id)
     )
@@ -119,7 +122,8 @@ def read_assistant(context: Viewer) -> Assistant:
         provider=company(settings) or "google",
         free=terms(settings) in (None, "google_free"),
         agreed_before=organisation.assistant_on and not is_on(organisation),
-        model=model_name(settings),
+        model=model,
+        backup_models=backups,
         questions=[_out(question) for question in questions],
     )
 

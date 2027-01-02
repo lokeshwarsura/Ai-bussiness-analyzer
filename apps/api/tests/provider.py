@@ -6,7 +6,7 @@ the real clients. What the model says is written in each test, as a list of turn
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from itertools import takewhile
 from typing import Any
 
@@ -222,13 +222,14 @@ def refused(status: int, kind: str, *details: dict) -> httpx2.Response:
     return httpx2.Response(status, json={"error": body})
 
 
-def connect(monkeypatch, company: str = "google") -> Provider:
+def connect(monkeypatch, company: str = "google", backups: Sequence[str] = ()) -> Provider:
     """The server gets a key, and every request ends up here."""
     settings = get_settings()
     key = SecretStr("not-a-real-key")
     if company == "google":
         stand_in = GeminiStandIn()
-        model = Gemini("not-a-real-key", settings.gemini_model, httpx2.MockTransport(stand_in))
+        names = [settings.gemini_model, *backups]
+        model = Gemini("not-a-real-key", names, httpx2.MockTransport(stand_in))
         monkeypatch.setattr(settings, "gemini_api_key", key)
     else:
         stand_in = ClaudeStandIn()

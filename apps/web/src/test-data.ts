@@ -289,6 +289,7 @@ export const assistant: Schemas['Assistant'] = {
   free: true,
   agreed_before: false,
   model: 'gemini-3.8-flash',
+  backup_models: ['gemini-3.5-flash-lite'],
   questions,
 }
 

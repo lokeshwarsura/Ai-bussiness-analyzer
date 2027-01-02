@@ -1139,6 +1139,8 @@ export interface components {
             agreed_before: boolean;
             /** Model */
             model: string;
+            /** Backup Models */
+            backup_models: string[];
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
         };

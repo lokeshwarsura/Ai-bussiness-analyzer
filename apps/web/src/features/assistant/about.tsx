@@ -21,6 +21,8 @@ export function WhatIsSent({ state }: { state: State }) {
       <p>
         {model}, an AI model from {company} ({state.model}), writes the answers, analyses and
         drafts. The app looks up the figures, and never shows a number that it did not look up.
+        {state.backup_models.length > 0 &&
+          ` While this model is busy, ${state.backup_models.join(' or ')} from ${company} writes instead.`}
       </p>
       <dl>
         <dt>Sent to {company}</dt>

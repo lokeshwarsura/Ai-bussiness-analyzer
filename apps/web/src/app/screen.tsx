@@ -1,6 +1,7 @@
 import { useEffect, type ComponentType } from 'react'
 import { Outlet, useNavigation, useRouteError } from 'react-router'
 import { Button, Empty, Loading } from '../components/basics'
+import { useLook } from '../lib/preferences'
 import { useWaking } from '../lib/server'
 
 const RELOADED = 'analyzer-reloaded'
@@ -53,6 +54,7 @@ function Waking() {
 
 /** Every page, and a sign that the next one is on its way. */
 export function Pages() {
+  useLook()
   const { state } = useNavigation()
   return (
     <>

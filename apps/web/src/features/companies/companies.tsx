@@ -8,6 +8,7 @@ import { Button, ErrorBox, Loading, Panel, Problem } from '../../components/basi
 import { Brand } from '../../components/brand'
 import { api, call } from '../../lib/api'
 import type { Company, Schemas } from '../../lib/api'
+import { PRODUCT } from '../../lib/product'
 import { auth } from '../../lib/session'
 import { CompanyForm } from './company-form'
 
@@ -72,7 +73,7 @@ export function Companies() {
         </p>
       </header>
       <main className="alone">
-        <title>{`${title}, Business Analyzer`}</title>
+        <title>{`${title}, ${PRODUCT}`}</title>
         {me.isPending && <Loading label="Loading your companies" />}
         {me.isError && <ErrorBox error={me.error} retry={() => void me.refetch()} />}
         {me.data && (

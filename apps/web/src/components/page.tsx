@@ -3,19 +3,29 @@ import type { ReactNode } from 'react'
 import { CompanyContext } from '../app/company'
 import type { Schemas } from '../lib/api'
 import { count, range } from '../lib/format'
+import { PRODUCT } from '../lib/product'
 import { PRESETS } from '../lib/scope'
 import type { Preset, Scope } from '../lib/scope'
 import { Button, Field } from './basics'
 
-type PageProps = { title: string; aside?: ReactNode; children: ReactNode }
+type PageProps = {
+  title: string
+  /** What the screen is for, or what its figures are made of. */
+  lead?: ReactNode
+  aside?: ReactNode
+  children: ReactNode
+}
 
-export function Page({ title, aside, children }: PageProps) {
+export function Page({ title, lead, aside, children }: PageProps) {
   const company = useContext(CompanyContext)
   return (
     <>
-      <title>{company ? `${title}, ${company.name}` : `${title}, Business Analyzer`}</title>
+      <title>{company ? `${title}, ${company.name}` : `${title}, ${PRODUCT}`}</title>
       <div className="page-head">
-        <h1>{title}</h1>
+        <div className="page-title">
+          <h1>{title}</h1>
+          {lead && <div className="page-sub">{lead}</div>}
+        </div>
         {aside}
       </div>
       {children}

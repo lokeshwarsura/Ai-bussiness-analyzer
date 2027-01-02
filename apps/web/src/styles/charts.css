@@ -1,10 +1,9 @@
 .chart {
   position: relative;
-  min-height: 260px;
 }
 
-.chart svg {
-  display: block;
+.chart > svg {
+  position: absolute;
 }
 
 .axis-line {
@@ -21,7 +20,7 @@
 }
 
 .bar {
-  fill: var(--accent);
+  fill: var(--sold);
   pointer-events: none;
 }
 
@@ -36,7 +35,7 @@
   width: 0.8rem;
   height: 0.8rem;
   border-radius: 2px;
-  background: var(--accent);
+  background: var(--sold);
 }
 
 .key-all {
@@ -45,21 +44,16 @@
 }
 
 .bar-partial {
-  fill: url('#partial');
-  stroke: var(--accent);
+  stroke: var(--sold);
   stroke-width: 1;
 }
 
 .bar-partial-ground {
-  fill: var(--accent-soft);
+  fill: color-mix(in srgb, var(--sold) 16%, transparent);
 }
 
 .bar-partial-line {
-  fill: var(--accent);
-}
-
-.band {
-  fill: transparent;
+  fill: var(--sold);
 }
 
 .band-on {
@@ -72,10 +66,12 @@
   display: grid;
   width: max-content;
   max-width: 200px;
-  padding: 0.4rem 0.7rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--line);
   border-radius: var(--control);
-  background: var(--ink);
-  color: var(--panel);
+  background: var(--solid);
+  box-shadow: var(--lift);
+  color: var(--ink);
   font-size: 0.875rem;
   line-height: 1.4;
   transform: translateX(-50%);
@@ -90,34 +86,166 @@
   display: none;
 }
 
-/* Sold and expected share a colour. The dashes and the ground tell them apart. */
+/* What happened is a solid line, what is expected a dashed one. */
 .line-sold,
 .line-expected {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--sold);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .line-expected {
+  stroke: var(--expected);
   stroke-dasharray: 5 4;
 }
 
 .range-area {
-  fill: color-mix(in srgb, var(--accent) 20%, transparent);
+  fill: color-mix(in srgb, var(--expected) 20%, transparent);
 }
 
 .key-range {
   display: inline-block;
   width: 22px;
   height: 0.75rem;
-  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  background: color-mix(in srgb, var(--expected) 20%, transparent);
 }
 
 .chart-dot {
-  fill: var(--accent);
-  stroke: var(--panel);
+  fill: var(--sold);
+  stroke: var(--solid);
   stroke-width: 2;
+}
+
+.chart-dot-expected {
+  fill: var(--expected);
+}
+
+/* A point that is only part of its month is open. */
+.chart-dot-part {
+  fill: var(--solid);
+  stroke: var(--sold);
+}
+
+.sold-top {
+  stop-color: var(--sold);
+  stop-opacity: 0.34;
+}
+
+.sold-bottom {
+  stop-color: var(--sold);
+  stop-opacity: 0.02;
+}
+
+.area-all {
+  fill: var(--sunken);
+  stroke: var(--edge);
+  stroke-width: 1;
+}
+
+/* A chart over time is drawn from the left, once. */
+@media (prefers-reduced-motion: no-preference) {
+  .plot-reveal {
+    animation: reveal 0.7s ease-out;
+  }
+
+  .slice {
+    transition: opacity 0.15s;
+  }
+}
+
+@keyframes reveal {
+  from {
+    clip-path: inset(-10px 100% -10px 0);
+  }
+
+  to {
+    clip-path: inset(-10px -10px -10px 0);
+  }
+}
+
+/* A ring of parts, with their names beside it */
+.donut {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem 2rem;
+}
+
+.donut-ring {
+  position: relative;
+}
+
+.donut-ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.slice {
+  fill: none;
+  stroke-width: 14;
+}
+
+.slice-back {
+  opacity: 0.35;
+}
+
+.donut-middle {
+  position: absolute;
+  inset: 22%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.donut-middle strong {
+  font-size: 1.5rem;
+}
+
+.donut-middle span {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.donut-names > li {
+  display: grid;
+  grid-template-columns: 0.75rem minmax(0, 1fr) auto 3.5rem;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding: 0.45rem 0;
+}
+
+.donut-names > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.donut-key {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+}
+
+.donut-number {
+  font-weight: 600;
+}
+
+.donut-number,
+.donut-share {
+  text-align: right;
+}
+
+@media (max-width: 36rem) {
+  .donut {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .donut-ring {
+    width: 11rem;
+    margin-inline: auto;
+  }
 }
 
 .legend-row {

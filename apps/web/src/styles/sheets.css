@@ -1,9 +1,14 @@
-/* A sheet of paper on the desk: an edge, no shadow. */
-.panel {
+/* A pane of glass: an edge, light along its top, and a shadow on what is behind. */
+.panel,
+.empty,
+.empty-pair {
   min-width: 0;
   border: 1px solid var(--line);
   border-radius: var(--sheet);
   background: var(--panel);
+  box-shadow:
+    inset 0 1px 0 var(--shine),
+    var(--lift);
 }
 
 .panel-head {
@@ -30,6 +35,13 @@
 
 .panel-body {
   padding: 0.25rem var(--inset) var(--inset);
+}
+
+/* What holds for the whole panel, at its end */
+.panel-foot {
+  padding: 0.75rem var(--inset);
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
 }
 
 .panel-tools {
@@ -87,16 +99,18 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.85rem var(--inset);
-  border-radius: var(--sheet);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: var(--control);
   background: var(--accent-soft);
 }
 
 .notice-bad {
-  border: 1px solid var(--bad);
-  background: var(--panel);
+  border-color: var(--bad);
+  background: var(--bad-ground);
 }
 
 .notice-warn {
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent);
   background: var(--warn-ground);
   color: var(--warn-ink);
 }
@@ -116,9 +130,6 @@
   justify-items: start;
   gap: 0.75rem;
   padding: 2rem;
-  border: 1px solid var(--line);
-  border-radius: var(--sheet);
-  background: var(--panel);
 }
 
 .empty > * {
@@ -137,8 +148,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--sheet);
 }
 
 .empty-pair > .empty {
@@ -146,13 +155,16 @@
   padding-block: 2.5rem;
   border: 0;
   border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .empty-beside {
   display: grid;
   place-items: center;
   padding: 2.5rem 2rem;
-  background: var(--rail);
+  border-left: 1px solid var(--line);
+  background: var(--sunken);
 }
 
 .empty-beside svg {
@@ -188,7 +200,7 @@
 
 .loading-line {
   height: 1rem;
-  border-radius: 3px;
+  border-radius: 5px;
   background: var(--sunken);
 }
 
@@ -281,6 +293,10 @@
   color: var(--good);
 }
 
+.status-warn svg {
+  color: var(--warn);
+}
+
 .status-bad svg {
   color: var(--bad);
 }
@@ -292,8 +308,12 @@
   padding: 0;
   border: 1px solid var(--line);
   border-radius: var(--sheet);
-  background: var(--panel);
+  background: var(--float);
+  box-shadow:
+    inset 0 1px 0 var(--shine),
+    var(--lift-high);
   color: var(--ink);
+  backdrop-filter: var(--blur);
 }
 
 .dialog::backdrop {
@@ -326,9 +346,87 @@
   padding: 1.25rem 1.5rem 2rem;
 }
 
+/* The menu of a phone, from the other side */
+.dialog-menu {
+  width: min(19rem, calc(100vw - 3rem));
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+  margin: 0 auto 0 0;
+  border-width: 0 1px 0 0;
+  border-radius: 0;
+}
+
+.dialog-menu .dialog-body {
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.25rem;
+  height: 100%;
+  padding: 0.75rem 0 0;
+}
+
+.dialog-menu .dialog-head {
+  padding-inline: 1rem 0.75rem;
+}
+
+.dialog-menu .side-group a {
+  min-height: 2.75rem;
+}
+
+/* The search, near the top, so that what it finds has room below it */
+.dialog-search {
+  width: min(40rem, calc(100vw - 2rem));
+  margin-top: min(12vh, 7rem);
+}
+
+.finder {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.finder-list {
+  display: grid;
+  gap: 0.75rem;
+  max-height: min(26rem, 55vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.finder-list p {
+  padding: 0 0.65rem 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.finder-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.375rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--control);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.finder-item[aria-selected='true'] {
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.finder-item .soft {
+  flex: none;
+  font-size: 0.875rem;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .dialog-side[open] {
     animation: slide-in 0.18s ease-out;
+  }
+
+  .dialog-menu[open] {
+    animation: slide-right 0.18s ease-out;
   }
 }
 

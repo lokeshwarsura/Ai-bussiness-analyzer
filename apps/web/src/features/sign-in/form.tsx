@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { AuthError } from '@supabase/auth-js'
 import { Button, Field, Problem } from '../../components/basics'
 import { Brand, TracedDrawing } from '../../components/brand'
+import { PRODUCT } from '../../lib/product'
 import { signInProblem } from '../../lib/session'
 
 /** The page around every screen outside a company. */
@@ -28,7 +29,7 @@ export function Frame({ title, children }: { title: string; children: ReactNode 
         </div>
       </header>
       <main>
-        <title>{`${title}, Business Analyzer`}</title>
+        <title>{`${title}, ${PRODUCT}`}</title>
         <h1 ref={heading} tabIndex={-1}>
           {title}
         </h1>

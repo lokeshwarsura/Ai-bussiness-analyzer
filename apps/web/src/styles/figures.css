@@ -1,6 +1,6 @@
-/* The marker says: this can be traced to the rows behind it. A line at rest,
-   and the marker itself when someone points at it. Only a chosen line of a list
-   (overview.css) may use it too. */
+/* Cyan says: this can be traced to the rows behind it. A line at rest, and a
+   marker over the whole number when someone points at it. Only a chosen line of a
+   list (overview.css) may use it too. */
 .trace,
 .figure-value,
 .figure-inline {
@@ -147,17 +147,18 @@
 .strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--line);
 }
 
 /* A last row with fewer figures fills its row, so there is never an empty cell. */
 .strip > .figure {
   flex: 1 1 11rem;
+  /* The lines on the left and at the top of the outermost are cut off. */
+  margin: -1px 0 0 -1px;
   padding: 1rem var(--inset) 1.125rem;
-  background: var(--panel);
+  border: solid var(--line);
+  border-width: 1px 0 0 1px;
 }
 
 .strip-below {

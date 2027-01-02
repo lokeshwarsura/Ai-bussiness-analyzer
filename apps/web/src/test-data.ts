@@ -408,7 +408,17 @@ export const subscribers: Figure = {
 
 export const churn: Schemas['Churn'] = {
   known_until: march.end,
-  figures: [subscribers],
+  figures: [
+    subscribers,
+    {
+      ...subscribers,
+      key: 'churn',
+      label: 'Churn in March 2026',
+      unit: 'ratio',
+      value: '0.05',
+      provenance: { ...subscribers.provenance, definition: 'Cancelled divided by subscribers.' },
+    },
+  ],
   months: [{ month: march.start, subscribers: 340, cancelled: 17, rate: '0.05' }],
 }
 

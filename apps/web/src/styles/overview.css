@@ -1,42 +1,110 @@
-/* The head of the statement: what was sold, and the figures that follow from it */
-.statement-head {
+/* Four figures, each on a pane of its own with a sign in its colour */
+.kpis {
   display: grid;
-  grid-template-columns: minmax(0, 1.85fr) repeat(4, minmax(0, 1fr));
-  border-bottom: 1px solid var(--line);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1.25rem;
 }
 
-.statement-head > .figure {
-  padding: 1.25rem var(--inset) 1.35rem;
-}
-
-.statement-head > .figure + .figure {
-  padding-inline: 1rem;
-  border-left: 1px solid var(--line);
-}
-
-.statement-head > .figure-loading:first-child {
-  min-height: 9.5rem;
-}
-
-.statement-head > .figure-loading:first-child .loading-line:last-child {
-  height: 3rem;
-}
-
-.statement-loading {
+.kpi {
+  position: relative;
   display: grid;
-  min-height: 23.75rem;
-  padding: var(--inset);
+  padding: 1.1rem var(--inset) 1.2rem;
 }
 
-.statement-loading .loading-line {
-  width: auto;
-  height: auto;
+.kpi .figure-label {
+  padding-right: 2.75rem;
 }
 
-/* When it was sold, beside what somebody should look at */
-.statement-body {
+.kpi .figure-value {
+  --largest: 2rem;
+  line-height: 1.25;
+}
+
+.kpi .figure-missing {
+  --largest: 1.375rem;
+}
+
+.kpi .figure-loading {
+  min-height: 6.5rem;
+}
+
+.kpi-icon {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
   display: grid;
-  grid-template-columns: minmax(0, 2.1fr) minmax(18rem, 1fr);
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid color-mix(in srgb, var(--own) 28%, transparent);
+  border-radius: var(--control);
+  background: color-mix(in srgb, var(--own) 14%, transparent);
+  color: var(--own);
+}
+
+.kpi-blue {
+  --own: var(--accent);
+}
+
+.kpi-cyan {
+  --own: var(--cyan);
+}
+
+.kpi-pink {
+  --own: var(--bad);
+}
+
+.kpi-purple {
+  --own: var(--purple);
+}
+
+/* When it was sold, beside what stands out */
+.overview-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(19rem, 1fr);
+  gap: 1.25rem;
+}
+
+.overview-row > * {
+  display: flex;
+  flex-direction: column;
+}
+
+.overview-row .insights {
+  flex: 1;
+}
+
+/* The chart takes the height that is left beside them. */
+.overview-row .trend > .panel-body,
+.overview-row .trend .trend {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.overview-row .chart {
+  flex: 1;
+}
+
+.pair-even {
+  align-items: stretch;
+}
+
+.pair-even > .panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.pair-even > .panel > .panel-foot {
+  margin-top: auto;
+}
+
+.welcome-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .trend {
@@ -52,41 +120,163 @@
   margin-top: 1rem;
 }
 
-.attention {
-  min-width: 0;
-  border-left: 1px solid var(--line);
-}
-
-.attention-items > li {
+/* One line for each thing that stands out */
+.insight {
   display: grid;
-  justify-items: start;
-  gap: 0.15rem;
+  gap: 0.2rem;
   padding: 0.85rem var(--inset);
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
 
-.attention-items + .panel-body {
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--line);
+.insight h3 {
+  font-stretch: 100%;
 }
 
-.attention-items + .panel-body .button-quiet {
-  margin-inline: -0.5rem;
+.insight .soft {
+  font-size: 0.9375rem;
+}
+
+.insight-marks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.insight-marks .soft {
+  font-size: 0.8125rem;
+}
+
+.insight-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.75rem;
+}
+
+.insight-evidence dt {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.insight-evidence dd {
+  font-weight: 600;
+}
+
+.insight-full {
+  grid-template-columns: 8.5rem minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0.5rem 1.5rem;
+  padding-block: 1.1rem;
+}
+
+.insight-full .insight-marks {
+  flex-direction: column;
+  align-items: start;
+}
+
+.insight-full .insight-words {
+  display: grid;
+  gap: 0.2rem;
+  align-content: start;
+}
+
+.insight-full .insight-evidence {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.insight-full .insight-advice {
+  display: grid;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  gap: 0.35rem;
+  align-content: start;
+  justify-items: start;
+  padding-left: 1.25rem;
+  border-left: 1px solid var(--line);
+}
+
+/* How urgent it is: a sign and a word, and a colour */
+.priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.05rem 0.5rem 0.05rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--own) 40%, transparent);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--own) 12%, transparent);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.priority svg {
+  color: var(--own);
+}
+
+.priority-high {
+  --own: var(--bad);
+}
+
+.priority-medium {
+  --own: var(--warn);
+}
+
+.priority-low {
+  --own: var(--accent);
+}
+
+/* What happened, with the sign of its kind */
+.events > li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  padding: 0.6rem var(--inset);
+  border-top: 1px solid var(--line);
+  font-size: 0.9375rem;
+}
+
+.event-icon {
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--sunken);
+  color: var(--ink-soft);
+}
+
+.event-name {
+  grid-column: 2 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.events .soft {
+  font-size: 0.875rem;
+}
+
+.events time {
+  white-space: nowrap;
 }
 
 /* Which sales are shown. In sight also below, where the lines are pressed. */
 .chosen {
   position: sticky;
-  top: 0;
+  top: var(--top);
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.75rem;
-  margin-block: -0.5rem;
-  padding-block: 0.5rem;
-  background: var(--page);
+  padding: 0.5rem var(--inset);
+  border: 1px solid var(--line);
+  border-radius: var(--sheet);
+  background: var(--float);
+  box-shadow: var(--lift);
+  backdrop-filter: var(--blur);
 }
 
 .chosen-item {
@@ -127,7 +317,7 @@
 
 /* What the keyboard reaches must not end up under it. */
 html:has(.chosen) {
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(var(--top) + 4.5rem);
 }
 
 /* Lists that each add up to the revenue, side by side as in an account book. Each
@@ -201,7 +391,7 @@ button.account-line {
 }
 
 button.account-line:hover {
-  background-color: var(--page);
+  background-color: var(--sunken);
 }
 
 .account-line[aria-pressed='true'] {
@@ -293,51 +483,52 @@ button.account-line:hover {
   border-top: 1px solid var(--line);
 }
 
-@media (max-width: 75rem) {
-  .statement-head {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+@media (max-width: 80rem) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .statement-head > .figure:first-child {
-    grid-column: 1 / -1;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .statement-head > .figure:first-child + .figure {
-    padding-left: var(--inset);
-    border-left: 0;
+  .overview-row {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 62rem) {
-  .statement-body {
+  .insight-full {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .attention {
-    border-top: 1px solid var(--line);
-    border-left: 0;
+  .insight-full .insight-marks {
+    flex-direction: row;
+  }
+
+  .insight-full > * {
+    grid-column: 1 !important;
+    grid-row: auto !important;
+  }
+
+  .insight-full .insight-advice {
+    padding: 0;
+    border: 0;
   }
 }
 
 @media (max-width: 48rem) {
-  .statement-head {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .kpis {
+    gap: 0.75rem;
   }
 
-  .statement-head > .figure:not(:first-child) {
-    padding-block: 0.9rem 1rem;
-  }
-
-  .statement-head > .figure:nth-child(even) {
-    border-left: 0;
-  }
-
-  .statement-head > .figure:nth-child(n + 4) {
-    border-top: 1px solid var(--line);
+  .kpi .figure-value {
+    --largest: 1.625rem;
   }
 
   .chosen > a {
     margin-left: 0;
+  }
+}
+
+@media (max-width: 30rem) {
+  .kpis {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -1,73 +1,85 @@
 /* The colours and their use are explained in docs/design.md. Every pair of text
-   and ground, and every edge that says "you can use this", passes WCAG AA. */
+   and ground, and every edge that says "you can use this", passes WCAG AA.
+   light-dark() gives the first value in the light look and the second in the dark. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
 
-  --page: #f1f4ef;
-  --panel: #ffffff;
-  --sunken: #e6ebe3;
-  --line: #d5dcd1;
-  --edge: #768479;
-  --ink: #17231d;
-  --ink-soft: #4b5b52;
+  --page: light-dark(#eef2fa, #080d1b);
+  --light-blue: light-dark(rgb(59 130 246 / 14%), rgb(37 99 235 / 20%));
+  --light-purple: light-dark(rgb(139 92 246 / 11%), rgb(124 58 237 / 15%));
 
-  --rail: #12372c;
-  --rail-on: #1e4d3e;
-  --rail-ink: #eaf1ec;
-  --rail-soft: #b3c8bc;
+  /* Glass. What scrolls under something needs the solid one. */
+  --panel: light-dark(rgb(255 255 255 / 78%), rgb(255 255 255 / 5.5%));
+  --solid: light-dark(#f9fbff, #151b2b);
+  --float: light-dark(rgb(250 252 255 / 88%), rgb(18 24 41 / 84%));
+  --bar: light-dark(rgb(243 246 252 / 78%), rgb(9 14 29 / 72%));
+  --sunken: light-dark(rgb(15 23 42 / 6%), rgb(255 255 255 / 7%));
+  --field: light-dark(#ffffff, rgb(255 255 255 / 4%));
+  --line: light-dark(rgb(15 23 42 / 12%), rgb(255 255 255 / 11%));
+  --edge: light-dark(#76829a, #64748b);
+  --shine: light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 7%));
+  --lift: 0 8px 32px light-dark(rgb(30 50 100 / 8%), rgb(0 0 0 / 20%));
+  --lift-high: 0 20px 60px light-dark(rgb(30 50 100 / 22%), rgb(0 0 0 / 50%));
+  --shade: light-dark(rgb(15 23 42 / 35%), rgb(3 6 15 / 62%));
+  --blur: blur(20px);
 
-  --accent: #146049;
-  --accent-soft: #deebe3;
-  --on-accent: #ffffff;
+  --ink: light-dark(#0f172a, #f8fafc);
+  --ink-soft: light-dark(#475569, #94a3b8);
+
+  --accent: light-dark(#1d5fd6, #60a5fa);
+  --accent-soft: light-dark(rgb(29 95 214 / 10%), rgb(96 165 250 / 14%));
+  --on-accent: light-dark(#ffffff, #06101f);
+  --cyan: light-dark(#0b7285, #22d3ee);
+  --purple: light-dark(#6d3fd1, #a78bfa);
 
   /* Only for what can be traced to the rows behind it. */
-  --marker: #ffdc66;
-  --marker-line: #b37d00;
+  --marker: light-dark(rgb(11 114 133 / 16%), rgb(34 211 238 / 20%));
+  --marker-line: color-mix(in srgb, var(--cyan) 75%, transparent);
 
-  --good: #1b7043;
-  --bad: #b3261e;
-  --warn-ground: #fdeee4;
-  --warn-ink: #7a3a10;
-  --shade: rgb(10 30 23 / 50%);
+  --good: light-dark(#08734f, #34d399);
+  --warn: light-dark(#8a5300, #fbbf24);
+  --bad: light-dark(#b91c48, #fb7185);
+  --warn-ground: light-dark(#fff3d6, rgb(251 191 36 / 12%));
+  --warn-ink: light-dark(#6f4300, #fcd980);
+  --bad-ground: light-dark(#ffe9ee, rgb(251 113 133 / 11%));
 
-  --sheet: 8px;
-  --control: 5px;
-  /* The room between the edge of a sheet and what is on it. */
+  /* Charts. Steps of the same hues that stay apart for people who see colours
+     differently. Parts are always used in this order, beside their names. */
+  --sold: light-dark(#0086ad, #12a9c4);
+  --expected: light-dark(#7c3aed, #9673f5);
+  --part-1: light-dark(#2563eb, #3b82f6);
+  --part-2: light-dark(#0e8a5f, #0e9f6e);
+  --part-3: light-dark(#7c3aed, #8b5cf6);
+  --part-4: light-dark(#b45309, #c98500);
+  --part-5: light-dark(#0086ad, #0891b2);
+  --part-6: light-dark(#be2f5c, #e0557a);
+  --level-high: light-dark(#c92a55, #e0557a);
+  --level-medium: light-dark(#a86400, #c98500);
+  --level-low: light-dark(#0e8a5f, #0e9f6e);
+
+  --sheet: 14px;
+  --control: 9px;
+  /* The room between the edge of a panel and what is on it. */
   --inset: 1.25rem;
+  --top: 3.75rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #0f1613;
-    --panel: #17201c;
-    --sunken: #212c27;
-    --line: #2d3a34;
-    --edge: #73887d;
-    --ink: #e7eee9;
-    --ink-soft: #a7b7ae;
-
-    --rail: #0a241c;
-    --rail-on: #17443a;
-    --rail-ink: #eaf1ec;
-    --rail-soft: #a9c0b3;
-
-    --accent: #7fcfae;
-    --accent-soft: #1b392f;
-    --on-accent: #0a2119;
-
-    --marker: #66500f;
-    --marker-line: #e0b040;
-
-    --good: #6fce9a;
-    --bad: #ff9d93;
-    --warn-ground: #3a2415;
-    --warn-ink: #f5c3a0;
-    --shade: rgb(0 0 0 / 60%);
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 @media (max-width: 48rem) {
   :root {
     --inset: 1rem;
+  }
+}
+
+/* Paper is white. */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --page: #ffffff;
+    --panel: #ffffff;
   }
 }

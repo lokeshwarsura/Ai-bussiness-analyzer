@@ -14,12 +14,8 @@
   justify-content: space-between;
   gap: 0.5rem 1rem;
   padding: 0.75rem 1.25rem;
-  background: var(--rail);
-  color: var(--rail-ink);
-}
-
-.top-bar .soft {
-  color: var(--rail-soft);
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
 }
 
 /* The address of a long account may not push "Sign out" to a second line. */
@@ -43,15 +39,7 @@
   text-overflow: ellipsis;
 }
 
-.top-bar .button {
-  color: var(--rail-ink);
-}
-
-.top-bar .button:hover {
-  background: var(--rail-on);
-}
-
-/* Signing in: the cover of the book on one side, the form on the other */
+/* Signing in: what the app does on one side, the form on the other */
 .entry {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
@@ -63,8 +51,8 @@
   grid-template-rows: auto 1fr;
   gap: 2rem;
   padding: 2rem clamp(1.5rem, 4vw, 4rem);
-  background: var(--rail);
-  color: var(--rail-ink);
+  border-right: 1px solid var(--line);
+  background: var(--panel);
 }
 
 .cover-body {
@@ -83,7 +71,7 @@
 }
 
 .cover-body p:not(.cover-title) {
-  color: var(--rail-soft);
+  color: var(--ink-soft);
   font-size: 1.0625rem;
 }
 
@@ -119,6 +107,7 @@
   .cover {
     display: block;
     padding: 0.9rem 1.25rem;
+    border-width: 0 0 1px;
   }
 
   .cover-body {
@@ -131,9 +120,10 @@
   }
 }
 
-/* The drawing on the cover: a figure, and the rows it came from */
+/* The drawing beside the form: a figure, and the rows it came from */
 .traced-paper {
   fill: var(--panel);
+  stroke: var(--line);
 }
 
 .traced-rule {
@@ -141,15 +131,15 @@
 }
 
 .traced-word {
-  fill: color-mix(in srgb, var(--ink) 26%, var(--panel));
+  fill: color-mix(in srgb, var(--ink) 24%, transparent);
 }
 
 .traced-amount {
-  fill: color-mix(in srgb, var(--ink) 78%, var(--panel));
+  fill: color-mix(in srgb, var(--ink) 78%, transparent);
 }
 
 .traced-marker {
-  fill: var(--marker);
+  fill: color-mix(in srgb, var(--cyan) 38%, transparent);
 }
 
 .traced-total {
@@ -395,7 +385,7 @@
 }
 
 .company:hover {
-  background: var(--page);
+  background: var(--sunken);
 }
 
 .company svg {

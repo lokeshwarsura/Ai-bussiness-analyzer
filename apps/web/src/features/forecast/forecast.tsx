@@ -12,7 +12,7 @@ import type { Schemas } from '../../lib/api'
 import { count, money, percent, plural, range, roughly } from '../../lib/format'
 import { ordersIn } from '../../lib/scope'
 import { NoSales } from '../overview/no-sales'
-import { WeekByWeek } from './chart'
+import { WeekByWeek } from '../../components/weeks'
 
 type Data = Schemas['Forecast']
 type Test = Schemas['ForecastTest']

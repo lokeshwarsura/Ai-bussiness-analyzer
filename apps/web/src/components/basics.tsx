@@ -132,11 +132,12 @@ type DialogProps = {
   title: string
   close: () => void
   children: ReactNode
-  side?: boolean
+  /** Where it opens: beside the page, as the menu, or as the search. */
+  look?: 'side' | 'menu' | 'search'
 }
 
 /** The browser's own dialog: it traps focus, closes on Escape and returns focus. */
-export function Dialog({ title, close, children, side }: DialogProps) {
+export function Dialog({ title, close, children, look }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -149,7 +150,7 @@ export function Dialog({ title, close, children, side }: DialogProps) {
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events
     <dialog
       ref={ref}
-      className={side ? 'dialog dialog-side' : 'dialog'}
+      className={look ? `dialog dialog-${look}` : 'dialog'}
       aria-labelledby={id}
       onClose={close}
       onClick={(event) => {

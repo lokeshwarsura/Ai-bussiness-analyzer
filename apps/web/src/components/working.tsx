@@ -76,7 +76,7 @@ export function WorkingProvider({ children, ...links }: Links & { children: Reac
     >
       {children}
       {shown?.at === key && (
-        <Dialog side title="How this was worked out" close={() => setShown(null)}>
+        <Dialog look="side" title="How this was worked out" close={() => setShown(null)}>
           <Working {...shown} {...links} />
         </Dialog>
       )}
@@ -115,15 +115,15 @@ function widthOf(figure: Figure) {
   return ems(whole) + ems(fraction) * FRACTION
 }
 
-type SeveralProps = { figures: Figure[]; className?: string }
+type SeveralProps = { figures: Figure[]; className?: string; said?: boolean }
 
 /** Figures side by side, all in the size that fits the longest one. */
-export function FigureStrip({ figures, className }: SeveralProps) {
+export function FigureStrip({ figures, className, said }: SeveralProps) {
   const widest = Math.max(...figures.map(widthOf))
   return (
     <div className={className ? `strip ${className}` : 'strip'}>
       {figures.map((figure) => (
-        <FigureView key={figure.key} figure={figure} width={widest} />
+        <FigureView key={figure.key} figure={figure} width={widest} said={said} />
       ))}
     </div>
   )
@@ -141,24 +141,8 @@ export function FigureLedger({ figures }: { figures: Figure[] }) {
   )
 }
 
-const withoutEarlier = ({ value, comparisons = [] }: Figure) =>
+export const withoutEarlier = ({ value, comparisons = [] }: Figure) =>
   value !== null && comparisons.length > 0 && comparisons.every((item) => item.value == null)
-
-/** The leading figure with the others beside it, as the head of a statement. That
- * there is no earlier period is said once, because it is true for all of them. */
-export function FigureHead({ figures }: { figures: Figure[] }) {
-  const [first, ...others] = figures
-  const widest = Math.max(...others.map(widthOf))
-  if (!first) return null
-  return (
-    <div className="statement-head">
-      <FigureView figure={first} lead />
-      {others.map((figure) => (
-        <FigureView key={figure.key} figure={figure} width={widest} said={withoutEarlier(first)} />
-      ))}
-    </div>
-  )
-}
 
 type FigureProps = {
   figure: Figure
@@ -166,10 +150,12 @@ type FigureProps = {
   width?: number
   /** The figure beside it already says that there is no earlier period. */
   said?: boolean
+  /** What else belongs to it, below. */
+  children?: ReactNode
 }
 
 /** Every headline number in the product is shown by this component. */
-export function FigureView({ figure, lead, width, said }: FigureProps) {
+export function FigureView({ figure, lead, width, said, children }: FigureProps) {
   const { open, addLink } = useContext(WorkingContext)
   const comparisons = distinct(figure.comparisons)
   const shown = comparisons.filter((item) => item.value != null)
@@ -216,6 +202,7 @@ export function FigureView({ figure, lead, width, said }: FigureProps) {
       {!said && withoutEarlier(figure) && (
         <p className="figure-note">No earlier period to compare</p>
       )}
+      {children}
     </div>
   )
 }

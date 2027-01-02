@@ -1,16 +1,26 @@
+import { useId } from 'react'
 import type { CSSProperties } from 'react'
+import { PRODUCT } from '../lib/product'
 
-/** Lines of an account book, one of them marked. The same drawing as favicon.svg. */
+/** Bars of data, and above them the line of points that is read from them. The same
+ * drawing as favicon.svg. */
 export function Brand() {
+  const ground = useId()
   return (
     <p className="brand">
       <svg viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="#1e4d3e" />
-        <rect x="5" y="12.5" width="22" height="7" rx="1" fill="#ffdc66" />
-        <path d="M8 8h16M8 24h10" stroke="#b3c8bc" strokeWidth="2" strokeLinecap="round" />
-        <path d="M8 16h9" stroke="#12372c" strokeWidth="2.5" strokeLinecap="round" />
+        <linearGradient id={ground} x1="0" y1="0" x2="1" y2="1">
+          <stop stopColor="#2563eb" />
+          <stop offset="1" stopColor="#7c3aed" />
+        </linearGradient>
+        <rect width="32" height="32" rx="8" fill={`url(#${ground})`} />
+        <g fill="none" stroke="#fff" strokeLinecap="round">
+          <path d="M8.5 24.5v-5M16 24.5v-8M23.5 24.5V13" strokeOpacity=".45" strokeWidth="4" />
+          <path d="M8.5 15.5 16 11l7.5-3.5" strokeWidth="2" />
+          <path d="M8.5 15.5h.01M16 11h.01M23.5 7.5h.01" strokeWidth="5" />
+        </g>
       </svg>
-      Business Analyzer
+      <span>{PRODUCT}</span>
     </p>
   )
 }

@@ -34,7 +34,7 @@ export function Measures({ measures, provenance, className = '' }: Props) {
   return (
     <div className={`strip ${className}`.trim()}>
       {measures.map((measure) => (
-        <FigureView key={measure.key} figure={ownFigure(measure, provenance)} said>
+        <FigureView key={measure.key} figure={ownFigure(measure, provenance)} said inside>
           {measure.note && <p className="figure-note">{measure.note}</p>}
         </FigureView>
       ))}

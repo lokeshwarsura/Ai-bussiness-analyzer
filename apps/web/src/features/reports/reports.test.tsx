@@ -131,3 +131,30 @@ it('saves the file under a name that says what it is', async () => {
   await waitFor(() => expect(saved).toEqual(['Tea House, 2026-03-01 to 2026-03-31.pdf']))
   expect(fetch).toHaveBeenCalled()
 })
+
+it('shows what a new report will say first, and follows the period', async () => {
+  const { fetch } = openApp(shop, '/reports')
+  const made = await screen.findByRole('region', { name: 'New report' })
+  expect(await within(made).findByText('What it will say first')).toBeVisible()
+  expect(within(made).getByRole('heading', { level: 3, name: 'Revenue' })).toBeVisible()
+  expect(made).toHaveTextContent('Sales Forecasting')
+  await userEvent.selectOptions(within(made).getByLabelText('Period'), 'Last 90 days')
+  await waitFor(() =>
+    expect(
+      fetch.mock.calls.some(([request]) => request.url.includes('/metrics/summary?preset=last_90_days')),
+    ).toBe(true),
+  )
+  // The figures of typed dates are known once the report is made.
+  await userEvent.selectOptions(within(made).getByLabelText('Period'), 'Choose dates')
+  expect(within(made).queryByText('What it will say first')).toBeNull()
+})
+
+it('leads from a report to the screens in the same dates', async () => {
+  openApp(shop, '/reports')
+  const march = await row('1 Mar 2026 to 31 Mar 2026')
+  expect(within(march).getByRole('link', { name: /^See these dates/ })).toHaveAttribute(
+    'href',
+    '/c/shop?period=custom&from=2026-03-01&to=2026-03-31',
+  )
+  expect(within(await row('All data')).queryByRole('link')).toBeNull()
+})

@@ -67,6 +67,41 @@ export const LIMITS = {
   unhappyHigh: 0.25,
 }
 
+const size = (limit: number) => percent(String(limit), 0)
+
+/** What the rules below look at, and from what size on they speak up. */
+export const WATCHES: { what: string; when: string }[] = [
+  {
+    what: 'Revenue',
+    when: `Moved by ${size(LIMITS.revenue)} or more on last year, or on the period before where there is no last year.`,
+  },
+  { what: 'Gross margin', when: `Moved by ${points(String(LIMITS.margin))} or more.` },
+  {
+    what: 'One category, region or channel',
+    when: `Brings in ${size(LIMITS.part)} of revenue or more.`,
+  },
+  {
+    what: 'Customers who are slipping away',
+    when: `Stand behind ${size(LIMITS.slipping)} of revenue or more.`,
+  },
+  { what: 'Customers away longer than usual', when: 'As soon as there is one.' },
+  { what: 'Churn', when: `Moved by ${points(String(LIMITS.churn))} or more on the month before.` },
+  {
+    what: 'Subscribers who may cancel',
+    when: 'One has a high chance, and the prediction was better than picking at random.',
+  },
+  {
+    what: 'Sales in the next weeks',
+    when: `Always. Called growing or falling from ${size(LIMITS.forecast)} on.`,
+  },
+  {
+    what: 'Reviews',
+    when: `Always. Called unhappy when ${size(LIMITS.unhappy)} or more of them are.`,
+  },
+  { what: 'Advertising', when: 'Always. Called a loss when it brought in less than it cost.' },
+  { what: 'Products sold at a loss, and gaps in your data', when: 'As soon as there is one.' },
+]
+
 const BASIS = { previous_period: 'the period before', last_year: 'last year' } as const
 
 /** Last year says more than the period before, because shops have seasons. */

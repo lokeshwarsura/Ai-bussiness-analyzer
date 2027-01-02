@@ -47,7 +47,7 @@ export function Churn() {
             title="Subscriptions"
             aside={<p className="soft">Known up to {longDay(data.known_until)}</p>}
           >
-            <FigureStrip figures={data.figures} className="strip-below" />
+            <FigureStrip figures={data.figures} className="strip-below" inside />
           </Panel>
           <Months data={data} />
           <RiskPanels scope={scope} />

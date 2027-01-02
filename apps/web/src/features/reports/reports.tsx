@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CircleAlert, Download, LoaderCircle } from 'lucide-react'
-import { canImport, useCompany } from '../../app/company'
+import { Link } from 'react-router'
+import { canImport, companyPath, useCompany } from '../../app/company'
 import { Button, Dialog, ErrorBox, Loading, Panel, Problem } from '../../components/basics'
 import { Page, Pager } from '../../components/page'
 import { moment, range } from '../../lib/format'
 import { key } from '../../lib/metrics'
 import { reports } from '../../lib/reports'
 import type { Format, Report } from '../../lib/reports'
+import { inDates } from '../../lib/scope'
 import { NewReport } from './new-report'
 
 const datesOf = ({ period }: Report) => (period ? range(period.start, period.end) : 'All data')
@@ -20,7 +22,15 @@ const HiddenDates = ({ report }: { report: Report }) => (
 export function Reports() {
   const company = useCompany()
   return (
-    <Page title="Reports">
+    <Page
+      title="Reports"
+      lead={
+        <p>
+          Every figure of one period, to read or to work on. A report keeps its figures, also after
+          your data changes.
+        </p>
+      }
+    >
       {canImport(company) && <NewReport />}
       <YourReports />
     </Page>
@@ -58,6 +68,11 @@ function YourReports() {
                   {report.outdated && '. Your data has changed since.'}
                 </p>
                 {report.failure && <p>{report.failure}</p>}
+                {report.period && (
+                  <Link to={companyPath(company, inDates(report.period))}>
+                    See these dates<HiddenDates report={report} />
+                  </Link>
+                )}
               </div>
               <Files report={report} />
               {can && (

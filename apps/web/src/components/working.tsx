@@ -115,15 +115,27 @@ function widthOf(figure: Figure) {
   return ems(whole) + ems(fraction) * FRACTION
 }
 
-type SeveralProps = { figures: Figure[]; className?: string; said?: boolean }
+type SeveralProps = {
+  figures: Figure[]
+  className?: string
+  said?: boolean
+  /** Under the title of a panel. */
+  inside?: boolean
+}
 
 /** Figures side by side, all in the size that fits the longest one. */
-export function FigureStrip({ figures, className, said }: SeveralProps) {
+export function FigureStrip({ figures, className, said, inside }: SeveralProps) {
   const widest = Math.max(...figures.map(widthOf))
   return (
     <div className={className ? `strip ${className}` : 'strip'}>
       {figures.map((figure) => (
-        <FigureView key={figure.key} figure={figure} width={widest} said={said} />
+        <FigureView
+          key={figure.key}
+          figure={figure}
+          width={widest}
+          said={said}
+          inside={inside}
+        />
       ))}
     </div>
   )
@@ -135,7 +147,7 @@ export function FigureLedger({ figures }: { figures: Figure[] }) {
   return (
     <div className="ledger">
       {figures.map((figure) => (
-        <FigureView key={figure.key} figure={figure} width={widest} />
+        <FigureView key={figure.key} figure={figure} width={widest} inside />
       ))}
     </div>
   )
@@ -150,12 +162,15 @@ type FigureProps = {
   width?: number
   /** The figure beside it already says that there is no earlier period. */
   said?: boolean
+  /** Under the title of a panel. */
+  inside?: boolean
   /** What else belongs to it, below. */
   children?: ReactNode
 }
 
 /** Every headline number in the product is shown by this component. */
-export function FigureView({ figure, lead, width, said, children }: FigureProps) {
+export function FigureView({ figure, lead, width, said, inside, children }: FigureProps) {
+  const Label = inside ? 'h3' : 'h2'
   const { open, addLink } = useContext(WorkingContext)
   const comparisons = distinct(figure.comparisons)
   const shown = comparisons.filter((item) => item.value != null)
@@ -163,7 +178,7 @@ export function FigureView({ figure, lead, width, said, children }: FigureProps)
   const [whole, fraction] = parts(figure)
   return (
     <div className={lead ? 'figure figure-lead' : 'figure'}>
-      <h2 className="figure-label">{figure.label}</h2>
+      <Label className="figure-label">{figure.label}</Label>
       <button
         type="button"
         className={missing ? 'figure-value figure-missing' : 'figure-value'}

@@ -56,6 +56,18 @@ export function percent(value: string, digits = 1) {
   }).format(value as Decimal)
 }
 
+/** Amounts as the API sends them, added up without rounding. */
+export function addUp(amounts: string[]) {
+  const places = Math.max(0, ...amounts.map((amount) => amount.split('.')[1]?.length ?? 0))
+  const whole = amounts.reduce((sum, amount) => {
+    const [units, rest = ''] = amount.split('.')
+    return sum + BigInt(units + rest.padEnd(places, '0'))
+  }, 0n)
+  const digits = String(whole < 0n ? -whole : whole).padStart(places + 1, '0')
+  const at = digits.length - places
+  return `${whole < 0n ? '-' : ''}${digits.slice(0, at)}${places ? `.${digits.slice(at)}` : ''}`
+}
+
 /** One count as a part of another, or nothing when there is nothing to divide by. */
 export const shareOf = (part: number, whole: number) =>
   whole > 0 ? (part / whole).toFixed(6) : null

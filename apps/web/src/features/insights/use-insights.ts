@@ -45,6 +45,9 @@ export function useInsights(scope: Scope, { wide }: { wide: boolean }) {
       reviews: reviews.data,
       marketing: marketing.data,
     }),
+    period: summary.data?.period ?? null,
+    /** There are no sales at all. */
+    empty: summary.data !== undefined && !summary.data.data,
     /** The most urgent one comes first, so none is shown before all are known. */
     waiting: asked.some((query) => query.isLoading),
     old: asked.some((query) => query.isPlaceholderData),

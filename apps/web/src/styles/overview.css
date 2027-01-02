@@ -196,6 +196,56 @@
   border-left: 1px solid var(--line);
 }
 
+/* Two filters above a list: how urgent, and about what */
+.sift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+
+.sift > .field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sift select {
+  width: 13rem;
+}
+
+/* A name and what goes with it, side by side */
+.facts {
+  display: grid;
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
+  gap: 0.15rem 1.5rem;
+  padding: 0.7rem var(--inset);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.facts dt {
+  color: var(--ink-soft);
+}
+
+.facts-wide > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+}
+
+.facts-wide dt {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.facts-wide dd {
+  color: var(--ink-soft);
+}
+
 /* How urgent it is: a sign and a word, and a colour */
 .priority {
   display: inline-flex;
@@ -535,7 +585,8 @@ button.account-line:hover {
 }
 
 @media (max-width: 62rem) {
-  .insight-full {
+  .insight-full,
+  .facts > div {
     grid-template-columns: minmax(0, 1fr);
   }
 

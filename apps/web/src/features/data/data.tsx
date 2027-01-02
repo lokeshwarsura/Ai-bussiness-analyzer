@@ -7,21 +7,34 @@ import type { Schemas } from '../../lib/api'
 import { count, moment, percent, plural, range } from '../../lib/format'
 import { datasets, uploads } from '../../lib/uploads'
 import { Status } from './status'
+import { UploadBox } from './upload-box'
 
 export function Data() {
   const company = useCompany()
   return (
     <Page
-      title="Data"
+      title="Dataset Management"
+      lead={
+        <p>
+          The files behind every figure. Each import can be undone, and every figure follows.
+        </p>
+      }
       aside={
         canImport(company) && (
-          <Link className="button button-main" to={companyPath(company, '/data/new')}>
-            Add a file
+          <Link className="button" to={companyPath(company, '/data/new')}>
+            Kinds of files and templates
           </Link>
         )
       }
     >
-      <Completeness />
+      {canImport(company) ? (
+        <div className="adding">
+          <UploadBox />
+          <Completeness />
+        </div>
+      ) : (
+        <Completeness />
+      )}
       <Files />
     </Page>
   )

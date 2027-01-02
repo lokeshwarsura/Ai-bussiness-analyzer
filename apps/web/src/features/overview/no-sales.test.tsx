@@ -19,7 +19,7 @@ it('waits for the new figures after an import instead of saying there are no sal
   expect(screen.queryByText(/No sales/)).toBeNull()
 
   answer(json({ currency: 'INR', data: month, period: month, figures: [revenue] }))
-  expect(await screen.findByText('₹4,450.50')).toBeVisible()
+  expect(await screen.findByRole('button', { name: /^₹4,450.50, see how/ })).toBeVisible()
 })
 
 it('explains sales that are only in another currency', async () => {

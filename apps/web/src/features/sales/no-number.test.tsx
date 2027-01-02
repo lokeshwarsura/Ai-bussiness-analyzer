@@ -18,6 +18,7 @@ it('names such an order in words on its own page', async () => {
     order_id: ID,
     order_date: '2026-03-04',
     ...{ customer_id: null, region: null, channel: null, campaign: null, cancelled_on: null },
+        ...{ salesperson: [], payment_method: [], customer_type: [] },
     ...{ currency: 'INR', revenue: '300', whole: false, lines: [] },
   }
   openApp(shop, `/sales/order?id=${encodeURIComponent(ID)}`, { '/metrics/order': () => json(order) })

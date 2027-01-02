@@ -1,11 +1,12 @@
 """The six kinds of upload: their columns, and what each one unlocks."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Literal, Self
 
 from app.imports.names import same_name, words
-from app.imports.values import fits, multiply
+from app.imports.parsing import CellError
+from app.imports.values import agree, fits, multiply, several_units, typed_value
 
 Kind = Literal["ref", "text", "body", "date", "money", "currency", "quantity", "count", "rating"]
 
@@ -20,12 +21,16 @@ class Field:
     also_called: tuple[str, ...] = ()
     # Names that are used for other things too. Only read when no other fits.
     or_else: tuple[str, ...] = ()
+    # Whether any of these will do, so that the first one in the list is taken.
+    any_will_do: bool = False
     # Names that systems use in two ways. Shown as possible, never suggested.
     unsure: tuple[str, ...] = ()
     allow_future: bool = False
-    # A person may type one value for the whole file, such as its channel.
+    # A person may type one value for every row, such as the channel of the file.
     one_value: bool = False
     limit: int = 200
+    # The version of this list that had it first. See FIELDS_OF.
+    since: int = 1
 
 
 @dataclass(frozen=True)
@@ -54,16 +59,26 @@ class Dataset:
 
 _CURRENCY = ("currency code", "order currency", "transaction currency")
 _PLACES = {
-    "also_called": ("area", "territory", "zone"),
-    "or_else": ("state", "province", "country"),
+    "also_called": ("area", "territory", "zone", "region name", "sales region"),
+    "or_else": (
+        *("state", "province", "state name", "district", "city", "country"),
+        *("location", "store location", "branch", "branch name"),
+        *("ship state", "shipping state", "billing state", "ship city", "shipping city"),
+        *("billing city", "city billing", "city shipping"),
+    ),
+    "any_will_do": True,
 }
+_KINDS_OF_CUSTOMER = (
+    *("customer type", "customer segment", "customer group", "customer category"),
+    *("customer class", "client type", "buyer type", "member type", "membership type"),
+)
 
 _LINES = Dataset(
     key="sales",
     label="Sales",
     description="One row for each line of an order, for each order, or for each sale.",
     unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
-    one_of=(("line_number", "product"), ("amount", "unit_price")),
+    one_of=(("line_number", "product", "category"), ("amount", "unit_price")),
     telling=("order_id",),
     fields=(
         Field(
@@ -88,8 +103,13 @@ _LINES = Dataset(
                 "bill id",
                 "voucher number",
                 "receipt number",
+                "receipt id",
+                "order reference",
+                "sale id",
+                "sales id",
             ),
             or_else=("transaction id", "transaction number"),
+            unsure=("number",),
         ),
         Field(
             "line_number",
@@ -123,7 +143,39 @@ _LINES = Dataset(
                 "stock code",
                 "article number",
             ),
-            or_else=("product", "item", "article", "product name", "item name"),
+            or_else=(
+                *("product", "item", "article", "service", "item purchased", "product purchased"),
+                *("item sold", "product sold", "product service", "product service name"),
+                *("product service full name", "menu item", "asin", "barcode"),
+            ),
+        ),
+        Field(
+            "product_name",
+            "Product name",
+            "text",
+            help="Shown instead of the ID. A name in your Products upload wins.",
+            also_called=(
+                *("product title", "item name", "item title", "item description"),
+                *("product description", "product detail", "product details", "service name"),
+                *("description of goods", "goods description"),
+            ),
+            or_else=("item", "product", "description", "title"),
+            any_will_do=True,
+            limit=500,
+            since=2,
+        ),
+        Field(
+            "category",
+            "Category",
+            "text",
+            help="What kind of product it is. Your Products upload can give it too.",
+            also_called=(
+                *("product category", "item category", "category name", "categories"),
+                *("product line", "product type", "item type", "product group", "item group"),
+                *("department", "product family"),
+            ),
+            any_will_do=True,
+            since=2,
         ),
         Field(
             "order_date",
@@ -137,16 +189,20 @@ _LINES = Dataset(
                 "sale date",
                 "sales date",
                 "sold on",
+                "date sold",
                 "purchase date",
+                "ordered on",
+                "date ordered",
+                "billing date",
             ),
-            or_else=("date", "transaction date", "created at"),
+            or_else=("date", "transaction date", "created at", "date purchase", "day"),
         ),
         Field(
             "quantity",
             "Quantity",
             "quantity",
             True,
-            help="Negative for a return.",
+            help="Negative for a return. If every row is one unit, type 1 for all rows.",
             also_called=(
                 "units",
                 "units sold",
@@ -154,7 +210,14 @@ _LINES = Dataset(
                 "quantity sold",
                 "order quantity",
                 "billed quantity",
+                "item quantity",
+                "transaction quantity",
+                "number of units",
+                "number of units sold",
+                "quantity refund",
             ),
+            or_else=("units shipped", "boxes shipped", "boxes", "pieces"),
+            one_value=True,
         ),
         Field(
             "amount",
@@ -168,6 +231,7 @@ _LINES = Dataset(
                 "net sales",
                 "sales",
                 "sales amount",
+                "sale amount",
                 "price paid",
             ),
             or_else=(
@@ -176,8 +240,9 @@ _LINES = Dataset(
                 "total price",
                 "revenue",
                 *("net total", "gross total", "gross amount", "gross sales"),
+                *("total revenue", "total sales", "sales value", "value", "purchase amount"),
             ),
-            unsure=("item price", "item total"),
+            unsure=("item price", "item total", "price after discount", "final invoice amount"),
         ),
         Field(
             "unit_price",
@@ -190,11 +255,12 @@ _LINES = Dataset(
                 "rate per unit",
                 "selling price",
                 "sale price",
+                "sales price",
                 "unit selling price",
                 "unit rate",
             ),
             or_else=("price", "rate"),
-            unsure=("item price",),
+            unsure=("item price", "item cost"),
         ),
         Field(
             "currency",
@@ -208,7 +274,10 @@ _LINES = Dataset(
             "Order status",
             "text",
             help="We ask which ones count as sales, so cancelled orders stay out of your figures.",
-            also_called=("status", "financial status", "payment status", "order state"),
+            also_called=(
+                *("status", "financial status", "payment status", "order state"),
+                *("invoice status", "sale status", "transaction status"),
+            ),
         ),
         Field(
             "cancelled_on",
@@ -232,16 +301,25 @@ _LINES = Dataset(
                 "client id",
                 "client code",
                 "account id",
+                "customer reference",
+                "customer reference id",
+                "buyer id",
+                "party code",
             ),
             or_else=("customer",),
+            # Two people can share a name, and then they would count as one.
+            unsure=(
+                *("customer name", "client name", "client", "buyer name", "buyer"),
+                *("party name", "party", "customer email"),
+            ),
         ),
         Field(
             "unit_cost",
             "Unit cost",
             "money",
             help="What the goods cost you. Unlocks profit.",
-            also_called=("cost price", "unit cost price", "purchase price"),
-            or_else=("cost", "cogs"),
+            also_called=("cost price", "unit cost price", "purchase price", "cost per unit"),
+            or_else=("cost", "cogs", "cost of goods sold"),
         ),
         Field(
             "discount",
@@ -262,7 +340,7 @@ _LINES = Dataset(
             "Channel",
             "text",
             also_called=("sales channel", "order source", "marketplace"),
-            or_else=("source", "store", "platform"),
+            or_else=("source", "store", "platform", "store name", "outlet", "branch"),
             one_value=True,
         ),
         Field(
@@ -271,6 +349,42 @@ _LINES = Dataset(
             "text",
             also_called=("campaign name", "promo", "promotion"),
             one_value=True,
+        ),
+        Field(
+            "salesperson",
+            "Salesperson",
+            "text",
+            help="Who made the sale.",
+            also_called=(
+                *("sales person", "sales rep", "sales representative", "sales executive"),
+                *("sales agent", "sales associate", "sold by", "seller", "rep"),
+                *("representative", "cashier", "waiter", "served by", "account manager"),
+            ),
+            or_else=("employee", "employee name", "staff", "agent"),
+            one_value=True,
+            since=2,
+        ),
+        Field(
+            "payment_method",
+            "Payment method",
+            "text",
+            also_called=(
+                *("payment", "payment mode", "payment type", "payment option"),
+                *("payment method title", "mode of payment", "paid by", "tender", "tender type"),
+            ),
+            or_else=("method",),
+            one_value=True,
+            since=2,
+        ),
+        Field(
+            "customer_type",
+            "Customer type",
+            "text",
+            help="Such as new and returning, or retail and wholesale.",
+            also_called=_KINDS_OF_CUSTOMER,
+            or_else=("segment", "membership"),
+            one_value=True,
+            since=2,
         ),
     ),
 )
@@ -316,7 +430,7 @@ CUSTOMERS = Dataset(
             "segment",
             "Segment",
             "text",
-            also_called=("customer type", "customer group", "customer segment"),
+            also_called=_KINDS_OF_CUSTOMER,
             or_else=("type", "tier", "group"),
             one_value=True,
         ),
@@ -359,8 +473,12 @@ PRODUCTS = Dataset(
             "category",
             "Category",
             "text",
-            also_called=("product category", "department"),
-            or_else=("type", "product type", "group"),
+            also_called=(
+                *("product category", "item category", "categories", "category name"),
+                "department",
+            ),
+            or_else=("product type", "type", "group"),
+            any_will_do=True,
             one_value=True,
         ),
         Field(
@@ -426,7 +544,7 @@ SUBSCRIPTIONS = Dataset(
             "plan",
             "Plan",
             "text",
-            also_called=("plan name", "subscription plan"),
+            also_called=("plan name", "subscription plan", "plan tier", "plan type"),
             or_else=("product", "tier"),
             one_value=True,
         ),
@@ -435,7 +553,7 @@ SUBSCRIPTIONS = Dataset(
             "Price",
             "money",
             help="Per billing period.",
-            also_called=("mrr", "monthly price", "plan price", "fee"),
+            also_called=("mrr", "mrr amount", "monthly price", "plan price", "monthly fee", "fee"),
             or_else=("amount",),
         ),
         Field(
@@ -476,7 +594,13 @@ MARKETING = Dataset(
         Field("campaign", "Campaign", "text", also_called=("campaign name",), one_value=True),
         Field("impressions", "Impressions", "count", also_called=("views",)),
         Field("clicks", "Clicks", "count", also_called=("link clicks",)),
-        Field("conversions", "Conversions", "count", or_else=("purchases", "orders", "results")),
+        Field(
+            "conversions",
+            "Conversions",
+            "count",
+            also_called=("conversion",),
+            or_else=("purchases", "orders", "results"),
+        ),
         Field(
             "attributed_revenue",
             "Attributed revenue",
@@ -507,8 +631,9 @@ REVIEWS = Dataset(
             "Product ID",
             "ref",
             True,
-            also_called=("sku", "product code", "item id", "item code"),
+            also_called=("sku", "product code", "item id", "item code", "asin"),
             or_else=("product", "item", "product name"),
+            one_value=True,
         ),
         Field(
             "body",
@@ -519,20 +644,27 @@ REVIEWS = Dataset(
             or_else=("text", "comment", "feedback", "content"),
         ),
         Field(
-            "rating", "Rating", "rating", also_called=("stars", "star rating"), or_else=("score",)
+            "rating",
+            "Rating",
+            "rating",
+            also_called=("stars", "star rating", "review rating", "overall rating"),
+            or_else=("score", "overall"),
         ),
         Field(
             "review_date",
             "Date",
             "date",
-            also_called=("review date", "posted on"),
+            also_called=("review date", "review time", "posted on"),
             or_else=("created at",),
         ),
     ),
 )
 
 # What only the line of an order has.
-OF_A_LINE = ("line_number", "product", "quantity", "unit_price", "unit_cost")
+OF_A_LINE = (
+    *("line_number", "product", "product_name", "category"),
+    *("quantity", "unit_price", "unit_cost"),
+)
 _ORDER_AMOUNT = Field(
     "amount",
     "Order amount",
@@ -544,7 +676,8 @@ _ORDER_AMOUNT = Field(
         *("net amount", "net sales", "net total", "subtotal", "sub total"),
         *("taxable value", "taxable amount", "grand total", "gross total", "gross amount"),
         *("gross sales", "total", "total amount", "total price", "total sales", "sales"),
-        *("sales amount", "amount paid", "price paid", "revenue"),
+        *("sales amount", "amount paid", "price paid", "revenue", "total revenue"),
+        *("value", "sales value", "purchase amount"),
     ),
 )
 
@@ -570,9 +703,9 @@ SALES = replace(
     _LINES,
     by_sale=replace(
         _LINES,
-        one_of=tuple(group for group in _LINES.one_of if "product" not in group),
+        one_of=(("product", "category"), *_LINES.one_of[1:]),
         fields=tuple(
-            replace(_of_a_sale(item), required=item.required or item.key == "product")
+            _of_a_sale(item)
             for item in _LINES.fields
             if item.key not in ("order_id", "line_number")
         ),
@@ -584,6 +717,9 @@ SALES = replace(
     ),
 )
 
+# A file that was imported with an older list may have columns that can be used now.
+FIELDS_OF = 2
+
 DATASETS: dict[str, Dataset] = {
     item.key: item for item in (SALES, CUSTOMERS, PRODUCTS, SUBSCRIPTIONS, MARKETING, REVIEWS)
 }
@@ -591,7 +727,7 @@ DATASETS: dict[str, Dataset] = {
 
 # --- Suggestions --------------------------------------------------------------
 
-_TOTALS = ("total", "total amount", "total price")
+_TOTALS = ("total", "total amount", "total price", "total revenue")
 _BESIDE_A_TOTAL = {
     *("shipping", "delivery", "freight", "tax", "taxes", "gst", "cgst", "sgst", "igst", "vat"),
     *("subtotal", "lineitem"),
@@ -607,7 +743,8 @@ def total_of_an_order(header: str, headers: list[str], *, by_order: bool = False
             return False
     elif not any(same_name(header, name) for name in _TOTALS):
         return False
-    return not _BESIDE_A_TOTAL.isdisjoint(word for name in headers for word in words(name))
+    beside = (word for name in headers for word in (*words(name), "".join(words(name))))
+    return not _BESIDE_A_TOTAL.isdisjoint(beside)
 
 
 @dataclass(frozen=True)
@@ -632,19 +769,31 @@ _SHOPIFY = {
     "cancelled_on": "Cancelled at",
     "currency": "Currency",
 }
+# These only if the file still has them.
+_ALSO_SHOPIFY = {
+    "payment_method": "Payment Method",
+    "channel": "Source",
+    "salesperson": "Employee",
+}
 
 Cells = Sequence[Sequence[Any]]
+
+
+def _shopify(headers: list[str], rows: Cells) -> dict[str, str]:
+    more = {key: name for key, name in _ALSO_SHOPIFY.items() if name in headers}
+    mapping = _SHOPIFY | more
+    place = headers.index("Lineitem sku")
+    if "Lineitem name" in headers:
+        named = "product_name" if all(cells[place] for cells in rows) else "product"
+        mapping[named] = "Lineitem name"  # many shops use no SKUs
+    return mapping
 
 
 def suggest(dataset: Dataset, headers: list[str], rows: Cells = ()) -> Suggestion:
     """Matches names, and then looks whether the first rows can hold such values.
     Each column is used once."""
     if dataset is SALES and set(_SHOPIFY.values()) <= set(headers):
-        mapping = dict(_SHOPIFY)
-        place = headers.index("Lineitem sku")
-        if not all(cells[place] for cells in rows) and "Lineitem name" in headers:
-            mapping["product"] = "Lineitem name"  # many shops use no SKUs
-        return Suggestion(mapping, {}, known=True)
+        return Suggestion(_shopify(headers, rows), {}, known=True)
 
     def cells_of(header: str) -> list[Any]:
         place = headers.index(header)
@@ -652,6 +801,17 @@ def suggest(dataset: Dataset, headers: list[str], rows: Cells = ()) -> Suggestio
 
     mapping: dict[str, str] = {}
     unclear: dict[str, list[str]] = {}
+
+    def free(names: Sequence[str], kind: Kind) -> list[str]:
+        """The columns with one of these names that nothing else uses, the first name first."""
+        return [
+            header
+            for name in names
+            for header in headers
+            if header not in mapping.values() and same_name(header, name)
+            if fits(kind, cells_of(header))
+        ]
+
     for names_of in (
         lambda item: (item.label, item.key),
         lambda item: item.also_called,
@@ -660,37 +820,23 @@ def suggest(dataset: Dataset, headers: list[str], rows: Cells = ()) -> Suggestio
         for item in dataset.fields:
             if item.key in mapping or item.key in unclear:
                 continue
-            found = [
-                header
-                for header in headers
-                if header not in mapping.values()
-                and any(same_name(header, name) for name in names_of(item))
-                and not (item.key == "amount" and total_of_an_order(header, headers))
-                and fits(item.kind, cells_of(header))
-            ]
-            if len(found) == 1:
+            found = list(dict.fromkeys(free(names_of(item), item.kind)))
+            if item.key == "amount":
+                found = [name for name in found if not total_of_an_order(name, headers)]
+            if len(found) == 1 or (found and item.any_will_do):
                 mapping[item.key] = found[0]
             elif found:
-                unclear[item.key] = found
-    if dataset is SALES and "unit_price" in mapping and "amount" in mapping:
-        # Next to a price, a total can be for the line or with tax and shipping.
-        columns = [mapping.get(key) for key in ("quantity", "unit_price", "amount")]
-        if any(same_name(mapping["amount"], name) for name in _TOTALS) and not (
-            columns[0] and multiply(list(zip(*map(cells_of, columns), strict=True)))
-        ):
-            unclear["amount"] = [mapping.pop("amount")]
+                unclear[item.key] = sorted(found, key=headers.index)
+    if dataset is SALES:
+        _name_products(mapping, unclear)
+        _settle_sums(mapping, unclear, headers, cells_of)
     if dataset is SALES.by_order:
         # Several sums of one order, or one that can include tax: a person has to say.
         mapping.pop("amount", None)
         unclear.pop("amount", None)
         item = dataset.field("amount")
-        found = [
-            header
-            for header in headers
-            if header not in mapping.values()
-            and any(same_name(header, name) for name in (item.label, item.key, *item.also_called))
-            and fits(item.kind, cells_of(header))
-        ]
+        found = free((item.label, item.key, *item.also_called), item.kind)
+        found = sorted(set(found), key=headers.index)
         if len(found) == 1 and not total_of_an_order(found[0], headers, by_order=True):
             mapping["amount"] = found[0]
         elif found:
@@ -698,19 +844,141 @@ def suggest(dataset: Dataset, headers: list[str], rows: Cells = ()) -> Suggestio
     for item in dataset.fields:
         if item.key in mapping or item.key in unclear:
             continue
-        found = [
+        if found := free(item.unsure, "text"):
+            unclear[item.key] = sorted(set(found), key=headers.index)
+    return Suggestion(mapping, unclear)
+
+
+def _name_products(mapping: dict[str, str], unclear: dict[str, list[str]]) -> None:
+    """Without a code for it, the name of a product is what tells it from others. A
+    column called Description is one only in a file that counts things: in a bank
+    statement it is not."""
+    if "product" in mapping or "product" in unclear:
+        return
+    name = SALES.field("product_name")
+    sure = {name.label, *name.also_called}
+    given = mapping.pop("product_name", None)
+    if given and ("quantity" in mapping or any(same_name(given, other) for other in sure)):
+        mapping["product"] = given
+
+
+def _settle_sums(
+    mapping: dict[str, str],
+    unclear: dict[str, list[str]],
+    headers: list[str],
+    cells_of: Callable[[str], list[Any]],
+) -> None:
+    """Quantity times price says more about a column than its name. It shows which
+    amount is that of the row, and that a "unit cost" is what the customer paid."""
+    amount, price = SALES.field("amount"), SALES.field("unit_price")
+    quantity = mapping.get("quantity")
+
+    def rows_of(*columns: str) -> list[tuple[Any, ...]]:
+        return list(zip(*map(cells_of, columns), strict=True))
+
+    def called(names: Sequence[str]) -> list[str]:
+        others = {column for key, column in mapping.items() if key not in ("amount", "unit_price")}
+        return [
             header
             for header in headers
-            if header not in mapping.values()
-            and any(same_name(header, name) for name in item.unsure)
+            if header not in others
+            and any(same_name(header, name) for name in names)
+            and fits("money", cells_of(header))
         ]
-        if found:
-            unclear[item.key] = found
-    return Suggestion(mapping, unclear)
+
+    amounts = [
+        header
+        for header in called((amount.label, amount.key, *amount.also_called, *amount.or_else))
+        if not total_of_an_order(header, headers)
+    ]
+    # With one unit in every row, the price of one and that of all are the same.
+    proof = quantity is not None and several_units(cells_of(quantity))
+    if proof:
+        amounts += [name for name in called(amount.unsure) if name not in amounts]
+        candidates = [mapping.get("unit_price")] if "unit_price" in mapping else []
+        if not candidates:
+            candidates = [*called(price.unsure), mapping.get("unit_cost")]
+        for one in filter(None, candidates):
+            if any(multiply(rows_of(quantity, one, all_)) for all_ in amounts if all_ != one):
+                mapping["unit_price"] = one
+                unclear.pop("unit_price", None)
+                if mapping.get("unit_cost") == one:
+                    del mapping["unit_cost"]
+                break
+
+    one, now = mapping.get("unit_price"), mapping.get("amount")
+    right: list[str] = []
+    before: list[str] = []
+    if quantity and one:
+        amounts = [name for name in amounts if name != one]
+        off = mapping.get("discount")
+        if off and any(_is_something(cell) for cell in cells_of(off)):
+            right = [name for name in amounts if _less_discount(rows_of(quantity, one, off, name))]
+        before = [name for name in amounts if multiply(rows_of(quantity, one, name))]
+        right = right or before
+        cost = mapping.get("unit_cost")
+        if proof and cost and multiply(rows_of(quantity, one, cost)):
+            del mapping["unit_cost"]  # it is the amount before tax, and no cost
+    if right and (now is None or now in right or not _after_discounts(now)):
+        net = [name for name in right if _after_discounts(name)]
+        best = now if now in right and (_after_discounts(now) or not net) else (net or right)[0]
+        if now is None or now in right or now in before:
+            mapping["amount"] = best
+            unclear.pop("amount", None)
+        else:
+            del mapping["amount"]
+            unclear["amount"] = sorted({now, *right}, key=headers.index)
+        return
+    if now is None:
+        return
+    # Next to a price, a total can be for the line or with tax and shipping.
+    if one and any(same_name(now, name) for name in _TOTALS):
+        unclear["amount"] = [mapping.pop("amount")]
+    elif not _after_discounts(now):
+        net = [name for name in amounts if name != now and "net" in words(name)]
+        if net:
+            del mapping["amount"]
+            unclear["amount"] = sorted({now, *net}, key=headers.index)
+
+
+def _after_discounts(header: str) -> bool:
+    """Whether the heading itself says that this is what was paid for the row."""
+    return "net" in words(header) or any(
+        same_name(header, name) for name in ("line amount", "line total", "price paid")
+    )
+
+
+def _is_something(cell: Any) -> bool:
+    return cell is not None and bool(str(cell).strip(" 0.,-%"))
+
+
+def _less_discount(rows: list[tuple[Any, ...]]) -> bool:
+    """Whether the last column is quantity times price less the discount, which can
+    be given as an amount or as a share."""
+    filled = [(*cells[:2], cells[2] if _is_something(cells[2]) else 0, cells[3]) for cells in rows]
+    return agree(filled, lambda many, one, off: many * one - off) or agree(
+        filled, lambda many, one, off: many * one * (1 - off)
+    )
 
 
 def suggest_mapping(dataset: Dataset, headers: list[str]) -> dict[str, str]:
     return suggest(dataset, headers).mapping
+
+
+def new_fields(
+    dataset: Dataset, headers: list[str], rows: Cells, mapping: dict[str, str], fields_of: int
+) -> dict[str, str]:
+    """Columns of an earlier import that the app had no use for then. What a person
+    left out on purpose is not among them."""
+    found = suggest(dataset, headers, rows).mapping
+    return {
+        item.key: found[item.key]
+        for item in dataset.fields
+        if item.since > fields_of
+        and item.key in found
+        and item.key not in mapping
+        and found[item.key] not in mapping.values()
+    }
 
 
 def mapping_problems(
@@ -727,12 +995,18 @@ def mapping_problems(
     dataset = dataset.read_as(row_is)
     known = {item.key for item in dataset.fields}
     typed = {item.key for item in dataset.fields if item.one_value}
-    for key in fixed:
+    for key, value in fixed.items():
         if key not in typed:
-            problems.append("Only text such as a channel can be one value for the whole file.")
-        elif key in mapping:
-            label = dataset.field(key).label
+            label = labels_of_all.get(key, key)
+            problems.append(f"{label} cannot be one value for the whole file.")
+            continue
+        label = dataset.field(key).label
+        if key in mapping:
             problems.append(f"{label} has a column and a value for the whole file. Choose one.")
+        try:
+            typed_value(dataset.field(key).kind, value)
+        except CellError as problem:
+            problems.append(f"{label}: {problem}.")
     for key, header in mapping.items():
         if key not in known and key in labels_of_all:
             kind = "without order numbers" if row_is == "sale" else "with one row for each order"

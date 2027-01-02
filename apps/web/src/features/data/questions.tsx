@@ -120,7 +120,11 @@ const SAID: { [key in keyof Answers]?: Record<string, string> } = {
     share: 'Discounts are shares, so 0.2 is 20%.',
     percent: 'Discounts are percentages.',
   },
-  cost_is: { unit: 'Costs are for one unit.', line: 'Costs are for the whole line.' },
+  cost_is: {
+    unit: 'Costs are for one unit.',
+    line: 'Costs are for the whole line.',
+    none: 'Costs are left out.',
+  },
 }
 
 /** Answers in words, for when they came from an earlier import. */

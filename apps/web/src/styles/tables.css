@@ -86,6 +86,10 @@ table a:hover,
   cursor: pointer;
 }
 
+.row-chosen > * {
+  background-color: var(--marker);
+}
+
 /* Names of products, and segments with their rule, which are long. */
 .long-name {
   min-width: 8.5rem;

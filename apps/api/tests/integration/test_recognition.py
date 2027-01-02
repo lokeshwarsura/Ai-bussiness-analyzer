@@ -111,7 +111,7 @@ def _sources(value) -> list[dict]:
 @pytest.mark.parametrize(
     ("fixed", "message"),
     [
-        ({"spend": "5"}, "Only text such as a channel"),
+        ({"spend": "5"}, "Spend cannot be one value for the whole file"),
         ({"campaign": "Spring"}, "Campaign has a column and a value"),
         ({"channel": "x" * 201}, "200 characters"),
         ({"channel": "  "}, "at least 1 character"),

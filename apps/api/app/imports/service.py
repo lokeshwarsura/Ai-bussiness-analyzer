@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 
 from app.core.models import Organisation, Upload, UploadFile
+from app.imports.datasets import DATASETS, FIELDS_OF, new_fields
 from app.imports.reader import open_book
 from app.imports.recognise import Look, look
 
@@ -31,6 +32,7 @@ def _show(upload: Upload, found: Look, currency: str) -> None:
             for guess in found.guesses
         ],
         "unclear": found.unclear,
+        "fields_of": FIELDS_OF,
     }
     upload.date_format = upload.decimal_mark = upload.tax = None
     upload.answers, upload.fixed_values, upload.questions = {}, {}, []
@@ -70,14 +72,44 @@ def _start_from(upload: Upload, earlier: Upload) -> None:
         *("answers", "tax", "fixed_values"),
     ):
         setattr(upload, name, getattr(earlier, name))
+    more = fields_since(upload, earlier)
+    upload.mapping = earlier.mapping | more
     upload.recognised = upload.recognised | {
         "unclear": {},
         "started_from": {
             "id": str(earlier.id),
             "filename": earlier.filename,
             "committed_at": earlier.committed_at.isoformat(),
+            "new_fields": [DATASETS[upload.dataset].field(key).label for key in more],
         },
     }
+
+
+def fields_since(upload: Upload, earlier: Upload) -> dict[str, str]:
+    """What the columns of an earlier import can give now and could not give then."""
+    fields_of = earlier.recognised.get("fields_of", 1)
+    if fields_of >= FIELDS_OF:
+        return {}
+    used = earlier.mapping | dict.fromkeys(earlier.fixed_values, "")
+    return new_fields(DATASETS[earlier.dataset], upload.columns, upload.sample, used, fields_of)
+
+
+def now_readable(session: Session, upload: Upload) -> dict[str, str]:
+    """The same for an import that counts, unless a later one has these columns too."""
+    if upload.status != "committed":
+        return {}
+    found = fields_since(upload, upload)
+    if not found or session.scalar(
+        select(func.count()).where(
+            Upload.organisation_id == upload.organisation_id,
+            Upload.status == "committed",
+            Upload.dataset == upload.dataset,
+            Upload.version > upload.version,
+            Upload.columns == cast(upload.columns, JSONB),
+        )
+    ):
+        return {}
+    return found
 
 
 def create_upload(

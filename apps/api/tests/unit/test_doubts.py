@@ -250,6 +250,31 @@ def test_no_question_about_a_cost_when_every_line_has_one_unit():
     assert (found["unit_cost"], found["total_cost"]) == (20, None)
 
 
+def test_most_sales_at_a_small_loss_are_possible():
+    """Two of three lose money, and the goods cost 250 for 200 that was paid."""
+    rows = ["1,2026-05-13,A,1,60,80", "2,2026-05-13,A,1,60,80", "3,2026-05-13,A,1,80,90"]
+    assert run(f"{BASE},Amount,Unit cost", *rows).questions == []
+
+
+def test_a_cost_that_cannot_be_true_is_asked_about():
+    rows = ["1,2026-05-13,A,1,60,80", "2,2026-05-13,A,3,60,150", "3,2026-05-13,A,1,80,70"]
+    header = f"{BASE},Amount,Unit cost"
+    [question] = run(header, *rows).questions
+    assert question["prompt"] == (
+        "In 2 of 3 rows, the goods would have cost more than they were sold for. Order 2 has 3 "
+        "units for 60, and Unit cost says 150. What is that?"
+    )
+    assert labels(run(header, *rows)) == [
+        "The cost of one unit, so 450 for the 3. These were sold at a loss",
+        "The cost of all 3 together",
+        "I am not sure. Leave the costs out, so that no profit is shown",
+    ]
+    assert line(run(header, *rows, cost_is="unit"), 1)["unit_cost"] == 150
+    assert line(run(header, *rows, cost_is="line"), 1)["total_cost"] == 150
+    left_out = line(run(header, *rows, cost_is="none"), 1)
+    assert (left_out["unit_cost"], left_out["total_cost"]) == (None, None)
+
+
 def test_the_cost_of_returned_lines():
     rows = ["1,2026-05-13,A,-3,-90,60", "2,2026-05-13,A,-3,-90,-60", "3,2026-05-13,A,3,90,60"]
     checked = run(f"{BASE},Amount,COGS", *rows, cost_is="line")
@@ -458,7 +483,7 @@ def test_the_discount_explains_a_small_amount():
 
 def test_costs_above_the_amounts_are_named():
     rows = ("A1,2026-02-03,TEA,12,4300.25,3700.46", "A2,2026-02-03,TEA,2,200,150")
-    assert misfits("Amount,Unit cost", *rows, "A3,2026-02-03,TEA,1,200,150") == [
+    assert misfits("Amount,Unit cost", *rows, "A3,2026-02-03,TEA,1,200,150", cost_is="unit") == [
         "In 2 of 3 rows, the goods cost more than they were sold for, so profit will be too low if "
         "Unit cost is not the cost of one unit. In row 2, 12 times 3,700.46 is 44,405.52, and the "
         "sale was 4,300.25. If you are not sure, leave Unit cost empty."

@@ -58,6 +58,19 @@ export const metrics = {
       placeholderData: keepPreviousData,
     }),
 
+  splits: (company: string, query: MetricQuery) =>
+    queryOptions({
+      queryKey: key(company, 'splits', query),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/metrics/splits', {
+            params: { path: { organisation_id: company }, query },
+            signal,
+          }),
+        ),
+      placeholderData: keepPreviousData,
+    }),
+
   filters: (company: string) =>
     queryOptions({
       queryKey: key(company, 'filters'),

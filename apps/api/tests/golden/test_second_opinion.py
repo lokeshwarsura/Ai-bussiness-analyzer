@@ -312,6 +312,34 @@ def test_the_forecast(demo):
     assert (len(expected), sum(expected)) == (ahead, Decimal(found["total"]["expected"]))
 
 
+def test_where_the_revenue_came_from(demo):
+    asha, company, files = demo
+    category = {row["Product ID"]: row["Category"] for row in files["products"]}
+    column = {
+        "category": lambda row: category[row["Product ID"]],
+        "region": lambda row: row["Region"],
+        "channel": lambda row: row["Channel"],
+        "salesperson": lambda row: row["Salesperson"],
+        "payment_method": lambda row: row["Payment method"],
+        "customer_type": lambda row: row["Customer type"],
+        "campaign": lambda row: row["Campaign"],
+    }
+    found = asha.get(f"/organisations/{company}/metrics/splits", **ALL, limit=25)
+    assert found["not_recorded"] == []
+    assert {split["dimension"] for split in found["splits"]} == set(column)
+    for split in found["splits"]:
+        revenue, orders = defaultdict(Decimal), defaultdict(set)
+        for row in files["sales"]:
+            name = column[split["dimension"]](row) or None
+            revenue[name] += Decimal(row["Line amount"])
+            orders[name].add(row["Order ID"])
+        assert len(revenue) >= 2, split["dimension"]
+        assert {
+            row["key"]: (Decimal(row["revenue"]), row["orders"]) for row in split["groups"]
+        } == {name: (revenue[name], len(orders[name])) for name in revenue}
+        assert Decimal(split["total"]) == sum(revenue.values())
+
+
 def test_the_marketing_of_every_channel(demo):
     asha, company, files = demo
     channels = defaultdict(lambda: [Fraction(0), 0, Fraction(0)])

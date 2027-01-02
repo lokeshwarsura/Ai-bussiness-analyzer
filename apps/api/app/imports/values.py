@@ -3,9 +3,10 @@
 This only takes a suggestion away. It never chooses between two columns.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from datetime import date
 from decimal import Decimal
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.imports import parsing
@@ -66,17 +67,45 @@ def is_total(cells: Iterable[Cell]) -> bool:
     )
 
 
-def multiply(rows: Sequence[tuple[Cell, Cell, Cell]]) -> bool:
-    """Whether the third cell is the first times the second, in nearly every row."""
+def agree(rows: Sequence[tuple[Cell, ...]], expected: Callable[..., Decimal]) -> bool:
+    """Whether the last cell is what `expected` makes of the others, in nearly every
+    row. The first cell is a quantity."""
     known = good = 0
     for cells in rows:
         try:
-            quantity, price, total = (_number(cell) for cell in cells)
+            *given, total = (_number(cell) for cell in cells)
         except CellError:
             continue
-        if None in (quantity, price, total):
+        if None in (*given, total):
             continue
         known += 1
         # A price rounded to cents is off by at most half a cent for each unit.
-        good += abs(quantity * price - total) <= Decimal("0.01") * max(1, abs(quantity))
+        good += abs(expected(*given) - total) <= Decimal("0.01") * max(1, abs(given[0]))
     return known > 0 and good >= NEARLY_ALL * known
+
+
+def multiply(rows: Sequence[tuple[Cell, Cell, Cell]]) -> bool:
+    """Whether the third cell is the first times the second, in nearly every row."""
+    return agree(rows, lambda quantity, price: quantity * price)
+
+
+def several_units(cells: Iterable[Cell]) -> bool:
+    """Whether some row has more than one unit."""
+    for cell in cells:
+        try:
+            value = _number(cell)
+        except CellError:
+            continue
+        if value is not None and abs(value) not in (0, 1):
+            return True
+    return False
+
+
+def typed_value(kind: str, text: str) -> Any:
+    """What a person typed for every row of a file."""
+    if kind != "quantity":
+        return text
+    value = _number(text)
+    if value is None or value <= 0:
+        raise CellError("Type a number above zero")
+    return value

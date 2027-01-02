@@ -3,6 +3,7 @@ import { useCompany } from '../../app/company'
 import { Quantity, Reason, Share, WithoutProducts } from '../../components/analysis'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
+import { useArrival } from '../../lib/arrival'
 import { count, money, percent } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import { DIMENSIONS, FILTER_LABELS } from '../../lib/scope'
@@ -18,10 +19,12 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
     metrics.breakdown(company.id, by, { ...scope.query, limit: SIZE, offset: (page - 1) * SIZE }),
   )
   const { data } = breakdown
+  useArrival('breakdown')
 
   return (
     <Panel
-      title={`Revenue by ${by}`}
+      title={`Revenue by ${FILTER_LABELS[by].toLowerCase()}`}
+      anchor="breakdown"
       aside={
         <label className="inline-field">
           Group by
@@ -110,7 +113,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
       )}
       {data && (
         <Pager
-          label={`Pages of revenue by ${by}`}
+          label={`Pages of revenue by ${FILTER_LABELS[by].toLowerCase()}`}
           page={page}
           size={SIZE}
           total={data.reason ? 0 : data.total}

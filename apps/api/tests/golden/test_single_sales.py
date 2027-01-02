@@ -56,6 +56,7 @@ def test_each_row_counts_as_one_order(asha, shop):
         "unit_cost": "Unit_Cost",
         "region": "Region",
         "channel": "Sales_Channel",
+        "salesperson": "Sales_Rep",
     }
     checked = asha.check(shop, upload, **SINGLE)
     assert checked["rejected_count"] == 0
@@ -146,9 +147,11 @@ def test_a_single_sale_has_no_order_number(asha, shop):
     assert "Order ID" in refused and "without order numbers" in refused
 
 
-def test_the_product_is_needed():
-    fields = {field.key: field.required for field in SALES.read_as("sale").fields}
-    assert fields["product"] and fields["quantity"] and fields["order_date"]
+def test_what_was_sold_is_needed():
+    single = SALES.read_as("sale")
+    fields = {field.key: field.required for field in single.fields}
+    assert fields["quantity"] and fields["order_date"]
+    assert ("product", "category") in single.one_of
     assert not {"order_id", "line_number"} & fields.keys()
 
 

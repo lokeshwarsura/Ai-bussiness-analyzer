@@ -3,11 +3,11 @@ import { X } from 'lucide-react'
 import { useCompany } from '../../app/company'
 import { Button, Field } from '../../components/basics'
 import { metrics } from '../../lib/metrics'
-import { FILTER_LABELS, FILTERS } from '../../lib/scope'
+import { DIMENSIONS, FILTER_LABELS, filterName, FILTERS } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
 
-const LISTS = ['category', 'region', 'channel', 'campaign'] as const
-// Too many to list. They are chosen by following a link.
+// Products and customers are too many to list. They are chosen by following a link.
+const LISTS = DIMENSIONS.filter((name) => name !== 'product')
 const LINKED = ['product', 'customer'] as const
 
 export function Filters({ scope }: { scope: Scope }) {
@@ -38,7 +38,7 @@ export function Filters({ scope }: { scope: Scope }) {
                 <option value="all">All</option>
                 {values.map((value) => (
                   <option key={value} value={`=${value}`}>
-                    {value === '' ? 'Not recorded' : value}
+                    {filterName(value)}
                   </option>
                 ))}
               </select>
@@ -51,7 +51,7 @@ export function Filters({ scope }: { scope: Scope }) {
         if (chosen === undefined) return null
         return (
           <Button key={name} onClick={() => change({ [name]: null })}>
-            {FILTER_LABELS[name]}: {chosen === '' ? 'Not recorded' : chosen}
+            {FILTER_LABELS[name]}: {filterName(chosen)}
             <X size={16} aria-hidden="true" />
             <span className="visually-hidden">, remove this filter</span>
           </Button>

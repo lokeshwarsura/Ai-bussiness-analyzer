@@ -1,9 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
 import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
+import { useArrival } from '../../lib/arrival'
 import { count, longDay, money, orderName, plural } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import type { Scope } from '../../lib/scope'
@@ -20,20 +20,7 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
   const { data } = orders
   const everybody = !scope.query.customer
 
-  // "See the orders behind it" lands here. The panels above grow as they load,
-  // so wait for them before moving to this one.
-  const { hash, key } = useLocation()
-  const queries = useQueryClient()
-  const loading = useIsFetching({ queryKey: ['metrics', company.id] })
-  const arrival = useRef<string>(undefined)
-  useEffect(() => {
-    if (hash !== '#orders' || arrival.current === key) return
-    // On the first run `loading` is still 0: it was read before any request
-    // began. So ask again here; `loading` only says when to look.
-    if (queries.isFetching({ queryKey: ['metrics', company.id] }) > 0) return
-    arrival.current = key
-    document.getElementById('orders')?.scrollIntoView()
-  }, [hash, key, loading, queries, company.id])
+  useArrival('orders')
 
   return (
     <Panel

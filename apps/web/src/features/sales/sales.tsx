@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
-import { ErrorBox, Panel } from '../../components/basics'
+import { ErrorBox } from '../../components/basics'
 import { LoadingFigures, Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
 import { FigureStrip } from '../../components/working'
@@ -47,11 +47,9 @@ export function Sales() {
           <FigureStrip figures={summary.data.figures} />
         </div>
       </CompanyWorking>
-      <Panel title="Revenue over time">
-        <div className="panel-body">
-          <TrendPanel company={company.id} query={scope.query} />
-        </div>
-      </Panel>
+      <div className="panel">
+        <TrendPanel scope={scope} />
+      </div>
       <BreakdownPanel scope={scope} />
       <OrdersPanel scope={scope} />
     </Page>

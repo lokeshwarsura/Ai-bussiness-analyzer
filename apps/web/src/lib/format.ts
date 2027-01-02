@@ -135,6 +135,13 @@ export function moment(at: string) {
   })
 }
 
+const listing = new Intl.ListFormat('en-GB', { type: 'conjunction' })
+
+/** "Region, Channel and Product". */
+export function listed(names: string[]) {
+  return listing.format(names)
+}
+
 export function plural(number: number, one: string, many: string) {
   return `${count(number)} ${number === 1 ? one : many}`
 }

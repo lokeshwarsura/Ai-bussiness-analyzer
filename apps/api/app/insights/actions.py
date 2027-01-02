@@ -29,6 +29,11 @@ NOTHING = "Nothing matches in this period."
 NOTHING_AT_ALL = "Nothing matches in your data."
 """For what is worked out from all data, whatever period is chosen."""
 
+COSTS_DO_NOT_FIT = (
+    "Most of these sales cost more than they were sold for, which is a sign that the cost column "
+    "means something else. Read the file again and say what it means."
+)
+
 OF_ALL_SALES = "discount_rate_all"
 """The one figure that is not about what the suggestion is about."""
 
@@ -134,6 +139,9 @@ def _below_cost(chosen: Dates) -> tuple[Found, Found]:
     margin = sales.summary(db, organisation, period, chosen.data, SalesFilter())[-1]
     if margin.value is None:
         missing = Found([], margin.reason, margin.needs_upload)
+        return missing, missing
+    if sales.costs(db, organisation, period).do_not_fit:
+        missing = Found([], COSTS_DO_NOT_FIT)
         return missing, missing
     average = sales.discount_rate(db, organisation, period, SalesFilter()).model_copy(
         update={"key": OF_ALL_SALES, "label": "Discount on all sales"}

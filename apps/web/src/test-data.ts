@@ -353,6 +353,7 @@ export const upload: UploadDetail = {
   preview: [{ label: 'Revenue', value: '4450.50', unit: 'money', currency: 'INR' }],
   warnings: [],
   already_imported: false,
+  now_readable: [],
 }
 
 const order: Schemas['OrderOut'] = {
@@ -621,11 +622,30 @@ const replies = {
     region: ['North', null],
     channel: [],
     campaign: [],
+    salesperson: [],
+    payment_method: [],
+    customer_type: [],
+  }),
+  '/metrics/splits': (): Schemas['Splits'] => ({
+    currency: 'INR',
+    splits: [
+      {
+        dimension: 'region',
+        groups: [{ key: 'North', revenue: '4450.5', orders: 4, share: '1' }],
+        others: null,
+        without_products: null,
+        total: '4450.5',
+      },
+    ],
+    not_recorded: [],
   }),
   '/metrics/orders': (): Schemas['Orders'] => ({ currency: 'INR', total: 1, orders: [order] }),
   '/metrics/order': (): Schemas['OrderDetail'] => ({
     ...order,
     campaign: null,
+    salesperson: [],
+    payment_method: [],
+    customer_type: [],
     currency: 'INR',
     cancelled_on: null,
     whole: false,
@@ -634,6 +654,7 @@ const replies = {
         line_number: null,
         product: 'TEA',
         product_name: 'Assam tea',
+        category: null,
         quantity: '2',
         amount: '1250.5',
         status: null,
@@ -756,16 +777,19 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json' },
   })
 
+export type Changed = Partial<Record<Path, (asked: URLSearchParams) => Response | Promise<Response>>>
+
 /** A stand-in for fetch that answers as the API would for one company. */
-export function apiFor(company: Company, changed: Partial<Record<Path, () => Response | Promise<Response>>> = {}) {
+export function apiFor(company: Company, changed: Changed = {}) {
   return (request: Request) => {
     // A download asks with an address, everything else with a request.
     const address = typeof request === 'string' ? request : request.url
-    const path = new URL(address, 'http://localhost').pathname
+    const { pathname, searchParams } = new URL(address, 'http://localhost')
+    const path = pathname
       .replace('/api/v1', '')
       .replace(`/organisations/${company.id}`, '') as Path
     const other = changed[path]
-    if (other) return Promise.resolve(other())
+    if (other) return Promise.resolve(other(searchParams))
     if (path.startsWith('/reports/')) return Promise.resolve(new Response(null, { status: 204 }))
     const reply = replies[path as keyof typeof replies]
     // A path no test knows about must fail loudly, not look like an empty screen.

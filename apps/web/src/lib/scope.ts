@@ -12,7 +12,10 @@ export const PRESETS = {
 
 export type Preset = keyof typeof PRESETS
 
-export const DIMENSIONS = ['product', 'category', 'region', 'channel', 'campaign'] as const
+export const DIMENSIONS = [
+  ...(['product', 'category', 'region', 'channel', 'salesperson'] as const),
+  ...(['payment_method', 'customer_type', 'campaign'] as const),
+] as const
 export type Dimension = (typeof DIMENSIONS)[number]
 
 export const FILTERS = [...DIMENSIONS, 'customer'] as const
@@ -22,6 +25,9 @@ export const FILTER_LABELS: Record<FilterName, string> = {
   category: 'Category',
   region: 'Region',
   channel: 'Channel',
+  salesperson: 'Salesperson',
+  payment_method: 'Payment method',
+  customer_type: 'Customer type',
   campaign: 'Campaign',
   product: 'Product',
   customer: 'Customer',
@@ -66,6 +72,9 @@ export function keepPeriod(params: URLSearchParams, extra: Record<string, string
   const text = next.toString()
   return text ? `?${text}` : ''
 }
+
+/** What the address says is shown, in words. The API has an empty value for it. */
+export const filterName = (value: string | null) => value || 'Not recorded'
 
 type Days = { start: string; end: string }
 

@@ -50,6 +50,14 @@ export function OrderPage() {
     ['Region', data.region],
     ['Channel', data.channel],
     ['Campaign', data.campaign],
+    // Few files have these, so an order without them does not say so.
+    ...([
+      ['Salesperson', data.salesperson],
+      ['Payment method', data.payment_method],
+      ['Customer type', data.customer_type],
+    ] as const).flatMap(([label, values]) =>
+      values.length > 0 ? [[label, values.join(', ')] as const] : [],
+    ),
     ...(data.cancelled_on ? [['Cancelled on', longDay(data.cancelled_on)] as const] : []),
   ] as const
   const left = data.lines.filter((line) => !line.counts).length
@@ -110,8 +118,11 @@ export function OrderPage() {
                   {!data.whole && (
                     <>
                       <th scope="row">
-                        {line.product_name ?? line.product ?? 'Not recorded'}
+                        {line.product_name ?? line.product ?? line.category ?? 'Not recorded'}
                         {line.product_name && <span className="cell-note">{line.product}</span>}
+                        {line.category && (line.product_name ?? line.product) && (
+                          <span className="cell-note">{line.category}</span>
+                        )}
                       </th>
                       <td className="number">{line.quantity && count(line.quantity)}</td>
                       <td className="number">

@@ -16,6 +16,12 @@
   padding: 0.5rem var(--inset);
 }
 
+@media (max-width: 48rem) {
+  .panel-head {
+    padding-block: 0.75rem;
+  }
+}
+
 /* The words of a quiet button line up with the edge, not its invisible border. */
 .panel-head .button-quiet,
 .trend-foot .button-quiet {

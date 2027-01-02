@@ -339,6 +339,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/again": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read Again
+         * @description A new upload of the same file, which the app has kept. The first import counts
+         *     until this one is imported too.
+         */
+        post: operations["read_again"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/uploads/{upload_id}": {
         parameters: {
             query?: never;
@@ -502,6 +523,23 @@ export interface paths {
         };
         /** Read Breakdown */
         get: operations["read_breakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/metrics/splits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Splits */
+        get: operations["read_splits"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1019,7 +1057,7 @@ export interface components {
             /** Discount Is */
             discount_is?: ("amount" | "share" | "percent") | null;
             /** Cost Is */
-            cost_is?: ("unit" | "line") | null;
+            cost_is?: ("unit" | "line" | "none") | null;
         };
         /** Assistant */
         Assistant: {
@@ -1048,9 +1086,11 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "open_product" | "open_data" | "upload_products";
+            action: "open_product" | "open_data" | "open_upload" | "upload_products";
             /** Product */
             product?: string | null;
+            /** Upload */
+            upload?: string | null;
         };
         /** Body_upload_file */
         Body_upload_file: {
@@ -1070,7 +1110,7 @@ export interface components {
              * Dimension
              * @enum {string}
              */
-            dimension: "product" | "category" | "region" | "channel" | "campaign";
+            dimension: "product" | "category" | "region" | "channel" | "campaign" | "salesperson" | "payment_method" | "customer_type";
             /** Total */
             total: number;
             /** Groups */
@@ -1570,6 +1610,12 @@ export interface components {
             channel: (string | null)[];
             /** Campaign */
             campaign: (string | null)[];
+            /** Salesperson */
+            salesperson: (string | null)[];
+            /** Payment Method */
+            payment_method: (string | null)[];
+            /** Customer Type */
+            customer_type: (string | null)[];
         };
         /** Forecast */
         Forecast: {
@@ -1833,7 +1879,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "product" | "category" | "region" | "channel" | "campaign";
+            kind: "product" | "category" | "region" | "channel" | "campaign" | "salesperson" | "payment_method" | "customer_type";
             /** Name */
             name: string;
             /** Key */
@@ -1871,6 +1917,8 @@ export interface components {
             product: string | null;
             /** Product Name */
             product_name: string | null;
+            /** Category */
+            category: string | null;
             /** Quantity */
             quantity: string | null;
             /** Amount */
@@ -1934,6 +1982,13 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
+        /** NewColumn */
+        NewColumn: {
+            /** Field */
+            field: string;
+            /** Column */
+            column: string;
+        };
         /** OrderDetail */
         OrderDetail: {
             /** Order Id */
@@ -1951,6 +2006,12 @@ export interface components {
             channel: string | null;
             /** Campaign */
             campaign: string | null;
+            /** Salesperson */
+            salesperson: string[];
+            /** Payment Method */
+            payment_method: string[];
+            /** Customer Type */
+            customer_type: string[];
             /** Currency */
             currency: string;
             /** Cancelled On */
@@ -1996,6 +2057,18 @@ export interface components {
             total: number;
             /** Orders */
             orders: components["schemas"]["OrderOut"][];
+        };
+        /** OthersOut */
+        OthersOut: {
+            /** Groups */
+            groups: number;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+            /** Share */
+            share: string | null;
         };
         /** OverTime */
         OverTime: {
@@ -2070,6 +2143,20 @@ export interface components {
             text: string;
             /** Figure */
             figure?: number | null;
+        };
+        /** PartOut */
+        PartOut: {
+            /** Key */
+            key: string | null;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+            /** Orders */
+            orders: number;
+            /** Share */
+            share: string | null;
         };
         /** People */
         People: {
@@ -2582,6 +2669,32 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** SplitOut */
+        SplitOut: {
+            /**
+             * Dimension
+             * @enum {string}
+             */
+            dimension: "product" | "category" | "region" | "channel" | "campaign" | "salesperson" | "payment_method" | "customer_type";
+            /** Groups */
+            groups: components["schemas"]["PartOut"][];
+            others: components["schemas"]["OthersOut"] | null;
+            without_products: components["schemas"]["WholeOut"] | null;
+            /**
+             * Total
+             * Format: decimal
+             */
+            total: string;
+        };
+        /** Splits */
+        Splits: {
+            /** Currency */
+            currency: string;
+            /** Splits */
+            splits: components["schemas"]["SplitOut"][];
+            /** Not Recorded */
+            not_recorded: ("product" | "category" | "region" | "channel" | "campaign" | "salesperson" | "payment_method" | "customer_type")[];
+        };
         /** Started */
         Started: {
             /**
@@ -2607,6 +2720,11 @@ export interface components {
              * Format: date-time
              */
             committed_at: string;
+            /**
+             * New Fields
+             * @default []
+             */
+            new_fields: string[];
         };
         /** SubscriptionOut */
         SubscriptionOut: {
@@ -2747,6 +2865,8 @@ export interface components {
             warnings: string[];
             /** Already Imported */
             already_imported: boolean;
+            /** Now Readable */
+            now_readable: components["schemas"]["NewColumn"][];
         };
         /** UploadLimits */
         UploadLimits: {
@@ -2807,6 +2927,18 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WholeOut */
+        WholeOut: {
+            /** Orders */
+            orders: number;
+            /**
+             * Revenue
+             * Format: decimal
+             */
+            revenue: string;
+            /** Share */
+            share: string | null;
         };
     };
     responses: never;
@@ -3448,6 +3580,38 @@ export interface operations {
             };
         };
     };
+    read_again: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                upload_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_upload: {
         parameters: {
             query?: never;
@@ -3723,6 +3887,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;
@@ -3764,6 +3931,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;
@@ -3809,6 +3979,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;
@@ -3816,7 +3989,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                dimension: "product" | "category" | "region" | "channel" | "campaign";
+                dimension: "product" | "category" | "region" | "channel" | "campaign" | "salesperson" | "payment_method" | "customer_type";
                 organisation_id: string;
             };
             cookie?: never;
@@ -3843,6 +4016,51 @@ export interface operations {
             };
         };
     };
+    read_splits: {
+        parameters: {
+            query?: {
+                limit?: number;
+                product?: string | null;
+                category?: string | null;
+                region?: string | null;
+                channel?: string | null;
+                campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
+                customer?: string | null;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Splits"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_filters: {
         parameters: {
             query?: {
@@ -3851,6 +4069,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;
@@ -3895,6 +4116,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;
@@ -3969,6 +4193,9 @@ export interface operations {
                 region?: string | null;
                 channel?: string | null;
                 campaign?: string | null;
+                salesperson?: string | null;
+                payment_method?: string | null;
+                customer_type?: string | null;
                 customer?: string | null;
                 preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
                 start?: string | null;

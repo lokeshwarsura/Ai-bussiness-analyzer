@@ -3,7 +3,7 @@
 import itertools
 from dataclasses import dataclass, field, replace
 
-from app.imports.datasets import DATASETS, Cells, Dataset, Suggestion, suggest
+from app.imports.datasets import DATASETS, SALES, Cells, Dataset, Suggestion, suggest
 from app.imports.names import about_purchases, same_name, words
 from app.imports.reader import Book, FileProblem, Row, Table
 from app.imports.values import is_total
@@ -17,7 +17,7 @@ CLEARLY = 2
 _COMMON = (
     *("id", "name", "date", "type", "title", "description", "text", "comment", "content"),
     *("cost", "amount", "revenue", "orders", "results", "created at", "product", "feedback"),
-    *("views", "score", "tier", "end", "start", "cancelled"),
+    *("views", "score", "tier", "end", "start", "cancelled", "number"),
 )
 
 
@@ -49,9 +49,7 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
     suggestion = suggest(dataset, headers, rows)
     found = {*suggestion.mapping, *suggestion.unclear}
     lacking = [item for item in dataset.fields if item.required and item.key not in found]
-    missing = [item.label for item in lacking]
     groups = [group for group in dataset.one_of if found.isdisjoint(group)]
-    missing += [" or ".join(dataset.field(key).label for key in group) for group in groups]
     names = {
         key: [suggestion.mapping[key]] if key in suggestion.mapping else suggestion.unclear[key]
         for key in found
@@ -61,20 +59,33 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
         for key in dataset.telling
         for header in names.get(key, [])
     )
+    if dataset is DATASETS["reviews"]:
+        telling = telling or any("review" in words(header) for header in headers)
     needed = {item.key for item in dataset.fields if item.required}
     needed |= {key for group in dataset.one_of for key in group}
-    # A quantity can also be how many items the whole order has.
-    if dataset.by_order and found.isdisjoint(("line_number", "product")):
-        whole = _guess(dataset.by_order, headers, rows)
-        if not whole.missing:
-            return replace(whole, fits=whole.fits and _lists_orders(whole, headers))
-    single = dataset.by_sale if "order_id" not in found else None
-    if single and _lists_sales(single, names, headers):
-        groups, lacking, missing, telling = [], [], [], True
+    if dataset is SALES and not suggestion.known:
+        # A quantity can also be how many items the whole order has. A price of one
+        # unit cannot be that of an order.
+        if (lacking or groups) and found.isdisjoint(("line_number", "product", "unit_price")):
+            whole = _guess(dataset.by_order, headers, rows)
+            if not whole.missing:
+                return replace(whole, fits=whole.fits and _lists_orders(whole, headers))
+        sold = _speaks_of_selling(names, headers)
+        if "order_id" not in found and sold:
+            single = dataset.by_sale
+            left = [item for item in single.fields if item.required and item.key not in found]
+            open_groups = [group for group in single.one_of if found.isdisjoint(group)]
+            if not open_groups and all(item.one_value for item in left):
+                lacking, groups, telling = left, [], True
+        telling = telling or (sold and "order_id" in found)
+        # How many is only left to the person where a row clearly is a thing that was sold.
+        if any(item.key == "quantity" for item in lacking) and not _names_goods(names):
+            telling = False
     return Guess(
         dataset=dataset.key,
         suggestion=suggestion,
-        missing=missing,
+        missing=[item.label for item in lacking]
+        + [" or ".join(dataset.field(key).label for key in group) for group in groups],
         telling=telling,
         fits=telling and not groups and all(item.one_value for item in lacking),
         score=sum(2 if key in needed else 1 for key in found),
@@ -82,17 +93,21 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
 
 
 _SELLING = {"sale", "sales", "sold", "selling"}
+_WHO_BUYS_OR_SELLS = {"customer", "client", "buyer", "salesperson", "seller", "rep", "cashier"}
+_GOODS = {"product", "item", "sku", "article", "service", "stock", "asin"}
 
 
-def _lists_sales(single: Dataset, names: dict[str, list[str]], headers: list[str]) -> bool:
-    """A file without order numbers has everything that single sales need. Goods that
-    were bought or moved look the same, so a heading must speak of selling."""
-    return (
-        all(item.key in names for item in single.fields if item.required)
-        and not any(names.keys().isdisjoint(group) for group in single.one_of)
-        and any(_SELLING & set(words(header)) for found in names.values() for header in found)
-        and not any(about_purchases(header) for header in headers)
+def _speaks_of_selling(names: dict[str, list[str]], headers: list[str]) -> bool:
+    """Goods that were bought or moved have the same columns as goods that were sold,
+    so a heading must say that somebody sold them, or to whom."""
+    used = {word for found in names.values() for header in found for word in words(header)}
+    return not used.isdisjoint(_SELLING | _WHO_BUYS_OR_SELLS) and not any(
+        about_purchases(header) for header in headers
     )
+
+
+def _names_goods(names: dict[str, list[str]]) -> bool:
+    return any(not _GOODS.isdisjoint(words(header)) for header in names.get("product", []))
 
 
 def _lists_orders(guess: Guess, headers: list[str]) -> bool:
@@ -100,14 +115,24 @@ def _lists_orders(guess: Guess, headers: list[str]) -> bool:
     bills to pay. Those are only sales if the person says so."""
     number = guess.suggestion.mapping.get("order_id")
     vague = DATASETS[guess.dataset].field("order_id").or_else
-    return not any(number and same_name(number, name) for name in vague) and not any(
-        about_purchases(header) for header in headers
+    return (
+        number is not None
+        and not any(same_name(number, name) for name in vague)
+        and not any(about_purchases(header) for header in headers)
     )
 
 
 def recognise(headers: list[str], rows: Cells) -> list[Guess]:
     """All types, the best first."""
     guesses = [_guess(dataset, headers, rows) for dataset in DATASETS.values()]
+    sales = next(guess for guess in guesses if guess.dataset == SALES.key)
+    seen = {*sales.suggestion.mapping, *sales.suggestion.unclear}
+    if "amount" in seen and not seen.isdisjoint(("product", "category")):
+        # What people bought, so a row is not a person, whatever else it says of them.
+        guesses = [
+            replace(guess, fits=False) if guess.dataset == "customers" else guess
+            for guess in guesses
+        ]
     return sorted(guesses, key=lambda guess: (guess.fits, guess.score), reverse=True)
 
 

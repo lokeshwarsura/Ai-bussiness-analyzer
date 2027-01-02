@@ -6,7 +6,7 @@ import { Button, Dialog, ErrorBox, Loading, Panel, Problem } from '../../compone
 import { Page } from '../../components/page'
 import { api, call } from '../../lib/api'
 import type { Dataset, Schemas, UploadDetail } from '../../lib/api'
-import { count, fileSize, longDay, moment, money, plural } from '../../lib/format'
+import { count, fileSize, listed, longDay, moment, money, plural } from '../../lib/format'
 import { datasets, uploads } from '../../lib/uploads'
 import { Unknown } from './contents'
 import { Matching } from './matching'
@@ -129,6 +129,17 @@ function useSteps(upload: UploadDetail) {
           api.POST('/api/v1/organisations/{organisation_id}/uploads/{upload_id}/undo', { params }),
         ),
       onSuccess,
+    }),
+    again: useMutation({
+      mutationFn: () =>
+        call(
+          api.POST('/api/v1/organisations/{organisation_id}/uploads/{upload_id}/again', { params }),
+        ),
+      onSuccess: (next: UploadDetail) => {
+        queries.setQueryData(uploads.one(company.id, next.id).queryKey, next)
+        void queries.invalidateQueries({ queryKey: uploads.list(company.id).queryKey })
+        void navigate(companyPath(company, `/data/uploads/${next.id}`))
+      },
     }),
     discard: useMutation({
       mutationFn: () =>
@@ -330,8 +341,23 @@ function Imported({ upload, steps, dataset }: ImportedProps) {
   const hasMoney = dataset?.uses_currency
   const label = (key: string) => dataset?.fields.find((field) => field.key === key)?.label ?? key
   const [asking, setAsking] = useState(false)
+  const more = canImport(company) ? upload.now_readable.map(({ column }) => column) : []
+  const again = canImport(company) && (
+    <Button busy={steps.again.isPending} onClick={() => steps.again.mutate()}>
+      Read this file again
+    </Button>
+  )
   return (
     <>
+      {more.length > 0 && (
+        <div className="notice">
+          <p className="notice-text">
+            The app can use {plural(more.length, 'more column', 'more columns')} of this file now:{' '}
+            {listed(more)}. These figures stay until you import the new reading.
+          </p>
+          {again}
+        </div>
+      )}
       <Warnings upload={upload} />
       <Panel title={`Import ${upload.version}`}>
         <div className="panel-body form">
@@ -351,12 +377,14 @@ function Imported({ upload, steps, dataset }: ImportedProps) {
             <Link className="button button-main" to={companyPath(company)}>
               See the figures
             </Link>
+            {more.length === 0 && again}
             {canImport(company) && (
               <Button look="danger" onClick={() => setAsking(true)}>
                 Undo this import
               </Button>
             )}
           </div>
+          {steps.again.error && <Problem>{steps.again.error.message}</Problem>}
         </div>
       </Panel>
       {(upload.rejected_count ?? 0) > 0 && <RowProblems upload={upload} />}

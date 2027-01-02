@@ -67,6 +67,12 @@ Two changes do not fit once they are used.
 
 **Sales without order numbers** (added after phase 9A, no migration). The versions before it cannot open an upload that was answered with "One sale, no order number". The stored sales themselves stay readable. Before the rollback, run this as the owner: `update upload set answers = answers - 'row_is' where answers->>'row_is' = 'sale'`.
 
+**More columns of a sales file** (migration `0012`). The versions before it do not know the category, salesperson, payment method and type of customer. They cannot show figures from a file with a typed salesperson, payment method or type of customer, or open one that was answered with "I am not sure" about its costs. The downgrade below cleans this up. To go back past it:
+
+1. See how many such sales there are, as the owner: `select organisation_id, count(*) from order_line where quantity is not null and num_nonnulls(line_number, product_ref) = 0 and is_current group by 1`.
+2. Make a backup. In `apps/api`, still with the newer code and with `OWNER_DATABASE_URL` set, run `python -m alembic downgrade 0011`. **This deletes these sales and the five new columns.** The files stay stored, so "Read this file again" brings them back after the next update.
+3. Roll back on Render.
+
 **Orders without products** (migration `0010`). The versions before it cannot read such an order. To go back past it when companies have already uploaded some:
 
 1. See how many there are, as the owner: `select organisation_id, count(*) from order_line where quantity is null and is_current group by 1`. With none, only the rollback is needed.

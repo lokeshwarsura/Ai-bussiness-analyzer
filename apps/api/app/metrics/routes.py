@@ -18,7 +18,8 @@ from app.metrics.attention import AttentionItem, attention
 from app.metrics.figure import Figure, PeriodOut, Provenance, SourceUpload
 from app.metrics.period import Period, Preset, resolve
 from app.metrics.remembered import remembered
-from app.metrics.sales import Dimension, Grain, GroupSort, SalesFilter
+from app.metrics.sales import CATEGORY, PRODUCT_NAME, Dimension, Grain, GroupSort, SalesFilter
+from app.metrics.splits import LISTS, splits
 from app.organisations.context import OrgContext, Viewer
 
 router = APIRouter(prefix="/organisations/{organisation_id}/metrics", tags=["metrics"])
@@ -82,10 +83,23 @@ def scope(
     region: _FilterValue = None,
     channel: _FilterValue = None,
     campaign: _FilterValue = None,
+    salesperson: _FilterValue = None,
+    payment_method: _FilterValue = None,
+    customer_type: _FilterValue = None,
     customer: _FilterValue = None,
 ) -> Scope:
     """An empty filter value means "not recorded"."""
-    filters = SalesFilter(product, category, region, channel, campaign, customer)
+    filters = SalesFilter(
+        product=product,
+        category=category,
+        region=region,
+        channel=channel,
+        campaign=campaign,
+        salesperson=salesperson,
+        payment_method=payment_method,
+        customer_type=customer_type,
+        customer=customer,
+    )
     return Scope(chosen.context, chosen.data, chosen.period, filters)
 
 
@@ -146,6 +160,42 @@ class Breakdown(BaseModel):
     needs_upload: str | None
 
 
+class PartOut(BaseModel):
+    key: str | None
+    revenue: ExactDecimal
+    orders: int
+    share: ExactDecimal | None
+
+
+class OthersOut(BaseModel):
+    groups: int
+    revenue: ExactDecimal
+    share: ExactDecimal | None
+
+
+class WholeOut(BaseModel):
+    orders: int
+    revenue: ExactDecimal
+    share: ExactDecimal | None
+
+
+class SplitOut(BaseModel):
+    dimension: Dimension
+    groups: list[PartOut]
+    others: OthersOut | None
+    """The groups that are not listed, added up."""
+    without_products: WholeOut | None
+    """Orders that were uploaded without products, which have no category."""
+    total: ExactDecimal
+
+
+class Splits(BaseModel):
+    currency: str
+    splits: list[SplitOut]
+    not_recorded: list[Dimension]
+    """What no sale of this period says anything about."""
+
+
 class OrderOut(BaseModel):
     order_id: str
     order_date: date
@@ -167,6 +217,7 @@ class LineOut(BaseModel):
     line_number: str | None
     product: str | None
     product_name: str | None
+    category: str | None
     quantity: ExactDecimal | None
     amount: ExactDecimal | None
     status: str | None
@@ -191,6 +242,10 @@ class OrderDetail(BaseModel):
     region: str | None
     channel: str | None
     campaign: str | None
+    salesperson: list[str]
+    """Of its lines. Two people can share an order."""
+    payment_method: list[str]
+    customer_type: list[str]
     currency: str
     cancelled_on: date | None
     revenue: ExactDecimal
@@ -204,6 +259,9 @@ class FilterOptions(BaseModel):
     region: list[str | None]
     channel: list[str | None]
     campaign: list[str | None]
+    salesperson: list[str | None]
+    payment_method: list[str | None]
+    customer_type: list[str | None]
 
 
 def period_out(period: Period | None) -> PeriodOut | None:
@@ -246,10 +304,13 @@ def read_over_time(scope: InScope) -> OverTime:
 
 _NOTHING_RECORDED = {
     "product": ("Your sales files have no product column.", "sales"),
-    "category": ("Add categories to your Products upload to see this.", "products"),
+    "category": ("Add categories to your Sales or Products upload to see this.", "products"),
     "region": ("Your sales files have no region column.", "sales"),
     "channel": ("Your sales files have no channel column.", "sales"),
     "campaign": ("Your sales files have no campaign column.", "sales"),
+    "salesperson": ("Your sales files have no column for the salesperson.", "sales"),
+    "payment_method": ("Your sales files have no column for the payment method.", "sales"),
+    "customer_type": ("Your sales files have no column for the customer type.", "sales"),
 }
 
 
@@ -286,7 +347,7 @@ def read_breakdown(
     wanted = getattr(scope.filters, dimension)
     whole = sales.whole_orders(*chosen, filters) if filters.by_line else 0
     if not groups and offset == 0 and search:
-        reason = f"No {dimension} matches “{search}” in this period."
+        reason = f"No {dimension.replace('_', ' ')} matches “{search}” in this period."
     elif not groups and offset == 0 and whole and not sales.any_with_products(*chosen, filters):
         reason, needs = sales.UPLOAD_PRODUCTS, "sales"
     elif not groups and offset == 0:
@@ -312,14 +373,29 @@ def read_breakdown(
     )
 
 
+@remembered(router, "/splits")
+def read_splits(scope: InScope, limit: Annotated[int, Query(ge=1, le=25)] = 5) -> Splits:
+    context = scope.context
+    found, missing = [], []
+    if scope.period:
+        found, missing = splits(
+            context.db, context.organisation, scope.period, scope.filters, limit
+        )
+    return Splits(
+        currency=context.organisation.currency,
+        splits=[SplitOut.model_validate(item, from_attributes=True) for item in found],
+        not_recorded=missing,
+    )
+
+
 @remembered(router, "/filters")
 def read_filters(scope: InScope) -> FilterOptions:
     context = scope.context
     if scope.data is None:
-        return FilterOptions(category=[], region=[], channel=[], campaign=[])
+        return FilterOptions.model_validate({name: [] for name in LISTS})
     options = {
         name: sales.filter_values(context.db, context.organisation, scope.data, name)
-        for name in ("category", "region", "channel", "campaign")
+        for name in LISTS
     }
     return FilterOptions(
         **{name: [] if values == [None] else values for name, values in options.items()}
@@ -362,7 +438,7 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
     cost, cost_upload_id = sales.line_cost(order.currency)
     cost_upload = aliased(Upload)
     rows = db.execute(
-        select(OrderLine, Product.name, Upload, cost, cost_upload)
+        select(OrderLine, PRODUCT_NAME, Upload, cost, cost_upload, CATEGORY)
         .join(Upload, Upload.id == OrderLine.upload_id)
         .outerjoin(
             Product,
@@ -384,6 +460,9 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
     def counts(line: OrderLine) -> bool:
         return line.counts and order.cancelled_on is None
 
+    def said(name: str) -> list[str]:
+        return sorted({value for line, *_ in rows if (value := getattr(line, name))})
+
     return OrderDetail(
         order_id=order.order_ref,
         order_date=order.order_date,
@@ -391,6 +470,9 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
         region=order.region,
         channel=order.channel,
         campaign=order.campaign,
+        salesperson=said("salesperson"),
+        payment_method=said("payment_method"),
+        customer_type=said("customer_type"),
         currency=order.currency,
         cancelled_on=order.cancelled_on,
         revenue=sum((line.amount for line, *_ in rows if counts(line)), Decimal(0)),
@@ -400,6 +482,7 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
                 line_number=line.line_number,
                 product=line.product_ref,
                 product_name=name,
+                category=category,
                 quantity=line.quantity,
                 amount=line.amount,
                 status=line.status,
@@ -413,7 +496,7 @@ def read_order(context: Viewer, order_id: Annotated[str, Query(max_length=200)])
                 version=file.version,
                 row_number=line.row_number,
             )
-            for line, name, file, unit_cost, cost_file in rows
+            for line, name, file, unit_cost, cost_file, category in rows
         ],
     )
 

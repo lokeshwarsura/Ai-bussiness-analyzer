@@ -98,11 +98,11 @@ def test_sold_below_cost(asha, losses):
 
 def test_large_losses_do_not_hide_others(asha, shop, minimum):
     """P0 to P11 lose 40 on each of 3 orders, with a discount. CUP loses 5 without
-    one. L0 to L204 lose far more, but on one order each."""
+    one. L0 to L204 lose more than any of them, but on one order each."""
     minimum(action_orders=3)
     rows = [f"P{n}-{day},1,P{n},2026-03-0{day},1,60,100,40" for n in range(12) for day in (1, 2, 3)]
     rows += [f"C{day},1,CUP,2026-03-0{day},1,40,45," for day in (1, 2, 3)]
-    rows += [f"L{n},1,L{n},2026-03-04,1,1,500," for n in range(205)]
+    rows += [f"L{n},1,L{n},2026-03-04,1,500,700," for n in range(205)]
     asha.import_file(shop, "sales", sales_csv(*rows, header=HEADER))
     found = by_rule(read(asha, shop))
     assert [item["link"]["product"] for item in found["below_cost_discounted"]] == [

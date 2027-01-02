@@ -77,6 +77,23 @@ _SYMBOLS: dict[str, set[str]] = {
 
 SIGNS = frozenset(_SYMBOLS)
 
+
+def _in_windows_text(sign: str) -> bool:
+    try:
+        return bool(sign.encode("cp1252"))
+    except UnicodeEncodeError:
+        return False
+
+
+def _with_a_sign(*, kept: bool) -> set[str]:
+    signs = (sign for sign in _SYMBOLS if len(sign) == 1 and _in_windows_text(sign) is kept)
+    return {currency for sign in signs for currency in _SYMBOLS[sign]}
+
+
+# The usual CSV of Excel is Windows text. It has no sign for these, and writes "? 120.50".
+_LOSES_ITS_SIGN = _with_a_sign(kept=False) - _with_a_sign(kept=True)
+LOST_SIGN = re.compile(r"^[-+(\s]*\?\s*[-+(]?\s*\.?\d")
+
 _CODES = """
     AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN
     BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR
@@ -247,6 +264,13 @@ def _strip_currency(text: str, currency: str | None, whose: str) -> str:
         if currency and currency not in currencies:
             raise CellError(f"This is in {found}, but {whose} {currency}")
         return rest
+    if re.match(r"\?[-+(]?\.?\d", text):
+        if currency and currency not in _LOSES_ITS_SIGN:
+            raise CellError(
+                "The sign of the currency was lost when this file was saved. Save it again as "
+                "CSV UTF-8 or as .xlsx"
+            )
+        return text[1:]
     code = re.match(r"[A-Za-z]{3}(?=[\d.,(-])", text) or re.search(r"(?<=[\d)])[A-Za-z]{3}$", text)
     if code:
         name = code.group(0).upper()

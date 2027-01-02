@@ -25,7 +25,7 @@ from app.core.models import (
     Versioned,
 )
 from app.core.numbers import plain
-from app.imports import parsing, together
+from app.imports import letters, parsing, together
 from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, Field
 from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
 from app.imports.parsing import Cell, CellError, Share
@@ -156,6 +156,11 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     if dataset is SALES:
         said = together.says_no_sale(rows, table.headers, options.mapping.values())
 
+    read_as = "in the currency of their row" if "currency" in position else f"as {options.currency}"
+    lost = letters.say_mended(table.garbled) if table.garbled else []
+    for item in mapped:
+        lost += letters.lost(item.kind, options.mapping[item.key], column(item.key), read_as)
+
     needed = {item.key for item in mapped if item.required}
     # Of each group, the first mapped field is needed too. A sales line that does
     # not count can lack its amount, so that is checked later.
@@ -231,6 +236,7 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
             if values["counts"] and (values["amount"] or 0) > 0
         }
         result.notes = together.name_no_sales(said, counted)
+    result.notes += lost
     return result
 
 

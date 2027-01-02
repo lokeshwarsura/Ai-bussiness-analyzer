@@ -299,7 +299,16 @@ Branch: `rebuild/detection-and-dashboard`. Built.
 | A first row that is data | Used as the column names and lost | The preview warns that this row is not imported |
 | A newer export without a line that an older one had | The old line kept counting, and nothing said so | The preview names how many lines stay, and in which order |
 
-All 20 text tables in this repository, among them reviews with line breaks inside a cell, give the same rows with the new reader as with the old one. Comparing a file of 200,000 lines with what is stored takes about half a second.
+Later the real Excel saved one invented workbook in all its formats. That showed four more:
+
+| File | Before | Now |
+|---|---|---|
+| "CSV (Comma delimited)", the usual CSV of Excel, with amounts in ₹. It has no rupee sign and writes `? 120.50` | Every row was refused | Read in the currency that was chosen for the file. The preview says so and gives an example. For a currency whose sign that format has, such as $ or €, the amount is refused, because another sign was lost |
+| Names in the same format, in letters that it does not have: `???? ???` | Two names of the same length counted as one, and nothing said so | The preview names the column and how many cells |
+| UTF-8 that was opened in Excel without its mark and saved again: `Ã‰va` for `Éva` | Shown and stored like that | Put right, which is exact, and the preview shows the first place |
+| Workbooks as `.xlsb`, `.ods` or Strict Open XML | "Could not be opened", or "no visible sheets" | Refused with what they are and how to save them |
+
+All 20 text tables in this repository, among them reviews with line breaks inside a cell, give the same rows with the new reader as with the old one, except for two garbled dashes that are right now. Comparing a file of 200,000 lines with what is stored takes about half a second.
 
 ## 8. Phase 9A: hardening on this computer
 

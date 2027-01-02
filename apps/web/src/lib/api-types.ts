@@ -1011,7 +1011,7 @@ export interface components {
                 [key: string]: boolean;
             } | null;
             /** Row Is */
-            row_is?: ("line" | "order") | null;
+            row_is?: ("line" | "order" | "sale") | null;
             /** Amount Is */
             amount_is?: ("line" | "order") | null;
             /** Price Is */
@@ -1436,6 +1436,8 @@ export interface components {
             one_of: string[][];
             /** Order Fields */
             order_fields: components["schemas"]["FieldOut"][] | null;
+            /** Sale Fields */
+            sale_fields: components["schemas"]["FieldOut"][] | null;
             /** Uses Currency */
             uses_currency: boolean;
         };

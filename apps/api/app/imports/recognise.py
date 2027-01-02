@@ -4,7 +4,7 @@ import itertools
 from dataclasses import dataclass, field, replace
 
 from app.imports.datasets import DATASETS, Cells, Dataset, Suggestion, suggest
-from app.imports.names import about_purchases, same_name
+from app.imports.names import about_purchases, same_name, words
 from app.imports.reader import Book, FileProblem, Row, Table
 from app.imports.values import is_total
 
@@ -68,6 +68,9 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
         whole = _guess(dataset.by_order, headers, rows)
         if not whole.missing:
             return replace(whole, fits=whole.fits and _lists_orders(whole, headers))
+    single = dataset.by_sale if "order_id" not in found else None
+    if single and _lists_sales(single, names, headers):
+        groups, lacking, missing, telling = [], [], [], True
     return Guess(
         dataset=dataset.key,
         suggestion=suggestion,
@@ -75,6 +78,20 @@ def _guess(dataset: Dataset, headers: list[str], rows: Cells) -> Guess:
         telling=telling,
         fits=telling and not groups and all(item.one_value for item in lacking),
         score=sum(2 if key in needed else 1 for key in found),
+    )
+
+
+_SELLING = {"sale", "sales", "sold", "selling"}
+
+
+def _lists_sales(single: Dataset, names: dict[str, list[str]], headers: list[str]) -> bool:
+    """A file without order numbers has everything that single sales need. Goods that
+    were bought or moved look the same, so a heading must speak of selling."""
+    return (
+        all(item.key in names for item in single.fields if item.required)
+        and not any(names.keys().isdisjoint(group) for group in single.one_of)
+        and any(_SELLING & set(words(header)) for found in names.values() for header in found)
+        and not any(about_purchases(header) for header in headers)
     )
 
 

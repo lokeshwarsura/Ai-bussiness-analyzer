@@ -13,7 +13,9 @@ from sqlalchemy import case, func, select, text, update
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
-from app.core.models import BUSINESS_TABLES, OrderLine, Upload, Versioned
+from app.core.models import BUSINESS_TABLES, CustomerOrder, OrderLine, Upload, Versioned
+from app.imports.datasets import WITHOUT_NUMBER
+from app.imports.doubts import written_day
 from app.imports.validate import Records
 
 
@@ -96,6 +98,54 @@ def check_line_identity(session: Session, organisation_id: uuid.UUID, records: R
         if clash:
             order, before = clash
             raise ImportConflict(_clash(order, before, now))
+
+
+def find_overlap(session: Session, organisation_id: uuid.UUID, records: Records) -> list[str]:
+    """A sale without an order number is only known by its date, product and amount.
+    So only the person can say whether two files have the same sales."""
+    orders = records.get(CustomerOrder)
+    if not orders:
+        return []
+    first = min(order["order_date"] for order in orders)
+    last = max(order["order_date"] for order in orders)
+    days = written_day(first)
+    days = f"from {days}" if first == last else f"from {days} to {written_day(last)}"
+    stored = select(func.count()).where(
+        CustomerOrder.organisation_id == organisation_id,
+        CustomerOrder.is_current,
+        CustomerOrder.order_date.between(first, last),
+    )
+    undo_first = "Undo the earlier import first, unless they are different sales."
+    if not orders[0]["order_ref"].startswith(WITHOUT_NUMBER):
+        others = session.scalar(stored.where(CustomerOrder.order_ref.startswith(WITHOUT_NUMBER)))
+        if not others:
+            return []
+        what = "sale" if others == 1 else "sales"
+        return [
+            f"{others:,} {what} without order numbers {days} {_are(others)} already stored. If "
+            f"this file has the same sales with numbers, they would count twice. {undo_first}"
+        ]
+    keys = [order["natural_key"] for order in orders]
+    same = count_replaced(session, organisation_id, CustomerOrder, keys)
+    others = session.scalar(stored) - same
+    found = []
+    if same:
+        found.append(
+            f"{same:,} of these sales {_are(same)} already stored, with the same date, product, "
+            "quantity and amount. We take them for the same sales, so they do not count again. If "
+            "they are different sales, the file needs order numbers."
+        )
+    if others:
+        what = "sale" if others == 1 else "sales"
+        found.append(
+            f"{others:,} other {what} {days} {_are(others)} already stored. If this file has the "
+            f"same sales with a correction, they would count twice. {undo_first}"
+        )
+    return found
+
+
+def _are(count: int) -> str:
+    return "is" if count == 1 else "are"
 
 
 def _replace(

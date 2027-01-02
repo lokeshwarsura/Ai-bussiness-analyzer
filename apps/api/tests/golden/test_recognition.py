@@ -127,6 +127,39 @@ LAYOUTS = {
         {"customer_id": "Party Code"},
         heading_row=5,
     ),
+    # The layout of a well-known practice file, with other values. It has no order numbers.
+    "sales without order numbers": Layout(
+        lines(
+            "Product_ID,Sale_Date,Sales_Rep,Region,Sales_Amount,Quantity_Sold,Product_Category,"
+            "Unit_Cost,Unit_Price,Customer_Type,Discount,Payment_Method,Sales_Channel",
+            "1001,2026-02-03,Ann,North,540,6,Food,50,100,Returning,0.1,Cash,Online",
+            "1002,2026-04-21,Ann,West,300,3,Food,60,100,New,0,Cash,Retail",
+        ),
+        "sales",
+        {
+            "product": "Product_ID",
+            "order_date": "Sale_Date",
+            "quantity": "Quantity_Sold",
+            "amount": "Sales_Amount",
+            "unit_price": "Unit_Price",
+            "unit_cost": "Unit_Cost",
+            "discount": "Discount",
+            "region": "Region",
+            "channel": "Sales_Channel",
+        },
+    ),
+    # The same kind of columns, and nothing says that these were sold.
+    "goods that moved": Layout(
+        lines("Date,Item Code,Quantity,Amount", "2026-02-03,TEA,5,500", "2026-02-04,CUP,1,200"),
+        None,
+    ),
+    "a list of purchases without numbers": Layout(
+        lines(
+            "Purchase Date,Supplier,Item Code,Quantity Sold,Amount",
+            "2026-02-03,S1,TEA,5,500",
+        ),
+        None,
+    ),
     "superstore with orders": Layout(
         lines(
             "Row ID,Order ID,Order Date,Ship Date,Ship Mode,Customer ID,Customer Name,Segment,"

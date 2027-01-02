@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router'
 import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
-import { count, longDay, money, plural } from '../../lib/format'
+import { count, longDay, money, orderName, plural } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import type { Scope } from '../../lib/scope'
 
@@ -86,7 +86,7 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
                         `/sales/order?id=${encodeURIComponent(order.order_id)}`,
                       )}
                     >
-                      {order.order_id}
+                      {orderName(order.order_id)}
                     </Link>
                   </th>
                   <td className="date">{longDay(order.order_date)}</td>

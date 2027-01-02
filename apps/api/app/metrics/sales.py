@@ -54,7 +54,9 @@ DEFINITIONS = {
         "amount counts. Cancelled orders, and orders with a status you said is not a sale, are "
         "left out."
     ),
-    "orders": "Number of different order IDs.",
+    "orders": (
+        "Number of different order IDs. A sale from a file without order IDs counts as one order."
+    ),
     "average_order_value": "Revenue divided by orders.",
     "gross_profit": (
         "Revenue minus cost, for lines that have a cost. The cost on the sales line is used "

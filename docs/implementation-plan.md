@@ -258,6 +258,20 @@ What is different from the plan below:
 - **Tests:** a company with only whole orders; one with both kinds; report and assistant give the same figures as the screens.
 - **Check:** all tests pass, and every screen has been opened with such a company.
 
+### Added after the owner's first test: sales without order numbers
+
+Branch: `rebuild/sales-without-order-numbers`. Built.
+
+The first file that the owner tried has one row for each sale, with a product, a date and an amount, but no order number. The app asked for an Order ID that the file does not have, so there was no way on. Now "What is one row of this file?" has a third answer, "One sale, no order number".
+
+- **What counts as an order:** each row counts as one order. The app says before the import that the number of orders is too high, and the average order value too low, if somebody bought several rows together.
+- **How the app knows a sale again:** by its date, product, quantity, amount, currency, customer, region, channel and campaign. Equal rows in one file all count. The same rows in a later file replace the stored ones, and the app says how many it found again.
+- **What it cannot know:** a corrected amount makes a new sale. So the app warns when other sales of the same days are already stored, and also when a file with order numbers covers days that have sales without them.
+- **When it chooses this answer itself:** the file has no column with an order number, it has everything that a single sale needs, and a heading speaks of selling. Bought or moved goods look the same, so the app does not call them sales by itself.
+- **Columns that do not fit each other:** the app warns when, in more than half of the rows, the amount is not quantity × unit price, or the goods cost more than they were sold for. It does not change or refuse those rows, because it cannot know which column is wrong.
+
+Decision 5 stays as it is: totals of a day are still not sales.
+
 ## 8. Phase 9A: hardening on this computer
 
 Branch: `rebuild/phase-9a-hardening`

@@ -7,13 +7,14 @@ wrong figure without any error, so the person who knows the file is asked.
 
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.numbers import money_per, plain
-from app.imports.datasets import SALES, Dataset, total_of_an_order
+from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, total_of_an_order
 from app.imports.names import about_purchases, currency_in, same_name, words
 from app.imports.parsing import Share
 from app.imports.reader import FileProblem
@@ -39,8 +40,9 @@ class Answers(BaseModel):
         ]
         | None
     ) = None
-    # What one row is. A line of an order, unless the person says otherwise.
-    row_is: Literal["line", "order"] | None = None
+    # What one row is. A line of an order, unless the person says otherwise. A sale
+    # is an order of its own that has no number.
+    row_is: Literal["line", "order", "sale"] | None = None
     amount_is: Literal["line", "order"] | None = None
     # Whether the unit price is from before or after the discount.
     price_is: Literal["before", "after"] | None = None
@@ -158,13 +160,26 @@ def _amount(rows: list[Values], mapping: dict[str, str], answers: Answers) -> di
     return None
 
 
+def _which(row: Values) -> str:
+    """How a person finds this row in the file."""
+    if not str(row["order_id"]).startswith(WITHOUT_NUMBER):
+        return f"Order {row['order_id']}"
+    day: date | None = row["order_date"]
+    if day is None or row["product"] is None:
+        return "One sale"
+    return f"The sale of {row['product']} on {written_day(day)}"
+
+
+def written_day(day: date) -> str:
+    return f"{day.day} {day:%b %Y}"
+
+
 def _sold(row: Values) -> str:
-    if row["amount"] is not None:
-        return f"Order {row['order_id']} was sold for {_written(row['amount'])}"
-    return (
-        f"Order {row['order_id']} has {_written(row['quantity'])} at a price of "
-        f"{_written(row['unit_price'])}"
-    )
+    if row["amount"] is None:
+        price = _written(row["unit_price"])
+        return f"{_which(row)} has {_written(row['quantity'])} at a price of {price}"
+    was = "was sold for" if _which(row).startswith("Order") else "was for"
+    return f"{_which(row)} {was} {_written(row['amount'])}"
 
 
 def _has_price(row: Values) -> bool:
@@ -266,7 +281,7 @@ def _cost(rows: list[Values], mapping: dict[str, str], answers: Answers) -> dict
     many, cost = abs(row["quantity"]), abs(row["unit_cost"])
     return _question(
         "cost_is",
-        f"Order {row['order_id']} has {_written(many)} units, and {column} says {_written(cost)}. "
+        f"{_which(row)} has {_written(many)} units, and {column} says {_written(cost)}. "
         "What is that?",
         [
             ("unit", f"The cost of one unit, so {_written(many * cost)} for the {_written(many)}"),
@@ -311,6 +326,12 @@ def find_warnings(
             "These orders come without products, so units, profit and every figure about products "
             "will leave them out."
         )
+    if dataset is SALES.by_sale:
+        found.append(
+            "This file has no order numbers, so each row counts as one order. If somebody bought "
+            "several of these rows together, the number of orders is too high and the average "
+            "order value too low."
+        )
     not_used([*called("status"), *called("cancelled_on")], "Cancelled orders would count as sales.")
     not_used(
         [name for name in unused if any(word.startswith("refund") for word in words(name))],
@@ -338,3 +359,61 @@ def find_warnings(
         if about_purchases(name)
     )
     return found
+
+
+# Tax, shipping and usual discounts explain less than this.
+FAR_OFF = 2
+
+
+def find_misfits(rows: Iterable[tuple[int, Values]], mapping: Mapping[str, str]) -> list[str]:
+    """Columns in which every number is fine, and which do not fit together in most
+    rows. One of them is then probably not what it was chosen for."""
+    sold = [row for row in rows if row[1]["counts"] and row[1]["amount"] and row[1]["quantity"]]
+    return [text for text in (_price_misfit(sold, mapping), _cost_misfit(sold, mapping)) if text]
+
+
+def _price_misfit(sold: list[tuple[int, Values]], mapping: Mapping[str, str]) -> str | None:
+    if "amount" not in mapping:
+        return None  # it was worked out from the price
+    priced = [row for row in sold if row[1]["unit_price"]]
+    odd = []
+    for number, row in priced:
+        full = abs(row["quantity"] * row["unit_price"])
+        paid = abs(row["amount"]) + (row["discount"] or 0)
+        if not full / FAR_OFF <= paid <= full * FAR_OFF:
+            odd.append((number, row))
+    if len(odd) * 2 <= len(priced):
+        return None
+    number, row = odd[0]
+    amount, many = mapping["amount"], row["quantity"]
+    return (
+        f"In {len(odd):,} of {len(priced):,} rows, {amount} does not fit {mapping['quantity']} "
+        f"times {mapping['unit_price']}. Row {number} says {_written(row['amount'])}, but "
+        f"{_written(many)} times {_written(row['unit_price'])} is "
+        f"{_written(many * row['unit_price'])}. Revenue uses {amount}, so make sure that it is "
+        "the amount of the whole row."
+    )
+
+
+def _cost_misfit(sold: list[tuple[int, Values]], mapping: Mapping[str, str]) -> str | None:
+    def cost(row: Values) -> Decimal | None:
+        if row["unit_cost"] is None:
+            return row["total_cost"]
+        return row["quantity"] * row["unit_cost"]
+
+    known = [(number, row) for number, row in sold if row["quantity"] > 0 and cost(row)]
+    odd = [(number, row) for number, row in known if cost(row) > row["amount"]]
+    if len(odd) * 2 <= len(known):
+        return None
+    number, row = odd[0]
+    column, total = mapping["unit_cost"], _written(cost(row))
+    if row["unit_cost"] is None:
+        what, how = "the cost of the whole row", f"the cost is {total}"
+    else:
+        what = "the cost of one unit"
+        how = f"{_written(row['quantity'])} times {_written(row['unit_cost'])} is {total}"
+    return (
+        f"In {len(odd):,} of {len(known):,} rows, the goods cost more than they were sold for, so "
+        f"profit will be too low if {column} is not {what}. In row {number}, {how}, and the sale "
+        f"was {_written(row['amount'])}. If you are not sure, leave {column} empty."
+    )

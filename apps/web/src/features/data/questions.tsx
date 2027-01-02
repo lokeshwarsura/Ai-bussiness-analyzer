@@ -103,6 +103,7 @@ const SAID: { [key in keyof Answers]?: Record<string, string> } = {
   row_is: {
     line: 'Each row is one line of an order.',
     order: 'Each row is one whole order.',
+    sale: 'Each row is one sale, without an order number.',
   },
   date_format: { dmy: 'Dates start with the day.', mdy: 'Dates start with the month.' },
   decimal_mark: {

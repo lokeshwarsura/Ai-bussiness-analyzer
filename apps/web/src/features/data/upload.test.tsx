@@ -154,7 +154,7 @@ it('needs one of two columns, whichever the file has', async () => {
 
 it('says what could make the figures wrong, before the import', async () => {
   const warning = 'The column Refunded Amount is not used. Refunds in it will not be taken off.'
-  openFile({ warnings: [warning] })
+  openFile({ warnings: [warning, 'Another one.'] })
   expect(await screen.findByText(warning)).toBeVisible()
 })
 

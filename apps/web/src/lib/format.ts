@@ -144,3 +144,16 @@ export function fileSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
+
+// A sale from a file without order numbers has a long code made by the server.
+const NO_NUMBER = /^without number ([0-9a-f]{6})[0-9a-f]{10}$/
+
+/** An order as a list shows it. */
+export function orderName(id: string) {
+  const code = NO_NUMBER.exec(id)?.[1]
+  return code ? `No number, ${code}` : id
+}
+
+export function orderTitle(id: string) {
+  return NO_NUMBER.test(id) ? 'Sale without an order number' : `Order ${id}`
+}

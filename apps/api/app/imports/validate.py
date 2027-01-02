@@ -24,8 +24,9 @@ from app.core.models import (
     Subscription,
     Versioned,
 )
+from app.core.numbers import plain
 from app.imports import parsing
-from app.imports.datasets import SALES, Dataset, Field
+from app.imports.datasets import SALES, WITHOUT_NUMBER, Dataset, Field
 from app.imports.doubts import NO_STATUS, Answers, discount_as_read, find_doubts, share_of
 from app.imports.parsing import Cell, CellError, Share
 from app.imports.reader import FileProblem, Table
@@ -159,6 +160,8 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
         everything.append((number, values))
     if dataset is SALES:
         entries = [values for number, values in everything if number not in totals]
+        if options.answers.row_is == "sale":
+            _name_sales(entries)
         _settle_status(entries)
         result.questions = find_doubts(entries, options.mapping, options.answers)
         if result.questions:
@@ -197,7 +200,7 @@ def _in_use(headers: list[str], rows: Iterable) -> list[str]:
 def _currencies(dataset: Dataset, rows: Iterable, position: dict[str, int]) -> dict[int, str]:
     """The currency of each row that lacks its own. In many files only the first
     row of an order has one, and it counts for the whole order."""
-    if dataset is not SALES or "currency" not in position:
+    if dataset is not SALES or not {"currency", "order_id"} <= position.keys():
         return {}
     first: dict[str, str] = {}
     lacking: list[tuple[int, str]] = []
@@ -212,6 +215,29 @@ def _currencies(dataset: Dataset, rows: Iterable, position: dict[str, int]) -> d
         elif order:
             lacking.append((number, order))
     return {number: first[order] for number, order in lacking if order in first}
+
+
+# What tells one sale from another. A status is left out, because it changes from
+# one export to the next, and so are costs and discounts, which people correct.
+_FACTS_OF_A_SALE = (
+    *("order_date", "customer_id", "product", "quantity", "amount", "currency"),
+    *("region", "channel", "campaign"),
+)
+
+
+def _name_sales(rows: list[Values]) -> None:
+    """Gives each sale without an order number a name made from what the file says
+    about it, so that the same sale is found again in the next file. Equal sales
+    are counted, which keeps all of them."""
+    copies: dict[str, int] = defaultdict(int)
+    for values in rows:
+        facts = [values[key] for key in _FACTS_OF_A_SALE]
+        if values["amount"] is None:
+            facts.append(values["unit_price"])
+        base = _key(*(plain(fact) if isinstance(fact, Decimal) else fact for fact in facts))
+        copies[base] += 1
+        name = hashlib.sha256(_key(base, copies[base]).encode()).hexdigest()[:16]
+        values["order_id"] = WITHOUT_NUMBER + name
 
 
 def _settle_status(rows: list[Values]) -> None:

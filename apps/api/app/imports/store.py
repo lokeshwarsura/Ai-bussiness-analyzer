@@ -144,6 +144,44 @@ def find_overlap(session: Session, organisation_id: uuid.UUID, records: Records)
     return found
 
 
+def find_left_out(session: Session, organisation_id: uuid.UUID, records: Records) -> list[str]:
+    """Lines of these orders that an earlier import stored and this file does not have.
+    They were removed since, or they are in another file. Only the person knows."""
+    lines = records.get(OrderLine)
+    if not lines:
+        return []
+    count, orders, example = session.execute(
+        select(
+            func.count(),
+            func.count(OrderLine.order_ref.distinct()),
+            func.min(OrderLine.order_ref),
+        ).where(
+            OrderLine.organisation_id == organisation_id,
+            OrderLine.is_current,
+            OrderLine.counts,
+            OrderLine.order_ref == func.any(list({line["order_ref"] for line in lines})),
+            OrderLine.natural_key != func.all([line["natural_key"] for line in lines]),
+        )
+    ).one()
+    if not count:
+        return []
+    if count == 1:
+        return [
+            f"1 line of order {example} is stored from an earlier import, and this file does not "
+            "replace it, so it still counts. If it was removed since, undo the earlier import "
+            "first."
+        ]
+    if orders == 1:
+        where, first = f"order {example}", ""
+    else:
+        where, first = f"{orders:,} orders in this file", f" The first is order {example}."
+    return [
+        f"{count:,} lines of {where} are stored from an earlier import, and this file does not "
+        f"replace them, so they still count.{first} If they were removed since, undo the earlier "
+        "import first."
+    ]
+
+
 def _are(count: int) -> str:
     return "is" if count == 1 else "are"
 

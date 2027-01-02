@@ -39,7 +39,7 @@ def _run_check(session: Session, upload: Upload) -> Checked:
     if problems:
         raise FileProblem(" ".join(problems))
     timezone = ZoneInfo(organisation.timezone)
-    return check(
+    checked = check(
         dataset,
         table,
         Options(
@@ -54,6 +54,9 @@ def _run_check(session: Session, upload: Upload) -> Checked:
             fixed=upload.fixed_values,
         ),
     )
+    if table.doubt:
+        checked.notes.insert(0, table.doubt)
+    return checked
 
 
 def check_upload(session: Session, payload: dict[str, Any]) -> None:
@@ -83,6 +86,7 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
     if upload.dataset == SALES.key:
         warnings += find_misfits(checked.rows, upload.mapping)
         warnings += store.find_overlap(session, upload.organisation_id, checked.records)
+        warnings += store.find_left_out(session, upload.organisation_id, checked.records)
     upload.preview = {"items": _preview(session, upload, checked), "warnings": warnings}
     upload.status = "ready"
     kept = checked.errors[: get_settings().max_stored_errors]

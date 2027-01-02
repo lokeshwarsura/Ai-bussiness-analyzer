@@ -101,6 +101,37 @@ def test_a_corrected_line_replaces_the_old_one_and_undo_brings_it_back(asha, sho
     assert asha.get(order_path, order_id="A1")["order_date"] == "2026-01-05"
 
 
+def test_a_stored_line_that_a_newer_export_leaves_out_is_pointed_out(asha, shop):
+    asha.import_file(shop, "sales", FIRST)
+    again = asha.check(shop, asha.upload(shop, "sales", FIRST))
+    assert again["warnings"] == []
+    newer = sales_csv("A1,1,TEA,2026-01-05,2,200", "A2,1,TEA,2026-01-06,1,100")
+    one = asha.check(shop, asha.upload(shop, "sales", newer))
+    assert one["warnings"] == [
+        "1 line of order A1 is stored from an earlier import, and this file does not replace it, "
+        "so it still counts. If it was removed since, undo the earlier import first."
+    ]
+    newer = sales_csv("A1,3,TEA,2026-01-05,2,200", "A2,2,TEA,2026-01-06,1,100")
+    more = asha.check(shop, asha.upload(shop, "sales", newer))
+    assert more["warnings"] == [
+        "3 lines of 2 orders in this file are stored from an earlier import, and this file does "
+        "not replace them, so they still count. The first is order A1. If they were removed "
+        "since, undo the earlier import first."
+    ]
+
+
+def test_a_stored_line_that_does_not_count_is_not_pointed_out(asha, shop):
+    header = f"{SALES_HEADER},Status"
+    first = sales_csv(
+        "A1,1,TEA,2026-01-05,2,200,Paid", "A1,2,CUP,2026-01-05,1,50,Cancelled", header=header
+    )
+    answers = {"answers": {"statuses": {"Paid": True, "Cancelled": False}}}
+    asha.import_file(shop, "sales", first, **answers)
+    newer = sales_csv("A1,1,TEA,2026-01-05,2,200,Paid", header=header)
+    upload = asha.upload(shop, "sales", newer)
+    assert asha.check(shop, upload, **answers)["warnings"] == []
+
+
 def test_undoing_an_older_import_keeps_the_newer_correction(asha, shop):
     first = asha.import_file(shop, "sales", FIRST)
     fix = asha.import_file(shop, "sales", sales_csv("A1,1,TEA,2026-01-05,1,90"))
@@ -234,6 +265,25 @@ def test_templates_hold_headings_only(asha):
 def test_unusable_files_are_refused_at_the_door(asha, shop):
     refused = asha.upload(shop, "sales", b"%PDF-1.4", "a.pdf", status=422)
     assert "CSV or Excel" in refused["detail"]
+
+
+def test_a_first_row_of_data_is_pointed_out_before_the_import(asha, shop):
+    content = b"A1,TEA,2026-01-05,2,200\nA2,CUP,2026-01-06,1,50\n"
+    upload = asha.upload(shop, "sales", content)
+    assert upload["columns"] == ["A1", "TEA", "2026-01-05", "2", "200"]
+    keys = ("order_id", "product", "order_date", "quantity", "amount")
+    checked = asha.check(shop, upload, mapping=dict(zip(keys, upload["columns"], strict=True)))
+    assert (checked["status"], checked["valid_count"]) == ("ready", 1)
+    assert "Row 1 was taken for the column names" in checked["warnings"][0]
+
+
+def test_rows_behind_an_open_quotation_mark_are_not_lost_in_silence(asha, shop):
+    rows = [f"A{number},1,TEA,2026-01-05,1,10" for number in range(3000)]
+    rows[2500] = 'A2500,1,"TEA,2026-01-05,1,10'
+    upload = asha.upload(shop, "sales", sales_csv(*rows))
+    checked = asha.check(shop, upload)
+    assert checked["status"] == "failed"
+    assert "quotation mark in row 2502 is never closed" in checked["failure"]
 
 
 def test_a_job_that_kills_its_process_stops_after_three_tries(asha, shop, monkeypatch, owner_sql):

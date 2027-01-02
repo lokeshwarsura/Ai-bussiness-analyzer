@@ -69,7 +69,7 @@ export function UploadBox({ dataset }: { dataset?: string }) {
             <input
               {...field}
               type="file"
-              accept=".csv,.tsv,.txt,.xlsx"
+              accept=".csv,.tsv,.txt,.xlsx,.xls"
               required
               onDragEnter={() => setOver(true)}
               onDragLeave={() => setOver(false)}

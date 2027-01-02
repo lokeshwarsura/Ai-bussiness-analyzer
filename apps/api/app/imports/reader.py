@@ -27,6 +27,8 @@ class Table:
     # The row that holds the column names, and the first rows to choose it from.
     heading_row: int = 1
     top_rows: list[tuple[int, str]] = field(default_factory=list)
+    # What to tell the person when that row does not look like names.
+    doubt: str | None = None
 
 
 @dataclass
@@ -49,9 +51,12 @@ def open_book(filename: str, content: bytes) -> Book:
     name = filename.lower()
     if content[:4] == b"PK\x03\x04":
         return _open_excel(content)
-    if content[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" or name.endswith(".xls"):
+    if content[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
         raise FileProblem("This is an old or protected Excel file. Save it as .xlsx or CSV.")
-    if name.endswith((".csv", ".tsv", ".txt")):
+    if content[:5] == b"%PDF-":
+        raise FileProblem("This is a PDF. Export the same report as a CSV or Excel (.xlsx) file.")
+    # Many systems give text the name of an old Excel file, because Excel opens it.
+    if name.endswith((".csv", ".tsv", ".txt", ".xls")):
         return _open_csv(content)
     raise FileProblem("Upload a CSV or Excel (.xlsx) file.")
 
@@ -76,6 +81,10 @@ def _can_be_a_name(cell: Cell) -> bool:
     return isinstance(cell, str) and not fits_one("date", cell) and not fits_one("money", cell)
 
 
+def _mostly_names(cells: list[Cell]) -> bool:
+    return sum(map(_can_be_a_name, cells)) > len(cells) / 2
+
+
 def find_heading(first: list[Row]) -> int:
     """The first wide row that holds mostly names. Reports often start with the name
     of the company and a period, which are narrower than the table."""
@@ -85,7 +94,7 @@ def find_heading(first: list[Row]) -> int:
     width = widths[min(1 + len(widths) // 25, len(widths) - 1)]
     wide = [(number, cells) for number, cells in filled if len(cells) >= WIDE * width]
     return next(
-        (number for number, cells in wide if sum(map(_can_be_a_name, cells)) > len(cells) / 2),
+        (number for number, cells in wide if _mostly_names(cells)),
         wide[0][0],
     )
 
@@ -123,6 +132,12 @@ def _with_headers(
         while unique in headers:
             unique, copy = f"{label} ({copy})", copy + 1
         headers.append(unique)
+    doubt = None
+    if not _mostly_names([cell for cell in cells if not is_blank(cell)]):
+        doubt = (
+            f"Row {number} was taken for the column names and is not imported, but it looks "
+            "like data. If your file has no column names, add a row with names at the top."
+        )
     below = itertools.chain((row for row in first if row[0] > number), rows)
     return Table(
         sheets=sheets,
@@ -134,6 +149,7 @@ def _with_headers(
             (found, ", ".join(str(cell).strip()[:40] for cell in cells if not is_blank(cell))[:160])
             for found, cells in first
         ],
+        doubt=doubt,
     )
 
 
@@ -146,11 +162,29 @@ def _data_rows(rows: Iterator[Row], width: int) -> Iterator[Row]:
 
 # --- CSV ----------------------------------------------------------------------
 
+_PAGE = re.compile(r"\s*<(\?xml|!doctype|!--|html|head|body|meta|style|table)\b", re.IGNORECASE)
+# Western languages do not put four of these in a row. Other alphabets, read with
+# the Western code page, do it in nearly every word.
+_MISREAD = re.compile("[\u00a1-\u00ff]{4,}")
+
+
+def _two_bytes_each(content: bytes) -> str | None:
+    """UTF-16 without the mark at its start has a zero in every second byte."""
+    sample = content[:4096]
+    first, second = sample[0::2].count(0), sample[1::2].count(0)
+    if max(first, second) < len(sample) / 10:
+        return None
+    if first <= second / 20:
+        return "utf-16-le"
+    return "utf-16-be" if second <= first / 20 else None
+
 
 def _decode(content: bytes) -> tuple[str, str]:
     """The text, and the encoding that fits it."""
     if content[:2] in (b"\xff\xfe", b"\xfe\xff"):
         encodings = ("utf-16",)
+    elif found := _two_bytes_each(content):
+        encodings = (found,)
     else:
         encodings = ("utf-8-sig", "cp1252")
     for encoding in encodings:
@@ -158,17 +192,22 @@ def _decode(content: bytes) -> tuple[str, str]:
             text = content.decode(encoding)
         except UnicodeDecodeError:
             continue
-        if "\x00" not in text:
-            return text, encoding
+        if "\x00" in text:
+            continue
+        if encoding == "cp1252" and len(set(_MISREAD.findall(text[:200_000]))) >= 3:
+            raise FileProblem(
+                "The letters in this file cannot be read for certain. Save it again as "
+                "CSV UTF-8 or as .xlsx."
+            )
+        return text, encoding
     raise FileProblem("This file is not readable text. Export it again as CSV (UTF-8).")
 
 
-def _delimiter(text: str) -> str:
+def _delimiter(lines: list[str]) -> str | None:
     """The delimiter that splits the most lines into the same number of columns.
     The first lines can be a title without any."""
-    lines = text[:65_536].splitlines()[:60]
-    best, best_score = ",", (0, 0)
-    for candidate in (",", ";", "\t", "|"):
+    best, best_score = None, (0, 0)
+    for candidate in (",", ";", "\t", "|", "~", "^"):
         widths = Counter(len(row) for row in csv.reader(lines, delimiter=candidate))
         for width, times in widths.items():
             if width > 1 and (times, width) > best_score:
@@ -176,9 +215,50 @@ def _delimiter(text: str) -> str:
     return best
 
 
+def _layout(text: str) -> tuple[str, bool]:
+    """The delimiter, and whether every whole row is put into quotation marks."""
+    lines = text[:65_536].splitlines()[:60]
+    if found := _delimiter(lines):
+        return found, False
+    inner = [row[0] for row in csv.reader(lines) if row]
+    if found := _delimiter(inner):
+        widths = {len(row) for row in csv.reader(inner, delimiter=found)}
+        if len(widths) == 1:
+            return found, True
+    return ",", False
+
+
+def _left_open(lines: list[str], delimiter: str) -> bool:
+    """Whether a quotation mark in this row is not closed where its cell ends. The
+    rows below would then be read as a part of that cell."""
+    if len(lines) == 1:
+        if lines[0].count('"') % 2 == 0:
+            return False
+        # It is open when one more line still belongs to the same row.
+        return sum(1 for _ in csv.reader([*lines, "x"], delimiter=delimiter)) == 1
+    try:
+        for _ in csv.reader(lines, delimiter=delimiter, strict=True):
+            pass
+    except csv.Error:
+        return True
+    return False
+
+
+def _never_closed(number: int) -> str:
+    return (
+        f"A quotation mark in row {number} is never closed, so the rows below it cannot be "
+        "told apart. Close it or remove it, and upload the file again."
+    )
+
+
 def _open_csv(content: bytes) -> Book:
     text, encoding = _decode(content)
-    delimiter = _delimiter(text)
+    if _PAGE.match(text):
+        raise FileProblem(
+            "This is a web page or XML with the name of a table. Open it in Excel and save "
+            "it as .xlsx."
+        )
+    delimiter, wrapped = _layout(text)
     del text  # read again piece by piece, because a whole text takes four times the file
 
     def lines() -> Iterator[str]:
@@ -189,12 +269,30 @@ def _open_csv(content: bytes) -> Book:
             yield line
 
     def rows(_: str | None) -> Iterator[Row]:
-        reader = csv.reader(lines(), delimiter=delimiter)
-        try:
-            for number, cells in enumerate(reader, start=1):
-                yield number, list(cells)
-        except csv.Error as problem:
-            raise FileProblem(f"This CSV is damaged near row {reader.line_num}.") from problem
+        of_this_row: list[str] = []
+
+        def kept() -> Iterator[str]:
+            for line in lines():
+                of_this_row.append(line)
+                yield line
+
+        reader = csv.reader(kept(), delimiter=delimiter)
+        for number in itertools.count(1):
+            of_this_row.clear()
+            try:
+                cells = next(reader, None)
+            except csv.Error as problem:
+                if len(of_this_row) == 1:
+                    raise FileProblem(f"This CSV is damaged near row {number}.") from problem
+                raise FileProblem(_never_closed(number)) from problem
+            if cells is None:
+                return
+            if _left_open(of_this_row, delimiter):
+                raise FileProblem(_never_closed(number))
+            if wrapped and len(cells) == 1:
+                inner = csv.reader(cells[0].splitlines(keepends=True), delimiter=delimiter)
+                cells = next(inner, [])
+            yield number, list(cells)
 
     return Book(sheets=[], rows_of=rows)
 

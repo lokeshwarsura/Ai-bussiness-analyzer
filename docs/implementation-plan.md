@@ -286,6 +286,21 @@ Branch: `rebuild/detection-and-dashboard`. Built.
 
 **The Overview** shows where the revenue came from, in lists that each add up to it. Pressing a line shows only those sales everywhere on the page. [design.md](design.md#the-overview) has the plan and the reasons. `GET metrics/splits` answers all lists with one look at the sales. A test adds up the demo company's file a second time in plain Python and compares every line.
 
+### Added after the owner's third request: files that were read wrongly in silence
+
+| File | Before | Now |
+|---|---|---|
+| A quotation mark that is never closed | The rows below it became one cell. They were lost, and nothing said so | The import stops and names the row |
+| Text, a web page or XML with the name `.xls` | Refused as "an old Excel file" | Text is read. A page is refused with the way to save it properly |
+| A web page or PDF with the name `.csv` | Opened as a table of nonsense | Refused, with what it is and what to do |
+| Every whole row in quotation marks | One column | Read as the table it is |
+| `~` or `^` between the columns, UTF-16 without a mark at its start | One column, or refused | Read |
+| Russian, Greek or Chinese text in an old encoding | Wrong letters were shown and stored | Refused, with the way to save it. The encoding is not guessed |
+| A first row that is data | Used as the column names and lost | The preview warns that this row is not imported |
+| A newer export without a line that an older one had | The old line kept counting, and nothing said so | The preview names how many lines stay, and in which order |
+
+All 20 text tables in this repository, among them reviews with line breaks inside a cell, give the same rows with the new reader as with the old one. Comparing a file of 200,000 lines with what is stored takes about half a second.
+
 ## 8. Phase 9A: hardening on this computer
 
 Branch: `rebuild/phase-9a-hardening`

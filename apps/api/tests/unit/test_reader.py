@@ -167,3 +167,135 @@ def test_a_cover_sheet_is_passed_over():
     )
     found = look(open_book("a.xlsx", content))
     assert (found.table.sheet, found.dataset) == ("Orders", "sales")
+
+
+# --- Quotation marks that are never closed --------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("rows", "where"),
+    [
+        # To the end of the file
+        (['A1,"Mug,2', "A2,Plate,3", "A3,Bowl,4"], 2),
+        # Until the next quotation mark, far below
+        (["A1,Mug,2", 'A2,"Plate,3', "A3,Bowl,4", 'A4,"Cup, large",5', "A5,Jug,6"], 3),
+        # In the last row, where nothing follows
+        (["A1,Mug,2", 'A2,"Plate,3'], 3),
+    ],
+)
+def test_an_open_quotation_mark_does_not_swallow_rows(rows, where):
+    content = "\n".join(["Order,Product,Quantity", *rows, ""]).encode()
+    with pytest.raises(FileProblem, match=rf"row {where} .*never closed"):
+        list(read_table("a.csv", content).rows)
+
+
+def test_an_open_quotation_mark_in_a_long_file():
+    rows = ["Order,Product,Quantity", 'A1,"Mug,2', *(f"A{n},Plate,3" for n in range(20_000))]
+    with pytest.raises(FileProblem, match=r"row 2 .*never closed"):
+        list(read_table("a.csv", "\n".join(rows).encode()).rows)
+
+
+@pytest.mark.parametrize(
+    ("cell", "value"),
+    [
+        ('5" pipe', '5" pipe'),
+        ('"5"" pipe"', '5" pipe'),
+        ('"5" pipe', "5 pipe"),
+        ('"12 High Street\n\nLeeds"', "12 High Street\n\nLeeds"),
+        ('"She said ""wow""\nand left"', 'She said "wow"\nand left'),
+    ],
+)
+def test_other_quotation_marks_are_read_as_before(cell, value):
+    content = f"Order,Product,Quantity\nA1,{cell},2\nA2,Plate,3\n".encode()
+    assert list(read_table("a.csv", content).rows) == [
+        (2, ["A1", value, "2"]),
+        (3, ["A2", "Plate", "3"]),
+    ]
+
+
+# --- Files that are not what their name says -------------------------------------
+
+
+@pytest.mark.parametrize("name", ["a.csv", "a.xls", "a.txt"])
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        (b"<!DOCTYPE html>\n<html><table><tr><td>Order</td></tr></table></html>", "web page"),
+        (b"\xef\xbb\xbf  <table><tr><td>Order</td></tr></table>", "web page"),
+        (b'<?xml version="1.0"?>\n<Workbook><Worksheet/></Workbook>', "web page or XML"),
+        (b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\n", "PDF"),
+    ],
+)
+def test_a_page_or_a_pdf_with_the_name_of_a_table(name, content, message):
+    with pytest.raises(FileProblem, match=message):
+        read_table(name, content)
+
+
+def test_text_with_the_name_of_an_old_excel_file():
+    table = read_table("export.xls", b"Order\tProduct\tQuantity\nA1\tMug\t2\n")
+    assert table.headers == ["Order", "Product", "Quantity"]
+    assert list(table.rows) == [(2, ["A1", "Mug", "2"])]
+
+
+# --- Other ways to write a table as text -----------------------------------------
+
+
+def test_whole_rows_in_quotation_marks():
+    content = b'"Order,Product,Quantity"\n"A1,""Mug, large"",2"\n"A2,Plate,3"\n'
+    table = read_table("a.csv", content)
+    assert table.headers == ["Order", "Product", "Quantity"]
+    assert list(table.rows) == [(2, ["A1", "Mug, large", "2"]), (3, ["A2", "Plate", "3"])]
+
+
+def test_one_column_in_quotation_marks_stays_one_column():
+    table = read_table("a.csv", b'"Product"\n"Mug"\n"Plate"\n')
+    assert (table.headers, list(table.rows)) == (["Product"], [(2, ["Mug"]), (3, ["Plate"])])
+
+
+@pytest.mark.parametrize("mark", ["~", "^"])
+def test_rare_marks_between_the_columns(mark):
+    table = read_table("a.txt", mark.join(["Order", "Qty\nA1", "2\n"]).encode())
+    assert (table.headers, list(table.rows)) == (["Order", "Qty"], [(2, ["A1", "2"])])
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_utf_16_without_a_mark_at_its_start(encoding):
+    table = read_table("a.csv", "Order,City\nA1,Málaga\nA2,हैदराबाद\n".encode(encoding))
+    assert table.headers == ["Order", "City"]
+    assert list(table.rows) == [(2, ["A1", "Málaga"]), (3, ["A2", "हैदराबाद"])]
+
+
+@pytest.mark.parametrize(
+    ("encoding", "text"),
+    [
+        ("cp1251", "Заказ;Товар;Количество\n1;Кружка;2\n"),
+        ("cp1253", "Παραγγελία;Προϊόν;Ποσότητα\n1;Κούπα;2\n"),
+        ("gbk", "订单编号;产品名称;数量\n1;陶瓷杯子;2\n"),
+    ],
+)
+def test_letters_of_an_unknown_alphabet_are_not_guessed(encoding, text):
+    with pytest.raises(FileProblem, match=r"letters .* cannot be read"):
+        read_table("a.csv", text.encode(encoding))
+
+
+def test_letters_of_western_languages_are_still_read():
+    text = "Commande;Ville;Note\n1;Besançon;créée à Noël\n2;Þýðing;ÄÖÜ äöü ß\n3;Ørsted;£££ 10–20\n"
+    table = read_table("a.csv", text.encode("cp1252"))
+    assert next(table.rows)[1] == ["1", "Besançon", "créée à Noël"]
+
+
+# --- A file without column names --------------------------------------------------
+
+
+def test_a_first_row_that_looks_like_data_is_pointed_out():
+    table = read_table("a.csv", b"1001,2026-01-03,Mug,2,500\n1002,2026-01-04,Plate,1,300\n")
+    assert table.heading_row == 1
+    assert "Row 1" in table.doubt and "not imported" in table.doubt
+
+
+@pytest.mark.parametrize(
+    "first", ["Order,Date,Product,Quantity,Amount", "Product,2023,2024,2025,2026"]
+)
+def test_proper_column_names_raise_no_doubt(first):
+    table = read_table("a.csv", f"{first}\n1001,2026-01-03,Mug,2,500\n".encode())
+    assert table.doubt is None

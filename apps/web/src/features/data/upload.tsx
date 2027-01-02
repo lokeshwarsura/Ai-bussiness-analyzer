@@ -8,6 +8,7 @@ import { api, call } from '../../lib/api'
 import type { Dataset, Schemas, UploadDetail } from '../../lib/api'
 import { count, fileSize, longDay, moment, money, plural } from '../../lib/format'
 import { datasets, uploads } from '../../lib/uploads'
+import { Unknown } from './contents'
 import { Matching } from './matching'
 import { Status } from './status'
 
@@ -54,7 +55,7 @@ export function UploadPage() {
     )
   }
   const dataset = kinds.data?.find((item) => item.key === upload.data?.dataset)
-  if (!upload.data || !dataset) {
+  if (!upload.data || !kinds.data) {
     return (
       <Page title="File">
         <Loading />
@@ -67,12 +68,18 @@ export function UploadPage() {
       aside={<Link to={companyPath(company, '/data')}>All files</Link>}
     >
       <p className="soft">
-        {dataset.label}, {fileSize(upload.data.file_size)}, added {moment(upload.data.created_at)}.{' '}
+        {dataset && `${dataset.label}, `}
+        {fileSize(upload.data.file_size)}, added {moment(upload.data.created_at)}.{' '}
         <span role="status">
           <Status value={upload.data.status} />
         </span>
       </p>
-      <Step key={upload.data.sheet} upload={upload.data} dataset={dataset} />
+      <Step
+        key={[upload.data.dataset, upload.data.sheet, upload.data.heading_row].join('/')}
+        upload={upload.data}
+        dataset={dataset}
+        kinds={kinds.data}
+      />
     </Page>
   )
 }
@@ -86,12 +93,12 @@ function useSteps(upload: UploadDetail) {
     queries.setQueryData(uploads.one(company.id, upload.id).queryKey, next)
 
   return {
-    sheet: useMutation({
-      mutationFn: (sheet: string) =>
+    layout: useMutation({
+      mutationFn: (body: Schemas['LayoutIn']) =>
         call(
-          api.POST('/api/v1/organisations/{organisation_id}/uploads/{upload_id}/sheet', {
+          api.POST('/api/v1/organisations/{organisation_id}/uploads/{upload_id}/layout', {
             params,
-            body: { sheet },
+            body,
           }),
         ),
       onSuccess,
@@ -136,9 +143,9 @@ function useSteps(upload: UploadDetail) {
   }
 }
 
-type StepProps = { upload: UploadDetail; dataset: Dataset }
+type StepProps = { upload: UploadDetail; dataset: Dataset | undefined; kinds: Dataset[] }
 
-function Step({ upload, dataset }: StepProps) {
+function Step({ upload, dataset, kinds }: StepProps) {
   const company = useCompany()
   const steps = useSteps(upload)
   const [changing, setChanging] = useState(false)
@@ -158,7 +165,7 @@ function Step({ upload, dataset }: StepProps) {
     )
   }
   if (status === 'committed') {
-    return <Imported upload={upload} steps={steps} hasMoney={dataset.uses_currency} />
+    return <Imported upload={upload} steps={steps} dataset={dataset} />
   }
   if (status === 'undone') {
     return (
@@ -186,6 +193,10 @@ function Step({ upload, dataset }: StepProps) {
       </Review>
     )
   }
+  const busy = steps.check.isPending || steps.layout.isPending
+  const problem = (steps.check.error ?? steps.layout.error ?? steps.discard.error)?.message
+  const shared = { upload, kinds, busy, problem, change: steps.layout.mutate }
+  if (!dataset) return <Unknown {...shared}>{discard}</Unknown>
   return (
     <>
       {status === 'failed' && (
@@ -194,11 +205,8 @@ function Step({ upload, dataset }: StepProps) {
         </div>
       )}
       <Matching
-        upload={upload}
+        {...shared}
         dataset={dataset}
-        busy={steps.check.isPending || steps.sheet.isPending}
-        problem={(steps.check.error ?? steps.sheet.error ?? steps.discard.error)?.message}
-        chooseSheet={(sheet) => steps.sheet.mutate(sheet)}
         check={(body) => steps.check.mutate(body, { onSuccess: () => setChanging(false) })}
       >
         {discard}
@@ -315,10 +323,12 @@ function Review({ upload, steps, change, children }: ReviewProps) {
   )
 }
 
-type ImportedProps = { upload: UploadDetail; steps: Steps; hasMoney: boolean }
+type ImportedProps = { upload: UploadDetail; steps: Steps; dataset: Dataset | undefined }
 
-function Imported({ upload, steps, hasMoney }: ImportedProps) {
+function Imported({ upload, steps, dataset }: ImportedProps) {
   const company = useCompany()
+  const hasMoney = dataset?.uses_currency
+  const label = (key: string) => dataset?.fields.find((field) => field.key === key)?.label ?? key
   const [asking, setAsking] = useState(false)
   return (
     <>
@@ -333,6 +343,9 @@ function Imported({ upload, steps, hasMoney }: ImportedProps) {
                 ? `The column ${upload.mapping.currency} gives the currency of the amounts.`
                 : `Amounts are in ${upload.currency}.`)}
             {hasMoney && upload.tax && TAX[upload.tax]}
+            {Object.entries(upload.fixed_values).map(
+              ([key, value]) => ` ${label(key)} was typed as ${value} for every row.`,
+            )}
           </p>
           <div className="form-actions">
             <Link className="button button-main" to={companyPath(company)}>

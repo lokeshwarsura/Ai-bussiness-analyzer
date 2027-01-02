@@ -327,10 +327,7 @@ def source_uploads(db: Session, ids: frozenset[uuid.UUID]) -> tuple[list[SourceU
         return [], 0
     uploads = db.scalars(select(Upload).where(Upload.id.in_(ids)).order_by(Upload.version)).all()
     return (
-        [
-            SourceUpload(id=item.id, filename=item.filename, version=item.version, tax=item.tax)
-            for item in uploads
-        ],
+        [SourceUpload.of(item) for item in uploads],
         sum(item.rejected_count or 0 for item in uploads),
     )
 

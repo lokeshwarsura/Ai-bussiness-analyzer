@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router'
 import { Download } from 'lucide-react'
 import { canImport, companyPath, useCompany } from '../../app/company'
-import { Button, ErrorBox, Field, Loading, Problem } from '../../components/basics'
+import { Button, ErrorBox, Field, Loading, Panel, Problem } from '../../components/basics'
 import { Page } from '../../components/page'
 import { api, call, download } from '../../lib/api'
 import { datasets, uploads } from '../../lib/uploads'
@@ -12,13 +12,13 @@ export function NewUpload() {
   const company = useCompany()
   const queries = useQueryClient()
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const [file, setFile] = useState<File>()
   const kinds = useQuery(datasets)
   const chosen = kinds.data?.find((item) => item.key === params.get('dataset'))
 
   const upload = useMutation({
-    mutationFn: ({ dataset, content }: { dataset: string; content: File }) =>
+    mutationFn: ({ dataset, content }: { dataset: string | undefined; content: File }) =>
       call(
         api.POST('/api/v1/organisations/{organisation_id}/uploads', {
           params: { path: { organisation_id: company.id } },
@@ -26,7 +26,7 @@ export function NewUpload() {
           body: { dataset, file: content as unknown as string },
           bodySerializer: () => {
             const form = new FormData()
-            form.set('dataset', dataset)
+            if (dataset) form.set('dataset', dataset)
             form.set('file', content)
             return form
           },
@@ -50,71 +50,69 @@ export function NewUpload() {
     )
   }
   return (
-    <Page title="Add a file">
-      {kinds.isPending && <Loading lines={6} />}
-      {kinds.isError && <ErrorBox error={kinds.error} retry={() => void kinds.refetch()} />}
-      {kinds.data && (
-        <form
-          className="form narrow"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (chosen && file) upload.mutate({ dataset: chosen.key, content: file })
-          }}
+    <Page title={chosen ? `Add ${chosen.label.toLowerCase()}` : 'Add a file'}>
+      <form
+        className="form narrow"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (file) upload.mutate({ dataset: chosen?.key, content: file })
+        }}
+      >
+        <Field
+          label="Choose a file or drop it here"
+          hint="CSV or Excel (.xlsx), as your shop, till or accounting system exports it. Up to 25 MB and 200,000 rows."
         >
-          <fieldset>
-            <legend className="legend">What does the file contain?</legend>
-            {kinds.data.map((item) => (
-              <label key={item.key} className="choice">
-                <input
-                  type="radio"
-                  name="dataset"
-                  value={item.key}
-                  required
-                  checked={chosen?.key === item.key}
-                  onChange={() => setParams({ dataset: item.key }, { replace: true })}
-                />
-                <span>
-                  <strong>{item.label}</strong>
-                </span>
-                <span className="soft">
-                  {item.description} Unlocks: {item.unlocks.join(', ')}.
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <Field
-            label="File"
-            hint="CSV or Excel (.xlsx), up to 25 MB and 200,000 rows. The first row must hold the column names. Nothing is imported until you confirm."
-          >
-            {(field) => (
-              <input
-                {...field}
-                type="file"
-                accept=".csv,.tsv,.txt,.xlsx"
-                required
-                onChange={(event) => {
-                  upload.reset()
-                  setFile(event.target.files?.[0])
-                }}
-              />
-            )}
-          </Field>
-          {(upload.error ?? template.error) && (
-            <Problem>{(upload.error ?? template.error)?.message}</Problem>
+          {(field) => (
+            <input
+              {...field}
+              className="drop"
+              type="file"
+              accept=".csv,.tsv,.txt,.xlsx"
+              required
+              onChange={(event) => {
+                upload.reset()
+                setFile(event.target.files?.[0])
+              }}
+            />
           )}
-          <div className="form-actions">
-            <Button type="submit" look="main" busy={upload.isPending}>
-              {upload.isPending ? 'Uploading' : 'Upload file'}
-            </Button>
-            {chosen && (
-              <Button busy={template.isPending} onClick={() => template.mutate(chosen.key)}>
-                <Download size={16} aria-hidden="true" />
-                Get an empty {chosen.label.toLowerCase()} template
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
+        </Field>
+        {upload.error && <Problem>{upload.error.message}</Problem>}
+        <div className="form-actions">
+          <Button type="submit" look="main" busy={upload.isPending}>
+            {upload.isPending ? 'Reading the file' : 'Upload file'}
+          </Button>
+        </div>
+        <p className="soft">
+          We work out what the file contains and show you. Nothing is imported until you confirm.
+        </p>
+      </form>
+
+      <Panel title="What you can add">
+        {kinds.isPending && <Loading lines={6} />}
+        {kinds.isError && <ErrorBox error={kinds.error} retry={() => void kinds.refetch()} />}
+        {kinds.data && (
+          <ul className="rows">
+            {kinds.data.map((item) => (
+              <li key={item.key}>
+                <div>
+                  <strong>{item.label}</strong>
+                  <p>{item.description}</p>
+                  <p className="soft">Unlocks: {item.unlocks.join(', ')}.</p>
+                </div>
+                <Button
+                  look="quiet"
+                  busy={template.isPending && template.variables === item.key}
+                  onClick={() => template.mutate(item.key)}
+                >
+                  <Download size={16} aria-hidden="true" />
+                  Empty {item.label.toLowerCase()} template
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {template.error && <Problem>{template.error.message}</Problem>}
+      </Panel>
     </Page>
   )
 }

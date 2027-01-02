@@ -9,7 +9,7 @@ from openpyxl import Workbook
 
 from app.core import jobs
 from app.core.jobs import run_all
-from tests.helpers import SALES_HEADER, sales_csv
+from tests.helpers import SALES_HEADER, check_body, sales_csv
 
 FIRST = sales_csv(
     "A1,1,TEA,2026-01-05,2,200", "A1,2,CUP,2026-01-05,1,50", "A2,1,TEA,2026-01-06,1,100"
@@ -219,9 +219,9 @@ def test_mapping_mistakes_are_refused(asha, shop):
     upload = asha.upload(shop, "sales", FIRST)
     path = f"/organisations/{shop}/uploads/{upload['id']}/check"
     mapping = {key: header for key, header in upload["mapping"].items() if key != "amount"}
-    missing = asha.send("POST", path, 422, json={"mapping": mapping, "currency": "INR"})
+    missing = asha.send("POST", path, 422, json=check_body(upload, mapping=mapping))
     assert "Line amount" in missing["detail"]
-    twice = {"mapping": {**upload["mapping"], "amount": "Quantity"}, "currency": "INR"}
+    twice = check_body(upload, mapping={**upload["mapping"], "amount": "Quantity"})
     assert "used twice" in asha.send("POST", path, 422, json=twice)["detail"]
 
 
@@ -238,7 +238,7 @@ def test_unusable_files_are_refused_at_the_door(asha, shop):
 def test_a_job_that_kills_its_process_stops_after_three_tries(asha, shop, monkeypatch, owner_sql):
     upload = asha.upload(shop, "sales", FIRST)
     path = f"/organisations/{shop}/uploads/{upload['id']}"
-    asha.send("POST", f"{path}/check", json={"mapping": upload["mapping"], "currency": "INR"})
+    asha.send("POST", f"{path}/check", json=check_body(upload))
 
     class ProcessDied(BaseException):
         pass

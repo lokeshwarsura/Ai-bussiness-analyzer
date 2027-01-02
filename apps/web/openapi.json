@@ -860,6 +860,7 @@
           "imports"
         ],
         "summary": "Upload File",
+        "description": "Without a type, the app says what the file seems to be.",
         "operationId": "upload_file",
         "security": [
           {
@@ -1019,13 +1020,13 @@
         }
       }
     },
-    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/sheet": {
+    "/api/v1/organisations/{organisation_id}/uploads/{upload_id}/layout": {
       "post": {
         "tags": [
           "imports"
         ],
-        "summary": "Choose Sheet",
-        "operationId": "choose_sheet",
+        "summary": "Choose Layout",
+        "operationId": "choose_layout",
         "security": [
           {
             "HTTPBearer": []
@@ -1058,7 +1059,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SheetIn"
+                "$ref": "#/components/schemas/LayoutIn"
               }
             }
           }
@@ -5007,20 +5008,26 @@
       },
       "Body_upload_file": {
         "properties": {
-          "dataset": {
-            "type": "string",
-            "title": "Dataset"
-          },
           "file": {
             "type": "string",
             "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
+          },
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
           }
         },
         "type": "object",
         "required": [
-          "dataset",
           "file"
         ],
         "title": "Body_upload_file"
@@ -5273,12 +5280,16 @@
       },
       "CheckIn": {
         "properties": {
-          "mapping": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "type": "object",
-            "title": "Mapping"
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
           },
           "sheet": {
             "anyOf": [
@@ -5290,6 +5301,27 @@
               }
             ],
             "title": "Sheet"
+          },
+          "heading_row": {
+            "type": "integer",
+            "title": "Heading Row"
+          },
+          "mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Mapping"
+          },
+          "fixed_values": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 200,
+              "minLength": 1
+            },
+            "type": "object",
+            "title": "Fixed Values",
+            "default": {}
           },
           "currency": {
             "type": "string",
@@ -5349,6 +5381,9 @@
         },
         "type": "object",
         "required": [
+          "dataset",
+          "sheet",
+          "heading_row",
           "mapping",
           "currency"
         ],
@@ -6370,6 +6405,10 @@
           "money": {
             "type": "boolean",
             "title": "Money"
+          },
+          "one_value": {
+            "type": "boolean",
+            "title": "One Value"
           }
         },
         "type": "object",
@@ -6378,7 +6417,8 @@
           "label",
           "required",
           "help",
-          "money"
+          "money",
+          "one_value"
         ],
         "title": "FieldOut"
       },
@@ -6950,6 +6990,32 @@
         ],
         "title": "GroupOut"
       },
+      "GuessOut": {
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "title": "Dataset"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "fits": {
+            "type": "boolean",
+            "title": "Fits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dataset",
+          "missing",
+          "fits"
+        ],
+        "title": "GuessOut"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7170,6 +7236,47 @@
           "revenue"
         ],
         "title": "LapsingOut"
+      },
+      "LayoutIn": {
+        "properties": {
+          "dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dataset"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          },
+          "heading_row": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Row"
+          }
+        },
+        "type": "object",
+        "title": "LayoutIn",
+        "description": "What to change. The rest is worked out again from the file."
       },
       "Limit": {
         "properties": {
@@ -9104,19 +9211,6 @@
         ],
         "title": "Segments"
       },
-      "SheetIn": {
-        "properties": {
-          "sheet": {
-            "type": "string",
-            "title": "Sheet"
-          }
-        },
-        "type": "object",
-        "required": [
-          "sheet"
-        ],
-        "title": "SheetIn"
-      },
       "Shown": {
         "properties": {
           "text": {
@@ -9242,6 +9336,14 @@
               }
             ],
             "title": "Tax"
+          },
+          "typed": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Typed",
+            "default": {}
           }
         },
         "type": "object",
@@ -9271,6 +9373,32 @@
           "state"
         ],
         "title": "Started"
+      },
+      "StartedFrom": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "filename": {
+            "type": "string",
+            "title": "Filename"
+          },
+          "committed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Committed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "filename",
+          "committed_at"
+        ],
+        "title": "StartedFrom",
+        "description": "An earlier import with the same columns, whose choices were taken over."
       },
       "SubscriptionOut": {
         "properties": {
@@ -9438,6 +9566,24 @@
         ],
         "title": "Theme"
       },
+      "TopRow": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "text"
+        ],
+        "title": "TopRow"
+      },
       "UploadDetail": {
         "properties": {
           "id": {
@@ -9446,7 +9592,14 @@
             "title": "Id"
           },
           "dataset": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Dataset"
           },
           "filename": {
@@ -9577,6 +9730,17 @@
             ],
             "title": "Sheet"
           },
+          "heading_row": {
+            "type": "integer",
+            "title": "Heading Row"
+          },
+          "top_rows": {
+            "items": {
+              "$ref": "#/components/schemas/TopRow"
+            },
+            "type": "array",
+            "title": "Top Rows"
+          },
           "columns": {
             "items": {
               "type": "string"
@@ -9601,12 +9765,46 @@
             "type": "array",
             "title": "Sample"
           },
+          "guesses": {
+            "items": {
+              "$ref": "#/components/schemas/GuessOut"
+            },
+            "type": "array",
+            "title": "Guesses"
+          },
+          "unclear": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "Unclear"
+          },
+          "started_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StartedFrom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "mapping": {
             "additionalProperties": {
               "type": "string"
             },
             "type": "object",
             "title": "Mapping"
+          },
+          "fixed_values": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Fixed Values"
           },
           "date_format": {
             "anyOf": [
@@ -9693,9 +9891,15 @@
           "undone_at",
           "sheets",
           "sheet",
+          "heading_row",
+          "top_rows",
           "columns",
           "sample",
+          "guesses",
+          "unclear",
+          "started_from",
           "mapping",
+          "fixed_values",
           "date_format",
           "decimal_mark",
           "answers",
@@ -9715,7 +9919,14 @@
             "title": "Id"
           },
           "dataset": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Dataset"
           },
           "filename": {

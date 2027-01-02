@@ -238,7 +238,7 @@ def test_another_currency_is_left_out_and_counted(asha, shop):
     assert {item["needs_upload"] for item in found["figures"]} == {None}
 
     rupees = f"{HEADER}\n2026-01-05,Search,,100,10,200\n2026-01-31,Search,,100,10,200\n"
-    asha.import_file(shop, "marketing", rupees, "rupees.csv")
+    asha.import_file(shop, "marketing", rupees, "rupees.csv", currency="INR")
     spend = figures(asha, shop)["spend"]
     assert spend["value"] == "200"
     assert spend["provenance"]["excluded"] == [

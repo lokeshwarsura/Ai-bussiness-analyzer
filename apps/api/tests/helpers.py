@@ -74,7 +74,7 @@ class Person:
     def upload(
         self,
         company: str,
-        dataset: str,
+        dataset: str | None,
         content: str | bytes,
         filename: str = "file.csv",
         status: int = 201,
@@ -84,14 +84,13 @@ class Person:
             "POST",
             f"/organisations/{company}/uploads",
             status,
-            data={"dataset": dataset},
+            data={"dataset": dataset} if dataset else {},
             files={"file": (filename, data)},
         )
 
     def check(self, company: str, upload: dict, **choices) -> dict:
-        body = {"mapping": upload["mapping"], "currency": upload["currency"], **choices}
         path = f"/organisations/{company}/uploads/{upload['id']}"
-        self.send("POST", f"{path}/check", json=body)
+        self.send("POST", f"{path}/check", json=check_body(upload, **choices))
         run_all()
         return self.get(path)
 
@@ -104,7 +103,7 @@ class Person:
     def import_file(
         self,
         company: str,
-        dataset: str,
+        dataset: str | None,
         content: str | bytes,
         filename: str = "file.csv",
         skip_rejected: bool = False,
@@ -126,6 +125,12 @@ class Person:
 
     def revenue(self, company: str, **params) -> str | None:
         return self.figures(company, **params)["revenue"]["value"]
+
+
+def check_body(upload: dict, **choices) -> dict:
+    """The choices for a file, with the layout that the person has on the screen."""
+    seen = {name: upload[name] for name in ("dataset", "sheet", "heading_row")}
+    return seen | {"mapping": upload["mapping"], "currency": upload["currency"]} | choices
 
 
 SALES_HEADER = "Order ID,Line number,Product ID,Order date,Quantity,Line amount"

@@ -226,6 +226,11 @@ function Working({ label, provenance, figure, text, ordersLink, uploadLink }: Ex
                   <Link to={uploadLink(upload.id)}>{upload.filename}</Link>, import{' '}
                   {upload.version}
                   {upload.tax && TAX[upload.tax]}
+                  {Object.entries(upload.typed).map(([field, value]) => (
+                    <span key={field} className="cell-note">
+                      {field} typed by hand for this file: {value}
+                    </span>
+                  ))}
                 </li>
               ))}
             </ul>

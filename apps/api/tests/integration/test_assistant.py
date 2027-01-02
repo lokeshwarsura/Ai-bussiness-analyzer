@@ -11,7 +11,7 @@ from app.assistant.routes import KEPT
 from app.core import jobs
 from app.core.config import get_settings
 from app.core.jobs import run_all, run_next
-from tests.helpers import sales_csv
+from tests.helpers import check_body, sales_csv
 from tests.provider import THINKING, answer_text, connect, error, stop, use
 
 HELLO = "I can tell you about your sales."
@@ -351,7 +351,7 @@ def test_the_provider_is_not_named_with_its_own_errors_in_the_log(asha, sold, pr
 def test_a_question_does_not_wait_for_other_work(asha, sold, provider, monkeypatch):
     upload = asha.upload(sold, "sales", sales_csv("B1,1,TEA,2026-03-11,1,100"))
     path = f"/organisations/{sold}/uploads/{upload['id']}"
-    body = {"mapping": upload["mapping"], "currency": upload["currency"]}
+    body = check_body(upload)
     asha.send("POST", f"{path}/check", json=body)
     provider.says(HELLO)
     ask(asha, sold)

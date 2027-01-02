@@ -29,3 +29,6 @@ retail transcript/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Notes the Supabase command line keeps on this computer
+supabase/.temp/

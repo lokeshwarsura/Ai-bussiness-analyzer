@@ -352,6 +352,13 @@ def test_a_calculated_amount_is_announced():
     ]
 
 
+def test_a_heading_that_names_another_currency():
+    assert warnings("sales", f"{BASE},Amount (USD)") == [
+        "The column Amount (USD) says USD, but its amounts will be read as INR."
+    ]
+    assert warnings("sales", f"{BASE},Amount (USD)", "USD") == []
+
+
 def test_purchases_are_not_sales():
     assert warnings("sales", f"{BASE},Amount,Supplier") == [
         "The column Supplier suggests that this file lists what you bought, not what you sold."

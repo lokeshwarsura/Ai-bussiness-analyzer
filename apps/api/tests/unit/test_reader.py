@@ -1,11 +1,12 @@
 import io
-from datetime import datetime
+from datetime import datetime, time
 
 import pytest
 from openpyxl import Workbook
 
 from app.imports.datasets import CUSTOMERS, SALES, suggest_mapping
-from app.imports.reader import FileProblem, read_table
+from app.imports.reader import FileProblem, open_book, read_table
+from app.imports.recognise import look
 
 
 def excel(*sheets: tuple[str, list[list]]) -> bytes:
@@ -92,3 +93,77 @@ def test_mapping_suggestions():
         "customer_id": "Customer",
     }
     assert suggest_mapping(CUSTOMERS, ["Id", "Id (2)"]) == {"customer_id": "Id"}
+
+
+# --- Where the headings are -----------------------------------------------------
+
+
+def heading(*rows: str, name: str = "a.csv") -> int:
+    return read_table(name, "\n".join(rows).encode()).heading_row
+
+
+def test_headings_below_a_title():
+    rows = ["Harbour Traders", "Sales Register", "", "Date;No;Amount", "3-Apr-2026;1;5,50"]
+    table = read_table("a.csv", "\n".join(rows).encode())
+    assert (table.heading_row, table.headers) == (4, ["Date", "No", "Amount"])
+    assert list(table.rows) == [(5, ["3-Apr-2026", "1", "5,50"])]
+
+
+def test_a_tidy_file_starts_with_its_headings():
+    assert heading("A,B,C", "x,y,z", "u,v,w") == 1
+    assert heading("Store,2024,2025", "North,1,2") == 1
+    assert heading("A", "x") == 1
+
+
+def test_a_short_table_of_settings_above_the_headings():
+    top = ["From,1 Apr 2026,,,,", "To,30 Apr 2026,,,,"]
+    assert heading(*top, "Date,No,Item,Qty,Rate,Amount", "3-Apr-2026,1,Chai,2,50,100") == 3
+
+
+def test_a_year_or_an_empty_word_can_be_a_heading():
+    rows = ["A,Soap,x", "B,Brush,y", "C,Comb,z"]
+    assert heading("Product ID,Name,2024", *rows) == 1
+    assert heading("Product ID,Name,NA", *rows) == 1
+    assert heading("Name,2024", "Soap,x", "Brush,y") == 1
+
+
+def test_a_row_with_too_many_cells_is_not_the_heading():
+    broken = "B,bad, slow, late, rude, never again,1"
+    assert heading("Product ID,Review text,Rating", "A,good,5", broken, "C,fine,4") == 1
+    assert heading("Product ID,Review text,Rating", broken) == 1
+
+
+def test_a_heading_far_down_can_be_chosen_again():
+    notes = [f"Note {number}" for number in range(1, 31)]
+    table = read_table("a.csv", "\n".join([*notes, "A,B,C,D,E", *["1,2,3,4,5"] * 4]).encode())
+    assert table.heading_row == 31
+    assert 31 in [row for row, _ in table.top_rows]
+
+
+def test_a_cell_that_holds_a_time_does_not_stop_the_upload():
+    rows = [["Order ID", "Date", "SKU", "Qty", "Amount", "Cancelled on"]]
+    content = excel(("Orders", rows + [["1", datetime(2026, 4, 3), "A", 1, 5, time(0, 0)]] * 2))
+    assert look(open_book("a.xlsx", content)).dataset == "sales"
+
+
+def test_the_person_can_choose_the_heading_row():
+    content = b"A,B\nC,D\n1,2\n"
+    table = read_table("a.csv", content, heading_row=2)
+    assert (table.headers, list(table.rows)) == (["C", "D"], [(3, ["1", "2"])])
+    with pytest.raises(FileProblem, match="Row 9 "):
+        read_table("a.csv", content, heading_row=9)
+
+
+def test_the_first_rows_are_kept_to_choose_from():
+    table = read_table("a.csv", b"Title\n\nA,B\n1,2\n")
+    assert table.top_rows == [(1, "Title"), (3, "A, B"), (4, "1, 2")]
+
+
+def test_a_cover_sheet_is_passed_over():
+    content = excel(
+        ("Notes", [["Read me"], ["Made in April"]]),
+        ("Orders", [["Order ID", "Date", "SKU", "Qty", "Amount"], ["1", "2026-04-03", "A", 1, 5]]),
+        ("Empty", []),
+    )
+    found = look(open_book("a.xlsx", content))
+    assert (found.table.sheet, found.dataset) == ("Orders", "sales")

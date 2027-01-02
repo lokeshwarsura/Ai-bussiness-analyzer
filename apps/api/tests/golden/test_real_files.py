@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers import check_body
+
 FILES = Path(__file__).parents[1] / "files"
 SHOPIFY = {
     "order_id": "Name",
@@ -288,6 +290,6 @@ def test_answers_are_kept_and_go_with_the_sheet(asha, shop, check):
 
 def test_unknown_answers_are_refused(asha, shop):
     upload = asha.upload(shop, "sales", (FILES / "cost_of_the_line.csv").read_bytes())
-    body = {"mapping": upload["mapping"], "currency": "INR", "answers": {"cost_is": "maybe"}}
+    body = check_body(upload, answers={"cost_is": "maybe"})
     path = f"/organisations/{shop}/uploads/{upload['id']}/check"
     assert asha.request("POST", path, json=body).status_code == 422

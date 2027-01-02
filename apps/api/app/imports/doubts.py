@@ -13,7 +13,8 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.numbers import money_per, plain
-from app.imports.datasets import SALES, Dataset, simplify, total_of_an_order
+from app.imports.datasets import SALES, Dataset, total_of_an_order
+from app.imports.names import currency_in, same_name, words
 from app.imports.parsing import Share
 from app.imports.reader import FileProblem
 
@@ -174,9 +175,7 @@ def _discount(rows: list[Values], mapping: dict[str, str], answers: Answers) -> 
         return None
     column = mapping["discount"]
     plain_ones = [row for row in rows if isinstance(row["discount"], Decimal) and row["discount"]]
-    named_percent = "%" in column or not {"percent", "percentage", "pct", "rate"}.isdisjoint(
-        simplify(column).split()
-    )
+    named_percent = not {"percent", "rate"}.isdisjoint(words(column))
     small = all(row["discount"] <= 1 for row in plain_ones)
     if not plain_ones or not (small or named_percent):
         return None
@@ -253,8 +252,8 @@ def _cost(rows: list[Values], mapping: dict[str, str], answers: Answers) -> dict
     if "unit_cost" not in mapping or answers.cost_is:
         return None
     column = mapping["unit_cost"]
-    words = set(simplify(column).split())
-    if words & _ONE_UNIT and not words & _ALL_UNITS:
+    named = set(words(column))
+    if named & _ONE_UNIT and not named & _ALL_UNITS:
         return None
     several = [
         row for row in rows if row["unit_cost"] and row["quantity"] and abs(row["quantity"]) != 1
@@ -280,7 +279,7 @@ def find_warnings(
     """What could make the figures wrong although every row is fine. `headers`
     are the columns that hold something."""
     keys = {item.key for item in dataset.fields}
-    unused = {name: simplify(name) for name in headers if name not in mapping.values()}
+    unused = [name for name in headers if name not in mapping.values()]
     found: list[str] = []
 
     def not_used(names: Iterable[str], consequence: str) -> None:
@@ -291,15 +290,22 @@ def find_warnings(
         if key not in keys or key in mapping:
             return []
         item = dataset.field(key)
-        names = {simplify(name) for name in (item.label, item.key, *item.also_called)}
-        return [name for name, simple in unused.items() if simple in names]
+        names = (item.label, item.key, *item.also_called, *item.or_else)
+        return [header for header in unused if any(same_name(header, name) for name in names)]
 
     not_used(called("currency"), f"Every amount will be read as {currency}.")
+    if "currency" not in mapping:
+        found.extend(
+            f"The column {header} says {currency_in(header)}, but its amounts will be read as "
+            f"{currency}."
+            for key, header in mapping.items()
+            if dataset.field(key).kind == "money" and currency_in(header) not in (None, currency)
+        )
     if dataset is not SALES:
         return found
     not_used([*called("status"), *called("cancelled_on")], "Cancelled orders would count as sales.")
     not_used(
-        [name for name, simple in unused.items() if "refund" in simple],
+        [name for name in unused if any(word.startswith("refund") for word in words(name))],
         "Refunds in it will not be taken off.",
     )
     if "amount" in mapping:
@@ -314,7 +320,7 @@ def find_warnings(
         )
         if "discount" not in mapping:
             not_used(
-                [name for name, simple in unused.items() if "discount" in simple.split()],
+                [name for name in unused if "discount" in words(name)],
                 "Discounts in it will not be taken off.",
             )
     # Not "purchase" alone: Amazon calls the day of a sale the purchase date.
@@ -322,6 +328,6 @@ def find_warnings(
     found.extend(
         f"The column {name} suggests that this file lists what you bought, not what you sold."
         for name in headers
-        if any(word in simplify(name) for word in bought)
+        if any(phrase in " ".join(words(name)) for phrase in bought)
     )
     return found

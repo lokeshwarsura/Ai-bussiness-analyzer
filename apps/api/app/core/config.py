@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LOCAL_ONLY_PREFIX = "local-only"
@@ -31,6 +31,18 @@ class Settings(BaseSettings):
     max_uploads_per_hour: int = 60
     max_reports_per_hour: int = 30
     max_stored_errors: int = 1_000
+
+    # The assistant. Without a key it stays switched off for everybody.
+    anthropic_api_key: SecretStr | None = None
+    assistant_model: str = "claude-opus-5-6"
+    max_questions_per_hour: int = 60
+    questions_at_once: int = 3
+
+    @field_validator("anthropic_api_key")
+    @classmethod
+    def no_empty_key(cls, value: SecretStr | None) -> SecretStr | None:
+        """An empty line in a settings file is not a key."""
+        return value if value and value.get_secret_value().strip() else None
 
     @model_validator(mode="after")
     def check_sign_in(self) -> "Settings":

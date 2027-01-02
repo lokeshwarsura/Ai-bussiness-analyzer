@@ -8,10 +8,14 @@ from tempfile import gettempdir
 
 from sqlalchemy.exc import OperationalError
 
+import app.assistant.tasks
 import app.demo
 import app.imports.tasks
-import app.reports.tasks  # noqa: F401  (these modules register their jobs)
-from app.core.jobs import run_next
+import app.reports.tasks
+from app.core.config import get_settings
+from app.core.jobs import MAIN, run_next
+
+# The modules with tasks are imported because that registers their jobs.
 
 IDLE_SECONDS = 1.0
 HEARTBEAT = Path(gettempdir()) / "analyzer-worker-heartbeat"
@@ -19,21 +23,48 @@ HEARTBEAT = Path(gettempdir()) / "analyzer-worker-heartbeat"
 log = logging.getLogger("worker")
 
 
-def main() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    stop = threading.Event()
-    for name in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(name, lambda *_: stop.set())
-    log.info("Worker started")
+def work(lane: str, stop: threading.Event) -> None:
+    """Runs the jobs of one lane, one after the other, until it is told to stop."""
     while not stop.is_set():
         try:
-            worked = run_next()
-            HEARTBEAT.touch()
+            worked = run_next(lane)
+            if lane == MAIN:
+                HEARTBEAT.touch()
         except OperationalError:
             log.warning("The database is not reachable. Trying again.")
             worked = False
         if not worked:
             stop.wait(IDLE_SECONDS)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # Its client writes a line for every request, also when all is well.
+    logging.getLogger("httpx2").setLevel(logging.WARNING)
+    stop = threading.Event()
+    for name in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(name, lambda *_: stop.set())
+    broken: list[BaseException] = []
+
+    def beside(lane: str) -> None:
+        try:
+            work(lane, stop)
+        except BaseException as problem:
+            # Without this the worker would go on and never answer again.
+            log.exception("The lane %s broke down", lane)
+            broken.append(problem)
+            stop.set()
+
+    threads = [
+        threading.Thread(target=beside, args=(app.assistant.tasks.LANE,), daemon=True)
+        for _ in range(get_settings().questions_at_once)
+    ]
+    for thread in threads:
+        thread.start()
+    log.info("Worker started")
+    work(MAIN, stop)
+    if broken:
+        raise SystemExit(1)
     log.info("Worker stopped")
 
 

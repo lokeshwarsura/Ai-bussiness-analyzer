@@ -58,6 +58,8 @@ class Organisation(Base):
     timezone: Mapped[str]
     financial_year_start_month: Mapped[int]
     is_demo: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    assistant_on: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    """Only an owner turns it on, because it sends figures to a model provider."""
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -139,6 +141,22 @@ class AnalysisRun(Base):
     # The clock, not the start of the transaction: a demo company imports all of
     # its files in one, and the newest run must be the newest.
     created_at: Mapped[datetime] = mapped_column(server_default=func.clock_timestamp())
+    finished_at: Mapped[datetime | None]
+
+
+class Question(Base):
+    """What one person asked the assistant. Nobody else in the company sees it."""
+
+    __tablename__ = "question"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = _organisation()
+    user_id: Mapped[uuid.UUID]
+    question: Mapped[str]
+    status: Mapped[str] = mapped_column(server_default="waiting")
+    answer: Mapped[dict[str, Any] | None]
+    failure: Mapped[str | None]
+    created_at: Mapped[datetime] = _created_at()
     finished_at: Mapped[datetime | None]
 
 

@@ -231,6 +231,14 @@ def test_report_figures_equal_screen_figures(report):
             assert Decimal(str(row[f"{heading} (INR)"])) == amounts.estimate(value)
             assert amounts.written(value, "estimate", "INR") in pdf
 
+    # Each figure behind a suggestion has its source as well.
+    origins = [row for row in rows_of(workbook["Sources"]) if row["Section"] == "Suggestions"]
+    evidence = [figure for item in screen("actions")["actions"] for figure in item["evidence"]]
+    assert len(evidence) > 3
+    for row, figure in zip(origins, evidence, strict=True):
+        assert row["Figure or table"].startswith(figure["label"])
+        assert row["What it means"] == figure["provenance"]["definition"]
+        assert row["Rows used"] == figure["provenance"]["records_used"]
     # Suggestions are the ones on their screen, with the same evidence.
     suggestions = rows_of(workbook["What is worth doing"])
     assert [row["Suggestion"] for row in suggestions] == [

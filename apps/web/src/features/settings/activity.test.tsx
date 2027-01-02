@@ -25,3 +25,18 @@ it('says in words what was done with reports', async () => {
   expect(screen.getByRole('cell', { name: 'Made a report' })).toBeVisible()
   expect(screen.getByRole('cell', { name: 'Deleted a report' })).toBeVisible()
 })
+
+it('says when the assistant was turned on or off', async () => {
+  const event = (id: number, action: string) => ({
+    id,
+    action,
+    detail: {},
+    email: 'owner@example.test',
+    created_at: '2026-04-01T09:30:00Z',
+  })
+  openApp(shop, '/settings', {
+    '/activity': () => json([event(2, 'assistant_off'), event(1, 'assistant_on')]),
+  })
+  expect(await screen.findByRole('cell', { name: 'Turned the assistant on' })).toBeVisible()
+  expect(screen.getByRole('cell', { name: 'Turned the assistant off' })).toBeVisible()
+})

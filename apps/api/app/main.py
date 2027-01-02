@@ -4,6 +4,7 @@ from fastapi import APIRouter, FastAPI, Request, Response
 from sqlalchemy import text
 
 from app.analytics.routes import router as analytics_router
+from app.assistant.routes import router as assistant_router
 from app.core.config import get_settings
 from app.core.db import app_engine
 from app.imports.routes import router as imports_router
@@ -54,6 +55,7 @@ def create_app() -> FastAPI:
         analytics_router,
         actions_router,
         reports_router,
+        assistant_router,
     ):
         app.include_router(router, prefix=PREFIX)
     return app

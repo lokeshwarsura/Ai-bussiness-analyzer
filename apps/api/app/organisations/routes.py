@@ -6,8 +6,10 @@ from typing import Annotated, Any
 from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from psycopg.errors import LockNotAvailable
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.auth.identity import Current, signed_in
@@ -28,6 +30,8 @@ from app.organisations.export import export_zip
 router = APIRouter(tags=["companies"])
 
 INVITATION_DAYS = 14
+PATIENCE = "5s"
+"""How long deleting a company waits for work that is running."""
 SignedIn = Annotated[Current, Depends(signed_in)]
 
 
@@ -454,5 +458,16 @@ def delete_company(body: DeleteIn, context: Owner) -> None:
     if body.confirm_name.strip() != organisation.name:
         raise HTTPException(422, "The name does not match. Nothing was deleted.")
     audit.record(db, "company_deleted", organisation_id=organisation.id, user_id=context.user_id)
-    db.execute(delete(Organisation).where(Organisation.id == organisation.id))
+    # A job that is running is locked, and the answer to a question can take minutes.
+    db.execute(text("select set_config('lock_timeout', :wait, true)"), {"wait": PATIENCE})
+    try:
+        db.execute(delete(Organisation).where(Organisation.id == organisation.id))
+    except OperationalError as problem:
+        if not isinstance(problem.orig, LockNotAvailable):
+            raise
+        raise HTTPException(
+            409,
+            "An import, a report or a question to the assistant is still running. Nothing was "
+            "deleted. Try again in a few minutes.",
+        ) from None
     db.commit()

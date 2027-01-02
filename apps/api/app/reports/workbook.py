@@ -248,11 +248,7 @@ def _sources(sheet: Worksheet, document: Document) -> None:
     row = _heading(sheet, document, "Where each figure comes from")
     _header(sheet, row, SOURCE_COLUMNS)
     for section in document.sections:
-        origins = [
-            *((figure.label, figure.provenance) for figure in section.figures),
-            *((table.title, table.origin) for table in section.tables if table.origin),
-        ]
-        for name, origin in origins:
+        for name, origin in section.origins:
             row += 1
             for column, (value, shape) in enumerate(_source(section.title, name, origin), 1):
                 _put(sheet, row, column, value, shape)

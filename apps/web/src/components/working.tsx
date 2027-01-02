@@ -54,11 +54,17 @@ type Links = {
   addLink?: (dataset: string) => string
 }
 
-/** A figure, or a table whose rows all come from the same place. */
-type Explained = { label: string; provenance: Schemas['Provenance']; figure?: Figure }
+/** A figure, a table whose rows all come from the same place, or a figure that is
+ * already written out. */
+type Explained = {
+  label: string
+  provenance: Schemas['Provenance']
+  figure?: Figure
+  text?: string
+}
 type Show = { open: (shown: Explained) => void; addLink?: Links['addLink'] }
 
-const WorkingContext = createContext<Show>({ open: () => {} })
+export const WorkingContext = createContext<Show>({ open: () => {} })
 
 export function WorkingProvider({ children, ...links }: Links & { children: ReactNode }) {
   const { key } = useLocation()
@@ -156,11 +162,12 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
   )
 }
 
-function Working({ label, provenance, figure, ordersLink, uploadLink }: Explained & Links) {
+function Working({ label, provenance, figure, text, ordersLink, uploadLink }: Explained & Links) {
+  const value = figure ? shownValue(figure) : text
   return (
     <div className="working">
       <p className="working-label">{label}</p>
-      {figure && <p className="working-value">{shownValue(figure)}</p>}
+      {value && <p className="working-value">{value}</p>}
       {figure?.reason && <p>{figure.reason}</p>}
       <dl>
         <dt>What it means</dt>

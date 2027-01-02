@@ -20,6 +20,7 @@ os.environ.update(
     AUTH_JWT_SECRET=SECRET,
 )
 os.environ.pop("AUTH_DATABASE_URL", None)
+os.environ.pop("ANTHROPIC_API_KEY", None)  # no test may reach the model provider
 
 import psycopg  # noqa: E402
 import pytest  # noqa: E402

@@ -1,0 +1,228 @@
+"""The check that every answer passes before somebody sees it.
+
+It refuses an answer with a number that no look-up returned. What passes is
+taken apart, so that the screen can show where each figure comes from.
+"""
+
+import re
+import unicodedata
+from typing import Literal
+
+from pydantic import BaseModel
+
+from app.assistant.facts import Fact, Facts, LookUp, Screen
+from app.assistant.number_words import numbers_in
+from app.metrics.figure import PeriodOut, Provenance
+from app.metrics.sales import Dimension
+
+_REFERENCE = re.compile(r"\{(f\d+)\}")
+_LINK = re.compile(r"://|\bwww\.|\]\(", re.IGNORECASE)
+_LIST = re.compile(r"^[-*•]\s+")
+# What would change a value if it stood right next to it.
+_JOINED_BEFORE = re.compile(r"[^\W_]$|[-−–~<>≈=+±]$|\d[.,]$")
+_JOINED_AFTER = re.compile(r"^[^\W_]|^[.,]\d")
+# The same with a space between: “₹700.00 cr” or “14 times as many”.
+_SIGN_BEFORE = re.compile(r"\bnegative\s+$", re.IGNORECASE)
+_SCALE_AFTER = re.compile(
+    r"""^\s+(?: (?:k|m|mn|mln|b|bn|tn|cr|crs|l|lac|x|pc|pct)\b
+    | times\s+(?:as|the|more|less|fewer|higher|lower|greater|larger|bigger|smaller|better)\b )""",
+    re.VERBOSE | re.IGNORECASE,
+)
+
+
+class Part(BaseModel):
+    text: str
+    figure: int | None = None
+    """The place in `figures`. None for words."""
+
+
+class Paragraph(BaseModel):
+    kind: Literal["text", "item"]
+    parts: list[Part]
+
+
+class Shown(BaseModel):
+    text: str
+    label: str
+    provenance: Provenance
+
+
+class Limit(BaseModel):
+    kind: Dimension
+    name: str
+    key: str
+    """Empty for what is not recorded, as in the address of a screen."""
+
+
+class Source(BaseModel):
+    """One look-up, and the screen that shows the same."""
+
+    title: str
+    screen: Screen
+    period: PeriodOut | None
+    only: list[Limit]
+
+
+class Reply(BaseModel):
+    paragraphs: list[Paragraph]
+    figures: list[Shown]
+    sources: list[Source]
+
+
+class Refused(Exception):
+    def __init__(self, problems: list[str]) -> None:
+        super().__init__("; ".join(problems))
+        self.problems = problems
+
+
+def source_of(item: LookUp) -> Source:
+    searched = f", names with “{item.search}”" if item.search else ""
+    return Source(
+        title=item.title + searched,
+        screen=item.screen,
+        period=item.period,
+        only=[Limit(kind=kind, name=name, key=key) for kind, (name, key) in item.only.items()],
+    )
+
+
+def sources_of(items: list[LookUp]) -> list[Source]:
+    """Each one once, in the order of their first use."""
+    out: list[Source] = []
+    for item in map(source_of, items):
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def check(text: str, facts: Facts) -> Reply:
+    lines = _lines(text)
+    if not lines:
+        raise Refused(["The answer is empty."])
+    pieces = [(kind, _REFERENCE.split(line)) for kind, line in lines]
+    own = [words for _, parts in pieces for words in parts[::2]]
+    cited = [name for _, parts in pieces for name in parts[1::2]]
+    # Before anything is normalised, because Ⅳ would become the letters IV.
+    typed = "\n".join(_REFERENCE.split(text)[::2])
+    problems = [*_wording(own, typed), *_references(cited, own, facts)]
+    for _, parts in pieces:
+        for place in range(1, len(parts), 2):
+            before, after = parts[place - 1], parts[place + 1]
+            if (
+                _JOINED_BEFORE.search(before)
+                or _JOINED_AFTER.search(after)
+                or _SIGN_BEFORE.search(before)
+                or _SCALE_AFTER.search(after)
+                or (place > 1 and not before)
+            ):
+                problems.append(
+                    f"Something is joined to {{{parts[place]}}}. A reference stands alone. It "
+                    "already has its sign and unit."
+                )
+    if not problems:
+        problems += _names(pieces, facts)
+    if problems:
+        raise Refused(list(dict.fromkeys(problems)))
+    return _answer(pieces, [facts.known[name] for name in cited])
+
+
+def _lines(text: str) -> list[tuple[Literal["text", "item"], str]]:
+    # Compatibility forms such as ½ and full-width digits become plain ones, and
+    # invisible letters go, so that neither can hide a number.
+    text = "".join(
+        letter
+        for letter in unicodedata.normalize("NFKC", text)
+        if letter == "\n" or unicodedata.category(letter)[0] != "C"
+    )
+    out: list[tuple[Literal["text", "item"], str]] = []
+    for line in text.replace("**", "").replace("`", "").splitlines():
+        line = re.sub(r"^#+\s+", "", line.strip())
+        words = _LIST.sub("", line)
+        if words:
+            out.append(("text" if words == line else "item", words))
+    return out
+
+
+def _wording(own: list[str], typed: str) -> list[str]:
+    problems = []
+    text = "\n".join(own)
+    if found := numbers_in(text) + numbers_in(typed):
+        problems.append(
+            f"These are numbers that you wrote yourself: {', '.join(dict.fromkeys(found))}. Use "
+            "the reference of a value, or leave it out."
+        )
+    if any(letter == "%" or unicodedata.category(letter) == "Sc" for letter in text):
+        problems.append("There is a percent or currency sign. References already have theirs.")
+    if _LINK.search(text):
+        problems.append("There is a link. The screen adds the links.")
+    if any(line.startswith("|") for line in own):
+        problems.append("There is a table. Write sentences or a list with “- ”.")
+    if any(letter.isalpha() and "LATIN" not in unicodedata.name(letter, "") for letter in text):
+        problems.append("Answer in English. Write names by their reference.")
+    return problems
+
+
+def _references(cited: list[str], own: list[str], facts: Facts) -> list[str]:
+    unknown = [f"{{{name}}}" for name in cited if name not in facts.known]
+    unknown += re.findall(r"[{}]\S*", " ".join(own))
+    if not unknown:
+        return []
+    return [f"There is no such reference: {', '.join(dict.fromkeys(unknown))}."]
+
+
+def _names(pieces: list[tuple[str, list[str]]], facts: Facts) -> list[str]:
+    """A right figure under a wrong name is a wrong answer."""
+    whole = "\n".join(
+        "".join(facts.known[part].text if place % 2 else part for place, part in enumerate(parts))
+        for _, parts in pieces
+    ).casefold()
+    problems = []
+    for name in dict.fromkeys(name for _, parts in pieces for name in parts[1::2]):
+        for group in facts.known[name].about:
+            if not any(_says(whole, item.casefold()) for item in group):
+                problems.append(_missing(name, facts.known[name], group, facts))
+    return problems
+
+
+def _says(text: str, name: str) -> bool:
+    """As words of their own: “unhappy” does not say “happy”."""
+    return re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text) is not None
+
+
+def _missing(name: str, fact: Fact, group: tuple[str, ...], facts: Facts) -> str:
+    ways = [
+        next((f"{{{key}}}" for key, item in facts.known.items() if item.text == word), f"“{word}”")
+        for word in group
+    ]
+    return (
+        f"{{{name}}} is “{fact.label}”, and the answer does not say so. Name "
+        f"{' or '.join(ways)} with it, or use the right figure."
+    )
+
+
+def _answer(pieces: list[tuple[str, list[str]]], cited: list[Fact]) -> Reply:
+    figures: list[Fact] = []
+    paragraphs = []
+    left = iter(cited)
+    for kind, parts in pieces:
+        out = []
+        for place, words in enumerate(parts):
+            if place % 2 == 0:
+                if words or len(parts) == 1:
+                    out.append(Part(text=words))
+                continue
+            fact = next(left)
+            if fact.label is None:
+                out.append(Part(text=fact.text))
+                continue
+            if fact not in figures:
+                figures.append(fact)
+            out.append(Part(text=fact.text, figure=figures.index(fact)))
+        paragraphs.append(Paragraph(kind=kind, parts=out))
+    return Reply(
+        paragraphs=paragraphs,
+        figures=[
+            Shown(text=item.text, label=item.label or "", provenance=item.provenance)
+            for item in figures
+        ],
+        sources=sources_of([fact.source for fact in cited]),
+    )

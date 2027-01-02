@@ -61,6 +61,7 @@ Set these on Render as environment variables. Never write the values into the re
 | `PUBLIC_URL`, `MAIL_SERVER`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Optional, for invitations by email. The server as `host:port`. Mail is encrypted with STARTTLS; set `MAIL_SECURITY` to `tls` when the provider wants that. Render's free plan closes the usual ports 25, 465 and 587, so choose a provider that also offers 2525 |
 | `GEMINI_API_KEY` | Optional. Without it the AI says that it is not set up. The README says [what is sent](../README.md#turn-on-the-ai) |
 | `GEMINI_MODEL` | `gemini-3.8-flash`, unless set. Needs Gemini 3 or later |
+| `GEMINI_BACKUP_MODELS` | `gemini-3.5-flash-lite,gemini-3.6-flash`, unless set. They are asked in this order while the first is busy, slow or used up. Each has its own daily limit. The small one is first, because it still answers when the others are overloaded. Empty for none |
 | `GEMINI_PAID` | `true` only if the key belongs to a Google project with billing. Owners then have to agree again, because other terms apply |
 | `ANTHROPIC_API_KEY` | Optional, and used only without a key for Gemini. Everything is billed to this key |
 

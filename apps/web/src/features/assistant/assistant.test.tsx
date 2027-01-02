@@ -226,6 +226,22 @@ it('says what each provider does with the figures', async () => {
   expect(panel).not.toHaveTextContent('free key')
 })
 
+it('names the models that step in when the first is busy', async () => {
+  const two = ['gemini-3.6-flash', 'gemini-3.5-flash-lite']
+  open({ on: false, backup_models: two })
+  expect(
+    await screen.findByText(
+      /While this model is busy, gemini-3\.6-flash or gemini-3\.5-flash-lite from Google writes/,
+    ),
+  ).toBeVisible()
+})
+
+it('names no other model when there is none', async () => {
+  open({ on: false, backup_models: [] })
+  expect(await screen.findByText(/gemini-3\.8-flash/)).toBeVisible()
+  expect(screen.queryByText(/While this model is busy/)).toBeNull()
+})
+
 it('names Anthropic when its model answers', async () => {
   open({ on: false, provider: 'anthropic', free: false, model: 'claude-opus-5-6', questions: [] })
   const panel = await block('Turn on the AI')

@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # Gemini answers.
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.8-flash"
+    gemini_backup_models: str = "gemini-3.5-flash-lite,gemini-3.6-flash"
+    """Asked in this order while the first is busy, slow or used up. Each has its own
+    limits. The small one is first, because it has room when the others do not. Empty
+    for none."""
     gemini_paid: bool = False
     """Whether the key belongs to a project with billing. Google uses what it gets
     with a free key to improve its products, and the screens have to say so."""

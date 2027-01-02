@@ -38,7 +38,7 @@ Gemini answers questions (**AI Assistant**), writes an analysis of any period (*
 
 - With a free key, Google uses what it gets to improve its products, and people may read it. It asks not to send confidential or personal information that way. With a paid key it does neither. The screens say which of the two applies.
 - An app that is offered to people in the European Economic Area, Switzerland or the United Kingdom needs a paid key.
-- A free key has a limit for each minute and each day. The app waits for the first one, and says when the second is reached.
+- A free key has a limit for each minute and each day. They count for each model, so the app asks another Gemini model when the first is busy or used up, and says so when none is left.
 
 A company can ask for at most 60 answers and texts in an hour.
 

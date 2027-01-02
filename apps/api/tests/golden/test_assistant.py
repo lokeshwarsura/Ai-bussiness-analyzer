@@ -185,7 +185,7 @@ def first(screen) -> dict:
 
 def first_suggestion(text: str) -> str:
     title, figure = re.search(
-        r"^## (\{f\d+\})=.*\n- .*?: (\{f\d+\})=-?₹", text, re.MULTILINE
+        r"^## (\{f\d+\})=.*\nAbout: .*\n- .*?: (\{f\d+\})=-?₹", text, re.MULTILINE
     ).groups()
     return f"{title}. Its gross profit was {figure}."
 

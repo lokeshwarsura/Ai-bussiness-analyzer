@@ -47,6 +47,9 @@ class Fact:
     """What the figure is. None for a name, a date or a sentence of the app."""
     provenance: Provenance | None = None
     about: Names = ()
+    sentence: bool = False
+    """A whole one of the app, such as a reason or what a suggestion says. Inside
+    another sentence it needs quotation marks."""
 
 
 def neutral(text: str, longest: int = LONGEST_NAME) -> str:
@@ -85,7 +88,10 @@ class Facts:
             lines.append(f"Only names that contain {self._quoted(source.search, source)}")
         lines += [f"- {self._figure(Evidence(item), source)}" for item in section.figures]
         for group in section.groups:
-            lines.append(f"\n## {self._sentence(group.title, source)}")
+            lines.append(f"\n## {self.sentence(group.title, source)}")
+            names = dict.fromkeys(name for item in group.evidence for name in item.about)
+            if names:
+                lines.append(f"About: {', '.join(self._quoted(name, source) for name in names)}")
             lines += [f"- {self._figure(item, source)}" for item in group.evidence]
         for table in section.tables:
             lines += self._table(table, source, rows)
@@ -101,23 +107,24 @@ class Facts:
         self.known[reference] = fact
         return f"{{{reference}}}={seen}"
 
-    def _quoted(self, text: str, source: LookUp, longest: int = LONGEST_NAME) -> str:
+    def _quoted(
+        self, text: str, source: LookUp, longest: int = LONGEST_NAME, sentence: bool = False
+    ) -> str:
         """People see the text as it is, the model without what could mislead it."""
-        fact = Fact(_cut(clean(text), longest), source)
+        fact = Fact(_cut(clean(text), longest), source, sentence=sentence)
         return self._new(fact, f'"{neutral(text, longest)}"')
 
-    def _sentence(self, text: str, source: LookUp) -> str:
-        return self._quoted(text, source, LONGEST_SENTENCE)
-
     def sentence(self, text: str, source: LookUp) -> str:
-        return self._sentence(text, source)
+        return self._quoted(text, source, LONGEST_SENTENCE, sentence=True)
 
     def _plain(self, text: str, source: LookUp) -> str:
         """A title of the app. One with a number in it needs a reference as well."""
-        return self._sentence(text, source) if numbers_in(text) else text
+        if not numbers_in(text):
+            return text
+        return self._quoted(text, source, LONGEST_SENTENCE)
 
     def _notes(self, notes: Iterable[str], source: LookUp) -> list[str]:
-        return [f"- Note: {self._sentence(note, source)}" for note in notes]
+        return [f"- Note: {self.sentence(note, source)}" for note in notes]
 
     def _value(
         self,
@@ -151,7 +158,7 @@ class Facts:
         about = tuple((_name(text),) for text in item.about)
         label = self._plain(name, source)
         if figure.value is None:
-            return f"{label}: not available. {self._sentence(figure.reason or '', source)}"
+            return f"{label}: not available. {self.sentence(figure.reason or '', source)}"
         parts = [
             self._value(
                 amounts.written(figure.value, figure.unit, currency), name, source, origin, about
@@ -174,7 +181,7 @@ class Facts:
         basis, figure = BASIS[item.basis], of.figure
         names = tuple((_name(text),) for text in of.about)
         if item.value is None:
-            yield f"no value {basis}: {self._sentence(item.reason or '', source)}"
+            yield f"no value {basis}: {self.sentence(item.reason or '', source)}"
             return
         dates = amounts.between(item.period.start, item.period.end)
         about = (*names, (dates, *EARLIER))
@@ -187,7 +194,7 @@ class Facts:
         )
         yield f"{basis} ({self.words(dates, source)}): {value}"
         if item.change is None:
-            yield f"no growth rate: {self._sentence(item.reason or '', source)}"
+            yield f"no growth rate: {self.sentence(item.reason or '', source)}"
             return
         than = " than ".join([change(item.change, item.change_unit, currency), basis])
         yield self._value(
@@ -203,7 +210,7 @@ class Facts:
     def _table(self, table: Table, source: LookUp, most: int) -> Iterable[str]:
         yield f"\n## {self._plain(table.title, source)}"
         if table.reason:
-            yield f"- No rows: {self._sentence(table.reason, source)}"
+            yield f"- No rows: {self.sentence(table.reason, source)}"
         elif table.people:
             yield "Each row is about one customer, so the rows are not given to you."
         if table.rows and not table.people:

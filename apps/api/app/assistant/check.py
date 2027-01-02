@@ -30,6 +30,31 @@ _SCALE_AFTER = re.compile(
     re.VERBOSE | re.IGNORECASE,
 )
 
+# What a change says already: “9.1% more than a year earlier”.
+_CHANGE = re.compile(r" (?P<way>more|higher|less|lower)(?: than (?P<then>.+))?$")
+_UP = r"more|higher|greater|larger|growth|increase"
+_DOWN = r"less|lower|fewer|smaller|decline|decrease"
+_SAME_DAYS = r"""(?:in\s+|during\s+)?(?:(?:an?|the)\s+)?(?:same\s+)?
+    (?: (?:previous|prior|earlier|preceding|last)\s+(?:period|year)
+    | year\s+(?:earlier|before|ago)(?:\s+period)?
+    | (?:period|year)\s+before )"""
+_AGAIN = re.compile(
+    rf"^\s+(?:(?P<way>{_UP}|{_DOWN})\s+)?(?:than|compared\s+(?:to|with)|versus|over|from)\s+"
+    rf"(?P<then>{_SAME_DAYS})(?!\w)",
+    re.VERBOSE | re.IGNORECASE,
+)
+_WAY_AFTER = re.compile(rf"^\s+(?P<way>{_UP}|{_DOWN})(?!\w)", re.IGNORECASE)
+_WAY_BEFORE = re.compile(
+    r"""\b(?:(?P<up>up|(?:grew|grown|rose|risen|climbed|increased)(?:\s+by)?
+        |(?:increase|growth|rise|gain)\s+of)
+    | (?P<down>down|(?:fell|fallen|dropped|declined|decreased|shrank)(?:\s+by)?
+        |(?:decrease|decline|drop|fall|loss)\s+of))\s+$""",
+    re.VERBOSE | re.IGNORECASE,
+)
+_ENDS = re.compile(r"^\s*(?:$|[.,;:)]|(?:and|but|while|which)\b)", re.IGNORECASE)
+# A sentence of the app can stand there without quotation marks.
+_ON_ITS_OWN = re.compile(r"(?:^|[.:!?“\"(])\s*$")
+
 
 class Part(BaseModel):
     text: str
@@ -126,9 +151,52 @@ def check(text: str, facts: Facts) -> Reply:
                 )
     if not problems:
         problems += _names(pieces, facts)
+        pieces = [(kind, _once(parts, facts, problems)) for kind, parts in pieces]
     if problems:
         raise Refused(list(dict.fromkeys(problems)))
     return _answer(pieces, [facts.known[name] for name in cited])
+
+
+def _once(parts: list[str], facts: Facts, problems: list[str]) -> list[str]:
+    """Without the words around a value that it says itself. Smaller models write
+    them often: “9.1% more than a year earlier higher than the year before”. If
+    they say something else than the value, that is a problem."""
+    out = list(parts)
+    for place in range(1, len(out), 2):
+        fact = facts.known[out[place]]
+        before, after = out[place - 1], out[place + 1]
+        if fact.sentence:
+            after = after.removeprefix(".") if fact.text.endswith((".", "!", "?")) else after
+            quoted = _ON_ITS_OWN.search(before) is None
+            out[place - 1] = f"{before}“" if quoted else before
+            out[place + 1] = f"”{after}" if quoted else after
+        if fact.label is None or not (change := _CHANGE.search(fact.text)):
+            continue
+        up, then = change["way"] in ("more", "higher"), change["then"]
+        again = _AGAIN.search(after) if then else None
+        way = again or _WAY_AFTER.search(after)
+        ways = [re.fullmatch(_UP, way["way"], re.IGNORECASE) is not None] if _way(way) else []
+        ahead = _WAY_BEFORE.search(before)
+        ways += [ahead["up"] is not None] if ahead else []
+        other_days = again and then == "in the period before" and "year" in again["then"].lower()
+        if other_days or any(each != up for each in ways):
+            problems.append(
+                f"{{{parts[place]}}} already says “{fact.text}”. What you wrote around it says "
+                "something else."
+            )
+            continue
+        if again:
+            after = after[again.end() :]
+        elif way and (not then or _ENDS.search(after[way.end() :])):
+            after = after[way.end() :]
+        out[place + 1] = after
+        if ahead and ahead[0].split()[0].lower() in ("up", "down"):
+            out[place - 1] = before[: ahead.start()]
+    return out
+
+
+def _way(found: re.Match[str] | None) -> bool:
+    return found is not None and found["way"] is not None
 
 
 def check_partly(text: str, facts: Facts) -> Reply | None:

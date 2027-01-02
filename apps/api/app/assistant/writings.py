@@ -68,8 +68,8 @@ why it matters.
 What the company can check or try, most urgent first, each with the figure behind it. Call a \
 reason that the figures do not show a possibility.
 
-If something important cannot be judged because data is missing, say so in the last part, and \
-say which file would help.""",
+If a result above says that something important is not available, say so in the last part, with \
+the reason that it gives. Do not guess what else could be missing.""",
         (
             ("sales_figures", {}),
             ("sales_over_time", {}),

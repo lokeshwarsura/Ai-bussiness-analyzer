@@ -72,9 +72,12 @@ class Problem(Exception):
     message = ""
     again = False
     """Whether the same request can succeed in a moment."""
+    elsewhere = False
+    """Whether another model of this provider can have the same request at once."""
 
     def __init__(self, kind: str, status: int | None = None, after: float = 0) -> None:
         super().__init__(f"{kind}, status {status}")
+        self.status = status
         self.after = after
         """In how many seconds, if the provider says so."""
 
@@ -133,8 +136,12 @@ def terms(settings: Settings) -> Terms | None:
     return who
 
 
-def model_name(settings: Settings) -> str:
-    return settings.assistant_model if company(settings) == "anthropic" else settings.gemini_model
+def model_names(settings: Settings) -> list[str]:
+    """The one that is asked, and then those that step in when it cannot answer."""
+    if company(settings) == "anthropic":
+        return [settings.assistant_model]
+    backups = (name.strip() for name in settings.gemini_backup_models.split(","))
+    return list(dict.fromkeys([settings.gemini_model, *filter(None, backups)]))
 
 
 @lru_cache
@@ -144,7 +151,7 @@ def connection() -> Model:
     if settings.gemini_api_key:
         from app.assistant.gemini import Gemini
 
-        return Gemini(settings.gemini_api_key.get_secret_value(), settings.gemini_model)
+        return Gemini(settings.gemini_api_key.get_secret_value(), model_names(settings))
     if settings.anthropic_api_key:
         from app.assistant.claude import Claude
 

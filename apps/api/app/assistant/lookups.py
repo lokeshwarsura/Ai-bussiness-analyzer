@@ -304,7 +304,7 @@ _KNOWN: dict[str, tuple[type[_Nothing], Callable[..., Found], str]] = {
 }
 
 TOOLS: list[dict[str, Any]] = [
-    {"name": name, "description": about, "input_schema": asks.model_json_schema()}
+    {"name": name, "about": about, "asks": asks.model_json_schema()}
     for name, (asks, _, about) in _KNOWN.items()
 ]
 

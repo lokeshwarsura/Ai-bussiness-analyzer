@@ -59,7 +59,10 @@ Set these on Render as environment variables. Never write the values into the re
 | `UPLOADS_AT_ONCE` | `1` for 512 MB of memory |
 | `QUESTIONS_AT_ONCE` | `1` |
 | `PUBLIC_URL`, `MAIL_SERVER`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM` | Optional, for invitations by email. The server as `host:port`. Mail is encrypted with STARTTLS; set `MAIL_SECURITY` to `tls` when the provider wants that. Render's free plan closes the usual ports 25, 465 and 587, so choose a provider that also offers 2525 |
-| `ANTHROPIC_API_KEY` | Optional. Without it the assistant says that it is not set up. Questions are billed to this key |
+| `GEMINI_API_KEY` | Optional. Without it the AI says that it is not set up. The README says [what is sent](../README.md#turn-on-the-ai) |
+| `GEMINI_MODEL` | `gemini-3.8-flash`, unless set. Needs Gemini 3 or later |
+| `GEMINI_PAID` | `true` only if the key belongs to a Google project with billing. Owners then have to agree again, because other terms apply |
+| `ANTHROPIC_API_KEY` | Optional, and used only without a key for Gemini. Everything is billed to this key |
 
 ## Putting a new version online
 

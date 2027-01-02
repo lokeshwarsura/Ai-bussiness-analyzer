@@ -41,7 +41,7 @@ describe('the menu', () => {
         'Customer Segmentation',
         'Sentiment Analysis',
       ],
-      ['Intelligence', 'AI Insights', 'Business Recommendations', 'Assistant'],
+      ['Intelligence', 'AI Insights', 'Business Recommendations', 'AI Assistant', 'AI Drafts'],
       ['Management', 'Dataset Management', 'Reports', 'Model Performance'],
       ['Preferences', 'Settings', 'Help & Support'],
     ])

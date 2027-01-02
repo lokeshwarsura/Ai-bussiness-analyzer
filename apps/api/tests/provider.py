@@ -1,7 +1,7 @@
 """Stands in for the model provider.
 
-It answers over HTTP in the provider's own format, so the tests run the real
-client. What the model says is written in each test, as a list of turns.
+It answers over HTTP in the format of Google or of Anthropic, so the tests run
+the real clients. What the model says is written in each test, as a list of turns.
 """
 
 import json
@@ -12,8 +12,11 @@ from typing import Any
 
 import anthropic
 import httpx2
+from pydantic import SecretStr
 
 from app.assistant import provider
+from app.assistant.claude import Claude
+from app.assistant.gemini import Gemini
 from app.core.config import get_settings
 
 THINKING = {"type": "thinking", "thinking": "", "signature": "signed-by-the-provider"}
@@ -60,10 +63,15 @@ Turn = str | dict | list[dict] | Exception | httpx2.Response | Callable[[Results
 
 
 class Provider:
+    """What all stand-ins share. Each speaks the format of one company."""
+
+    requests: list[dict]
+
     def __init__(self) -> None:
         self.turns: list[Turn] = []
-        self.requests: list[dict] = []
+        self.requests = []
         self.headers: list[httpx2.Headers] = []
+        self.addresses: list[str] = []
         self.patience: list[float] = []
         """How many seconds the client would have waited for each reply."""
         self.before: Callable[[], None] = lambda: None
@@ -79,17 +87,12 @@ class Provider:
 
     def given(self) -> Results:
         """The text of every message that is not the model's own."""
-        texts = []
-        for message in self.requests[-1]["messages"]:
-            if message["role"] == "user":
-                content = message["content"]
-                blocks = [{"text": content}] if isinstance(content, str) else content
-                texts += [str(block.get("text") or block.get("content")) for block in blocks]
-        return Results("\n".join(texts))
+        return Results("\n".join(self.texts(self.requests[-1])))
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(json.loads(request.content))
         self.headers.append(request.headers)
+        self.addresses.append(str(request.url))
         self.patience.append(request.extensions["timeout"]["read"])
         self.before()
         turn = self.turns.pop(0)
@@ -99,16 +102,35 @@ class Provider:
             raise turn
         if isinstance(turn, httpx2.Response):
             return turn
-        reason = "end_turn"
         if isinstance(turn, dict) and "stop_reason" in turn:
-            reason, turn = turn["stop_reason"], turn["text"]
+            return self.reply(turn["text"], [], turn["stop_reason"])
         if isinstance(turn, str):
-            content = [{"type": "text", "text": turn}] if turn else []
-        else:
-            reason, uses = "tool_use", turn if isinstance(turn, list) else [turn]
+            return self.reply(turn, [], None)
+        return self.reply("", turn if isinstance(turn, list) else [turn], None)
+
+    def reply(self, text: str, uses: list[dict], stopped: str | None) -> httpx2.Response:
+        raise NotImplementedError
+
+    def texts(self, request: dict) -> list[str]:
+        raise NotImplementedError
+
+    def results(self, request: dict) -> list[tuple[str, bool]]:
+        """What went back for the last look-ups, and whether it was an error."""
+        raise NotImplementedError
+
+    def system(self, request: dict) -> str:
+        raise NotImplementedError
+
+
+class ClaudeStandIn(Provider):
+    def reply(self, text, uses, stopped):
+        content = [{"type": "text", "text": text}] if text else []
+        if uses:
+            number = len(self.requests)
+            ids = (f"toolu_{number}_{n}" for n in range(len(uses)))
             content = [
                 THINKING,
-                *({**item, "id": f"toolu_{len(self.requests)}_{n}"} for n, item in enumerate(uses)),
+                *({**item, "id": key} for item, key in zip(uses, ids, strict=True)),
             ]
         return httpx2.Response(
             200,
@@ -118,30 +140,102 @@ class Provider:
                 "role": "assistant",
                 "model": "claude-opus-5-6",
                 "content": content,
-                "stop_reason": reason,
+                "stop_reason": stopped or ("tool_use" if uses else "end_turn"),
                 "stop_sequence": None,
                 "usage": {"input_tokens": 100, "output_tokens": 20},
             },
         )
 
+    def texts(self, request):
+        out = []
+        for message in request["messages"]:
+            if message["role"] == "user":
+                content = message["content"]
+                blocks = [{"text": content}] if isinstance(content, str) else content
+                out += [str(block.get("text") or block.get("content")) for block in blocks]
+        return out
+
+    def results(self, request):
+        return [
+            (item["content"], item.get("is_error", False))
+            for item in request["messages"][-1]["content"]
+        ]
+
+    def system(self, request):
+        return request["system"][0]["text"]
+
+
+SIGNATURE = "signed-by-google"
+
+
+class GeminiStandIn(Provider):
+    def reply(self, text, uses, stopped):
+        parts: list[dict] = [{"text": text}] if text else []
+        for n, item in enumerate(uses):
+            call = {"name": item["name"], "args": item["input"], "id": f"{len(self.requests)}-{n}"}
+            # Only the first of several has a signature.
+            parts.append({"functionCall": call} | ({} if n else {"thoughtSignature": SIGNATURE}))
+        return httpx2.Response(
+            200,
+            json={
+                "candidates": [
+                    {
+                        "content": {"role": "model", "parts": parts},
+                        "finishReason": stopped or "STOP",
+                        "index": 0,
+                    }
+                ],
+                "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20},
+                "modelVersion": "gemini-3.8-flash",
+            },
+        )
+
+    def texts(self, request):
+        out = []
+        for content in request["contents"]:
+            if content["role"] == "user":
+                for part in content["parts"]:
+                    answer = part.get("functionResponse", {}).get("response", {})
+                    out.append(part.get("text") or answer.get("result") or answer["error"])
+        return out
+
+    def results(self, request):
+        answers = [
+            part["functionResponse"]["response"] for part in request["contents"][-1]["parts"]
+        ]
+        return [(item.get("result") or item["error"], "error" in item) for item in answers]
+
+    def system(self, request):
+        return request["systemInstruction"]["parts"][0]["text"]
+
 
 def error(status: int, kind: str) -> httpx2.Response:
+    """As Anthropic sends it."""
     body = {"type": "error", "error": {"type": kind, "message": "The provider's own words."}}
     return httpx2.Response(status, json=body)
 
 
-def connect(monkeypatch) -> Provider:
-    """The server gets a key, and every request ends up here."""
-    stand_in = Provider()
-    client = anthropic.Anthropic(
-        api_key="not-a-real-key",
-        max_retries=0,
-        http_client=anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(stand_in)),
-    )
-    from pydantic import SecretStr
+def refused(status: int, kind: str, *details: dict) -> httpx2.Response:
+    """As Google sends it."""
+    message = "The provider's own words."
+    body = {"code": status, "message": message, "status": kind, "details": list(details)}
+    return httpx2.Response(status, json={"error": body})
 
-    monkeypatch.setattr(get_settings(), "anthropic_api_key", SecretStr("not-a-real-key"))
-    monkeypatch.setattr(provider, "client", lambda: client)
+
+def connect(monkeypatch, company: str = "google") -> Provider:
+    """The server gets a key, and every request ends up here."""
+    settings = get_settings()
+    key = SecretStr("not-a-real-key")
+    if company == "google":
+        stand_in = GeminiStandIn()
+        model = Gemini("not-a-real-key", settings.gemini_model, httpx2.MockTransport(stand_in))
+        monkeypatch.setattr(settings, "gemini_api_key", key)
+    else:
+        stand_in = ClaudeStandIn()
+        client = anthropic.DefaultHttpxClient(transport=httpx2.MockTransport(stand_in))
+        model = Claude("not-a-real-key", settings.assistant_model, client)
+        monkeypatch.setattr(settings, "anthropic_api_key", key)
+    monkeypatch.setattr(provider, "connection", lambda: model)
     monkeypatch.setattr("app.assistant.conversation.PAUSES", (0, 0))
     return stand_in
 

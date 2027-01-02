@@ -87,9 +87,9 @@ function Details() {
 function AssistantPanel() {
   const company = useCompany()
   const state = useQuery(assistant.state(company.id))
-  if (state.data) return <AssistantSwitch title="Assistant" state={state.data} />
+  if (state.data) return <AssistantSwitch title="AI" state={state.data} />
   return (
-    <Panel title="Assistant">
+    <Panel title="AI">
       {state.isError ? (
         <ErrorBox error={state.error} retry={() => void state.refetch()} />
       ) : (

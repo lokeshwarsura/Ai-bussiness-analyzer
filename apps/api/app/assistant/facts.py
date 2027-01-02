@@ -109,6 +109,9 @@ class Facts:
     def _sentence(self, text: str, source: LookUp) -> str:
         return self._quoted(text, source, LONGEST_SENTENCE)
 
+    def sentence(self, text: str, source: LookUp) -> str:
+        return self._sentence(text, source)
+
     def _plain(self, text: str, source: LookUp) -> str:
         """A title of the app. One with a number in it needs a reference as well."""
         return self._sentence(text, source) if numbers_in(text) else text

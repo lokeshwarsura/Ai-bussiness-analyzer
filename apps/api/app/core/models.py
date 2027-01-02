@@ -59,6 +59,8 @@ class Organisation(Base):
     financial_year_start_month: Mapped[int]
     is_demo: Mapped[bool] = mapped_column(Boolean, server_default="false")
     assistant_on: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    assistant_with: Mapped[str | None]
+    """Whose terms the owner agreed to. Under others it is off."""
     """Only an owner turns it on, because it sends figures to a model provider."""
     created_at: Mapped[datetime] = _created_at()
 
@@ -147,14 +149,18 @@ class AnalysisRun(Base):
 
 
 class Question(Base):
-    """What one person asked the assistant. Nobody else in the company sees it."""
+    """What one person asked the assistant, or had written by it. Nobody else in the
+    company sees it."""
 
     __tablename__ = "question"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     organisation_id: Mapped[uuid.UUID] = _organisation()
     user_id: Mapped[uuid.UUID]
+    task: Mapped[str] = mapped_column(server_default="question")
     question: Mapped[str]
+    about: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    """What a text is about: its dates, notes and the imports it was made from."""
     status: Mapped[str] = mapped_column(server_default="waiting")
     answer: Mapped[dict[str, Any] | None]
     failure: Mapped[str | None]

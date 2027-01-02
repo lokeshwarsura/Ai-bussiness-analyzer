@@ -48,7 +48,8 @@ export function TopInsights({ scope, found }: { scope: Scope; found: Insights })
         </div>
       )}
       <p className="panel-foot soft">
-        Found by fixed rules over your own figures, not written by a language model.
+        Found by fixed rules over your own figures. The page of insights also has an analysis in
+        words.
       </p>
     </Panel>
   )

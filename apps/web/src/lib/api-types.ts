@@ -998,6 +998,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/assistant/writings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Writings
+         * @description Your own, the newest first. Nobody else gets them.
+         */
+        get: operations["read_writings"];
+        put?: never;
+        /** Write Text */
+        post: operations["write_text"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/assistant/writings/{writing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Writing */
+        delete: operations["delete_writing"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1090,6 +1128,15 @@ export interface components {
             on: boolean;
             /** Set Up */
             set_up: boolean;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "google" | "anthropic";
+            /** Free */
+            free: boolean;
+            /** Agreed Before */
+            agreed_before: boolean;
             /** Model */
             model: string;
             /** Questions */
@@ -2169,7 +2216,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "item";
+            kind: "text" | "item" | "heading";
             /** Parts */
             parts: components["schemas"]["Part"][];
         };
@@ -2315,6 +2362,11 @@ export interface components {
             figures: components["schemas"]["Shown"][];
             /** Sources */
             sources: components["schemas"]["Source"][];
+            /**
+             * Left Out
+             * @default 0
+             */
+            left_out: number;
         };
         /** ReportIn */
         ReportIn: {
@@ -3067,6 +3119,61 @@ export interface components {
             revenue: string;
             /** Share */
             share: string | null;
+        };
+        /** WritingIn */
+        WritingIn: {
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "analysis" | "summary" | "team" | "plan" | "win_back" | "reviews";
+            /**
+             * Preset
+             * @default last_12_months
+             * @enum {string}
+             */
+            preset: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+            /** Start */
+            start?: string | null;
+            /** End */
+            end?: string | null;
+            /** Action */
+            action?: string | null;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** WritingOut */
+        WritingOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "analysis" | "summary" | "team" | "plan" | "win_back" | "reviews";
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Action */
+            action: string | null;
+            /** Notes */
+            notes: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "answered" | "rejected" | "failed";
+            answer: components["schemas"]["Reply"] | null;
+            /** Failure */
+            failure: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Outdated */
+            outdated: boolean;
         };
     };
     responses: never;
@@ -5151,6 +5258,102 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_writings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    write_text: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WritingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WritingOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_writing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                writing_id: string;
                 organisation_id: string;
             };
             cookie?: never;

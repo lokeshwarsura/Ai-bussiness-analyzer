@@ -115,6 +115,7 @@ function Suggestion({ action, rule, period, scope }: SuggestionProps) {
     path === '/marketing' && period
       ? inDates(period)
       : keepPeriod(scope.params, { ...only, ...opens?.only })
+  const forPlan = keepPeriod(scope.params, { write: 'plan', for: action.title })
   return (
     <CompanyWorking
       orders={
@@ -135,9 +136,14 @@ function Suggestion({ action, rule, period, scope }: SuggestionProps) {
               Found by: {rule.looks_for.charAt(0).toLowerCase() + rule.looks_for.slice(1)}
             </p>
           )}
-          <Link className="button" to={companyPath(company, `${path}${search}`)}>
-            Open in {screenName(path)}
-          </Link>
+          <p className="form-actions">
+            <Link className="button" to={companyPath(company, `${path}${search}`)}>
+              Open in {screenName(path)}
+            </Link>
+            <Link to={companyPath(company, `/drafts${forPlan}`)}>
+              Draft a plan<span className="visually-hidden">: {action.title}</span>
+            </Link>
+          </p>
         </div>
         <FigureLedger figures={action.evidence} />
       </section>

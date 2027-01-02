@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCompany } from '../../app/company'
+import { Link } from 'react-router'
+import { companyPath, useCompany } from '../../app/company'
 import { screenName } from '../../app/screens'
 import { CompanyWorking } from '../../components/analysis'
 import { Button, Field, Panel, Problem } from '../../components/basics'
@@ -93,6 +94,10 @@ export function NewReport() {
         </div>
         {make.isError && <Problem>{make.error.message}</Problem>}
       </form>
+      <p className="panel-body soft">
+        For a page in words there is a{' '}
+        <Link to={companyPath(company, '/drafts?write=summary')}>draft by the AI</Link>.
+      </p>
       {!custom && days.data && days.data.figures.length > 0 && (
         <CompanyWorking orders={(dates) => ordersIn(dates)}>
           <h3 className="panel-sub">What it will say first</h3>

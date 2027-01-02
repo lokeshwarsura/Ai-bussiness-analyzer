@@ -257,6 +257,7 @@ export const questions: Schemas['QuestionOut'][] = [
       ],
       figures: [{ text: '₹700.00', label: 'Revenue, North', provenance: revenue.provenance }],
       sources: [{ title: 'Sales by region', screen: 'sales', period: march, only: [] }],
+      left_out: 0,
     },
   },
   {
@@ -277,15 +278,72 @@ export const questions: Schemas['QuestionOut'][] = [
         },
         { title: 'Reviews', screen: 'products', period: null, only: [] },
       ],
+      left_out: 0,
     },
   },
 ]
 export const assistant: Schemas['Assistant'] = {
   on: true,
   set_up: true,
-  model: 'claude-opus-5-6',
+  provider: 'google',
+  free: true,
+  agreed_before: false,
+  model: 'gemini-3.8-flash',
   questions,
 }
+
+export const writings: Schemas['WritingOut'][] = [
+  {
+    id: 'writing-2',
+    task: 'analysis',
+    period: march,
+    action: null,
+    notes: null,
+    status: 'answered',
+    failure: null,
+    created_at: '2026-04-02T09:30:00Z',
+    outdated: false,
+    answer: {
+      paragraphs: [
+        { kind: 'heading', parts: [{ text: 'What happened', figure: null }] },
+        {
+          kind: 'text',
+          parts: [
+            { text: 'Revenue was ', figure: null },
+            { text: '₹4,450.50', figure: 0 },
+            { text: '.', figure: null },
+          ],
+        },
+        { kind: 'heading', parts: [{ text: 'What to look at next', figure: null }] },
+        { kind: 'item', parts: [{ text: 'The price of mint tea.', figure: null }] },
+        { kind: 'item', parts: [{ text: 'The East.', figure: null }] },
+      ],
+      figures: [{ text: '₹4,450.50', label: 'Revenue', provenance: revenue.provenance }],
+      sources: [{ title: 'Sales figures', screen: 'sales', period: march, only: [] }],
+      left_out: 0,
+    },
+  },
+  {
+    id: 'writing-1',
+    task: 'team',
+    period: march,
+    action: null,
+    notes: 'Mention the picnic.',
+    status: 'answered',
+    failure: null,
+    created_at: '2026-04-01T09:30:00Z',
+    outdated: false,
+    answer: {
+      paragraphs: [
+        { kind: 'text', parts: [{ text: 'Subject: A good month', figure: null }] },
+        { kind: 'text', parts: [{ text: 'Thank you all.', figure: null }] },
+      ],
+      figures: [],
+      sources: [],
+      left_out: 0,
+    },
+  },
+]
 
 export const salesFile: Schemas['DatasetOut'] = {
   key: 'sales',
@@ -812,6 +870,7 @@ const replies = {
   '/reports': (): Schemas['ReportList'] => ({ total: reports.length, reports }),
   '/assistant': (): Schemas['Assistant'] => assistant,
   '/assistant/questions': (): Schemas['QuestionOut'] => questions[0]!,
+  '/assistant/writings': (): Schemas['WritingOut'][] => writings,
   '/people': (): Schemas['People'] => ({
     members: [
       { user_id: 'person', email: 'owner@example.test', role: 'owner' },
@@ -846,7 +905,8 @@ export function apiFor(company: Company, changed: Changed = {}) {
       .replace(`/organisations/${company.id}`, '') as Path
     const other = changed[path]
     if (other) return Promise.resolve(other(searchParams))
-    if (path.startsWith('/reports/')) return Promise.resolve(new Response(null, { status: 204 }))
+    if (/^\/(reports|assistant\/writings)\/./.test(path))
+      return Promise.resolve(new Response(null, { status: 204 }))
     const reply = replies[path as keyof typeof replies]
     // A path no test knows about must fail loudly, not look like an empty screen.
     if (!reply) throw new Error(`The test has no reply for ${path}`)

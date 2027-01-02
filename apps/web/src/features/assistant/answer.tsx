@@ -2,6 +2,7 @@ import { useContext } from 'react'
 import { Link } from 'react-router'
 import { LoaderCircle } from 'lucide-react'
 import { companyPath, useCompany } from '../../app/company'
+import { screenName } from '../../app/screens'
 import { Button, Panel } from '../../components/basics'
 import { WorkingContext } from '../../components/working'
 import { range } from '../../lib/format'
@@ -62,9 +63,13 @@ function blocks(paragraphs: Paragraph[]) {
   return found
 }
 
-function Text({ answer }: { answer: Reply }) {
+export function Text({ answer }: { answer: Reply }) {
   return blocks(answer.paragraphs).map((block, index) =>
-    block[0]?.kind === 'item' ? (
+    block[0]?.kind === 'heading' ? (
+      <h3 key={index}>
+        <Parts parts={block[0].parts} figures={answer.figures} />
+      </h3>
+    ) : block[0]?.kind === 'item' ? (
       <ul key={index}>
         {block.map((item, place) => (
           <li key={place}>
@@ -103,17 +108,7 @@ function Parts({ parts, figures }: PartsProps) {
   })
 }
 
-const SCREENS: Record<Source['screen'], string> = {
-  sales: 'Sales',
-  customers: 'Customers',
-  products: 'Products',
-  forecast: 'Forecast',
-  marketing: 'Marketing',
-  actions: 'Actions',
-  data: 'Data',
-}
-
-function Sources({ sources }: { sources: Source[] }) {
+export function Sources({ sources }: { sources: Source[] }) {
   const company = useCompany()
   if (sources.length === 0) return <p className="soft">Nothing was looked up for this.</p>
   return (
@@ -128,7 +123,7 @@ function Sources({ sources }: { sources: Source[] }) {
           <li key={index}>
             {[title, dates, limits].filter(Boolean).join(', ')}{' '}
             <Link to={companyPath(company, `/${screen}${search}`)}>
-              Open in {SCREENS[screen]}
+              Open in {screenName(`/${screen}`)}
               <span className="visually-hidden">: {title}</span>
             </Link>
           </li>

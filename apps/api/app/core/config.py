@@ -65,7 +65,13 @@ class Settings(BaseSettings):
     # The address that people open in the browser.
     public_url: str | None = None
 
-    # The assistant. Without a key it stays switched off for everybody.
+    # The assistant. Without a key it stays switched off for everybody. With both,
+    # Gemini answers.
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_paid: bool = False
+    """Whether the key belongs to a project with billing. Google uses what it gets
+    with a free key to improve its products, and the screens have to say so."""
     anthropic_api_key: SecretStr | None = None
     assistant_model: str = "claude-opus-5-6"
     max_questions_per_hour: int = 60
@@ -76,7 +82,7 @@ class Settings(BaseSettings):
     def no_empty_line(cls, value: str | None) -> str | None:
         return value if value and value.strip() else None
 
-    @field_validator("anthropic_api_key")
+    @field_validator("gemini_api_key", "anthropic_api_key")
     @classmethod
     def no_empty_key(cls, value: SecretStr | None) -> SecretStr | None:
         """An empty line in a settings file is not a key."""

@@ -34,10 +34,15 @@ FOR_SIGNED_IN = {
     ("POST", "/invitations/{invitation_id}/accept"),
     ("POST", "/invitations/{invitation_id}/decline"),
 }
-# What every member may do, because it only touches their own questions.
+# What every member may do, because it only touches their own questions and texts.
 OWN_WRITES = [
-    (method, "/organisations/{organisation_id}/assistant/questions")
-    for method in ("POST", "DELETE")
+    (method, f"/organisations/{{organisation_id}}/assistant/{path}")
+    for method, path in (
+        ("POST", "questions"),
+        ("DELETE", "questions"),
+        ("POST", "writings"),
+        ("DELETE", "writings/{writing_id}"),
+    )
 ]
 WRITE_ROUTES = [route for route in COMPANY_ROUTES if route[0] != "GET" and route not in OWN_WRITES]
 OWNER_READS = [

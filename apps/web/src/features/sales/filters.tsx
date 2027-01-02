@@ -7,6 +7,8 @@ import { FILTER_LABELS, FILTERS } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
 
 const LISTS = ['category', 'region', 'channel', 'campaign'] as const
+// Too many to list. They are chosen by following a link.
+const LINKED = ['product', 'customer'] as const
 
 export function Filters({ scope }: { scope: Scope }) {
   const company = useCompany()
@@ -44,13 +46,17 @@ export function Filters({ scope }: { scope: Scope }) {
           </Field>
         )
       })}
-      {filters.product !== undefined && (
-        <Button onClick={() => change({ product: null })}>
-          Product: {filters.product === '' ? 'Not recorded' : filters.product}
-          <X size={16} aria-hidden="true" />
-          <span className="visually-hidden">, remove this filter</span>
-        </Button>
-      )}
+      {LINKED.map((name) => {
+        const chosen = filters[name]
+        if (chosen === undefined) return null
+        return (
+          <Button key={name} onClick={() => change({ [name]: null })}>
+            {FILTER_LABELS[name]}: {chosen === '' ? 'Not recorded' : chosen}
+            <X size={16} aria-hidden="true" />
+            <span className="visually-hidden">, remove this filter</span>
+          </Button>
+        )
+      })}
       {active && (
         <Button
           look="quiet"

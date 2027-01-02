@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
+from app.analytics import runs
 from app.core import audit
 from app.core.config import get_settings
 from app.core.jobs import register
@@ -146,6 +147,7 @@ def commit_upload(session: Session, payload: dict[str, Any]) -> None:
         rows=upload.valid_count,
         rejected=upload.rejected_count,
     )
+    runs.refresh(session, upload.organisation_id)
 
 
 def _mark_failed(session: Session, payload: dict[str, Any], message: str) -> None:

@@ -1,9 +1,18 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, call } from './api'
-import type { FilterName, MetricQuery } from './scope'
+import type { Dimension, MetricQuery } from './scope'
 
 // Everything here starts with 'metrics', so one import can refresh it all.
-const key = (company: string, ...rest: unknown[]) => ['metrics', company, ...rest]
+export const key = (company: string, ...rest: unknown[]) => ['metrics', company, ...rest]
+
+export const PRODUCT_SORTS = {
+  revenue: 'Revenue',
+  profit: 'Gross profit',
+  lowest_margin: 'Lowest margin',
+  quantity: 'Quantity',
+} as const
+
+export type ProductSort = keyof typeof PRODUCT_SORTS
 
 export const metrics = {
   summary: (company: string, query: MetricQuery) =>
@@ -34,8 +43,8 @@ export const metrics = {
 
   breakdown: (
     company: string,
-    dimension: FilterName,
-    query: MetricQuery & { limit: number; offset?: number },
+    dimension: Dimension,
+    query: MetricQuery & { limit: number; offset?: number; search?: string; sort?: ProductSort },
   ) =>
     queryOptions({
       queryKey: key(company, 'breakdown', dimension, query),

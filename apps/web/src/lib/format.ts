@@ -92,6 +92,14 @@ export function monthYear(day: string) {
   })
 }
 
+export function longMonth(day: string) {
+  return parseDay(day).toLocaleDateString('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
+
 export function days(start: string, end: string) {
   return Math.round((parseDay(end).getTime() - parseDay(start).getTime()) / 86_400_000) + 1
 }

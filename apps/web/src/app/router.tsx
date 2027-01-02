@@ -2,10 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { createBrowserRouter, Link, Navigate, useRouteError } from 'react-router'
 import { Empty, ErrorBox, Loading } from '../components/basics'
 import { Companies } from '../features/companies/companies'
+import { CustomerPage } from '../features/customers/customer'
+import { Customers } from '../features/customers/customers'
 import { Data } from '../features/data/data'
 import { NewUpload } from '../features/data/new-upload'
 import { UploadPage } from '../features/data/upload'
 import { Overview } from '../features/overview/overview'
+import { Products } from '../features/products/products'
 import { OrderPage } from '../features/sales/order'
 import { Sales } from '../features/sales/sales'
 import { SettingsPage } from '../features/settings/settings'
@@ -79,6 +82,9 @@ export const routes = [
               { index: true, element: <Overview /> },
               { path: 'sales', element: <Sales /> },
               { path: 'sales/order', element: <OrderPage /> },
+              { path: 'customers', element: <Customers /> },
+              { path: 'customers/customer', element: <CustomerPage /> },
+              { path: 'products', element: <Products /> },
               { path: 'data', element: <Data /> },
               { path: 'data/new', element: <NewUpload /> },
               { path: 'data/uploads/:uploadId', element: <UploadPage /> },

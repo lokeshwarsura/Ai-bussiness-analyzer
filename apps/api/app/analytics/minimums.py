@@ -12,10 +12,14 @@ class Minimums:
     churn_full_periods: int
     churn_risk_subscribers: int
     churn_risk_cancellations: int
+    churn_risk_test_cancellations: int
     lapsing_months: int
+    lapsing_own_gaps: int
+    lapsing_group_gaps: int
     forecast_weeks: int
     forecast_yearly_season_weeks: int
     pairs_multi_item_orders: int
+    pairs_min_orders: int
     review_themes_reviews: int
 
 

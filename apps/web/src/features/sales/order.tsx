@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { companyPath, useCompany } from '../../app/company'
+import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page } from '../../components/page'
 import { count, longDay, money } from '../../lib/format'
@@ -32,7 +32,12 @@ export function OrderPage() {
   const facts = [
     ['Date', longDay(data.order_date)],
     ['Revenue', money(data.revenue, data.currency)],
-    ['Customer', data.customer_id],
+    [
+      'Customer',
+      data.customer_id && (
+        <Link to={customerPath(company, data.customer_id)}>{data.customer_id}</Link>
+      ),
+    ],
     ['Region', data.region],
     ['Channel', data.channel],
     ['Campaign', data.campaign],

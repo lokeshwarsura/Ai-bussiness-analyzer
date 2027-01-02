@@ -102,6 +102,7 @@ def test_the_demo_is_separate_labelled_and_complete(asha, shop):
         "sales",
         "marketing",
         "reviews",
+        "subscriptions",
     }
     assert all(item["status"] == "committed" and not item["rejected_count"] for item in uploads)
     figures = asha.figures(demo["id"], preset="last_12_months")

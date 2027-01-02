@@ -6,11 +6,13 @@ available, with the reason and what to upload. There is no third state.
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from typing import Literal, Self
 
-from pydantic import BaseModel, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
-from app.core.numbers import ExactDecimal
+from app.core.numbers import ExactDecimal, ratio
+from app.metrics.period import Period
 
 Unit = Literal["money", "count", "ratio"]
 
@@ -41,8 +43,11 @@ class Provenance(BaseModel):
     calculated_at: datetime
 
 
+Basis = Literal["previous_period", "last_year"]
+
+
 class Comparison(BaseModel):
-    basis: Literal["previous_period", "last_year"]
+    basis: Basis
     period: PeriodOut
     value: ExactDecimal | None = None
     change: ExactDecimal | None = None
@@ -74,3 +79,46 @@ class Figure(BaseModel):
         if (self.value is None) == (self.reason is None):
             raise ValueError("A figure has either a value or a reason for its absence.")
         return self
+
+
+class Analysis(BaseModel):
+    """A table or list with its origin. Without a result it gives the reason."""
+
+    # A value with a default is always sent, and the API description says so.
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    reason: str | None = None
+    needs_upload: str | None = None
+    provenance: Provenance
+
+
+def compare(
+    unit: Unit,
+    now: Decimal | str,
+    basis: Basis,
+    period: Period,
+    before: Decimal | str | None,
+    data: Period,
+    not_comparable: str | None = None,
+) -> Comparison | None:
+    """How a value changed. Text in place of a value is the reason it is missing.
+
+    `before` is None when the data does not reach back over the earlier period.
+    The answer is None when there is no value now, so nothing to compare."""
+    if isinstance(now, str):
+        return None
+    out = {"basis": basis, "period": PeriodOut(start=period.start, end=period.end)}
+    if before is None:
+        starts = f"{data.start.day} {data.start:%b %Y}"
+        return Comparison(**out, reason=f"Your data starts on {starts}, after that period begins.")
+    if isinstance(before, str):
+        return Comparison(**out, reason="There is nothing to compare with in that period.")
+    if not_comparable:
+        return Comparison(**out, reason=not_comparable)
+    if unit == "ratio":
+        return Comparison(**out, value=before, change=now - before, change_unit="points")
+    if before <= 0:
+        return Comparison(
+            **out, reason="The earlier value is not above zero, so there is no growth rate."
+        )
+    return Comparison(**out, value=before, change=ratio(now - before, before))

@@ -12,7 +12,10 @@ export const PRESETS = {
 
 export type Preset = keyof typeof PRESETS
 
-export const FILTERS = ['category', 'region', 'channel', 'campaign', 'product'] as const
+export const DIMENSIONS = ['product', 'category', 'region', 'channel', 'campaign'] as const
+export type Dimension = (typeof DIMENSIONS)[number]
+
+export const FILTERS = [...DIMENSIONS, 'customer'] as const
 export type FilterName = (typeof FILTERS)[number]
 
 export const FILTER_LABELS: Record<FilterName, string> = {
@@ -21,10 +24,12 @@ export const FILTER_LABELS: Record<FilterName, string> = {
   channel: 'Channel',
   campaign: 'Campaign',
   product: 'Product',
+  customer: 'Customer',
 }
 
 const PERIOD = ['period', 'from', 'to']
-const PAGES = ['page', 'groups']
+// One for each list that can be on a screen.
+const PAGES = ['page', 'groups', 'late', 'risk', 'pairs']
 
 export type PeriodQuery = { preset: Preset; start?: string; end?: string }
 export type MetricQuery = PeriodQuery & Partial<Record<FilterName, string>>

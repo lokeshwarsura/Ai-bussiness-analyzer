@@ -17,6 +17,7 @@ function find(list: Route[], path: string): Route | undefined {
 // Read from the router, so a screen added later is checked without being listed.
 const DETAILS: Record<string, string> = {
   'sales/order': 'sales/order?id=INV-1',
+  'customers/customer': 'customers/customer?id=C1',
   'data/new': 'data/new?dataset=sales',
   'data/uploads/:uploadId': 'data/uploads/file-1',
 }
@@ -30,7 +31,7 @@ const everything = (reply: () => Response) =>
   })
 
 it('finds the screens', () => {
-  expect(screens.length).toBeGreaterThanOrEqual(7)
+  expect(screens.length).toBeGreaterThanOrEqual(10)
 })
 
 describe.each(screens)('screen "%s"', (path) => {

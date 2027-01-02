@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router'
-import { companyPath, useCompany } from '../../app/company'
+import { companyPath, customerPath, useCompany } from '../../app/company'
 import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { Pager } from '../../components/page'
 import { count, longDay, money, plural } from '../../lib/format'
@@ -41,7 +41,11 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
       aside={
         <label className="inline-field">
           Sort by
-          <select value={sort} onChange={(event) => scope.change({ sort: event.target.value })}>
+          <select
+            name="sort"
+            value={sort}
+            onChange={(event) => scope.change({ sort: event.target.value })}
+          >
             <option value="newest">Newest</option>
             <option value="largest">Largest</option>
           </select>
@@ -85,7 +89,13 @@ export function OrdersPanel({ scope }: { scope: Scope }) {
                     </Link>
                   </th>
                   <td className="date">{longDay(order.order_date)}</td>
-                  <td>{order.customer_id ?? <span className="soft">Not recorded</span>}</td>
+                  <td>
+                    {order.customer_id ? (
+                      <Link to={customerPath(company, order.customer_id)}>{order.customer_id}</Link>
+                    ) : (
+                      <span className="soft">Not recorded</span>
+                    )}
+                  </td>
                   <td>{order.region ?? <span className="soft">Not recorded</span>}</td>
                   <td>{order.channel ?? <span className="soft">Not recorded</span>}</td>
                   <td className="number">{count(order.lines)}</td>

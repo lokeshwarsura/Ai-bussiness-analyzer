@@ -35,6 +35,15 @@ export function shortMoney(value: number, currency: string) {
   }).format(value)
 }
 
+/** An estimate, without digits that nobody can know. */
+export function roughly(value: string, currency: string) {
+  return formatter(localeFor(currency), {
+    style: 'currency',
+    currency,
+    maximumSignificantDigits: 3,
+  }).format(value as Decimal)
+}
+
 export function count(value: string | number) {
   return formatter(READER, { maximumFractionDigits: 3 }).format(value as Decimal)
 }

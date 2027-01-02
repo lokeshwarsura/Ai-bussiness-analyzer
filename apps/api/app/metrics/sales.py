@@ -6,7 +6,7 @@ read the same set of lines, built by `_facts`, so they cannot disagree.
 
 import uuid
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any, Literal
@@ -86,13 +86,19 @@ class Totals:
         return self.covered_lines == self.lines
 
 
+def _counted(organisation: Organisation) -> tuple[ColumnElement[bool], ...]:
+    return (
+        CustomerOrder.organisation_id == organisation.id,
+        CustomerOrder.is_current,
+        CustomerOrder.currency == organisation.currency,
+    )
+
+
 def data_range(db: Session, organisation: Organisation) -> Period | None:
     """First and last order date, in the company's currency."""
     first, last = db.execute(
         select(func.min(CustomerOrder.order_date), func.max(CustomerOrder.order_date)).where(
-            CustomerOrder.organisation_id == organisation.id,
-            CustomerOrder.is_current,
-            CustomerOrder.currency == organisation.currency,
+            *_counted(organisation)
         )
     ).one()
     return Period(first, last) if first else None
@@ -465,9 +471,41 @@ def _next_bucket(start: date, grain: Grain) -> date:
 def over_time(
     db: Session, organisation: Organisation, period: Period, data: Period, filters: SalesFilter
 ) -> tuple[Grain, list[Bucket]]:
+    grain = grain_for(period)
+    return grain, _buckets(db, organisation, period, data, filters, grain)
+
+
+def by_week(db: Session, organisation: Organisation, data: Period) -> list[Bucket]:
+    """Every week of the data, by the same rules. The first and the last are full
+    weeks too when they only lack weekdays on which the company does not sell."""
+    weeks = _buckets(db, organisation, data, data, SalesFilter(), "week")
+    order_days = select(CustomerOrder.order_date).where(*_counted(organisation)).distinct()
+    sold_on = db.scalars(order_days).all()
+    half_year = timedelta(weeks=26)
+    at_first = {day.weekday() for day in sold_on if day <= data.start + half_year}
+    lately = {day.weekday() for day in sold_on if day >= data.end - half_year}
+    late_start = not at_first.isdisjoint(range(data.start.weekday()))
+    early_end = not lately.isdisjoint(range(data.end.weekday() + 1, 7))
+
+    def whole(week: Bucket) -> Bucket:
+        if (week.start == data.start and late_start) or (week.end == data.end and early_end):
+            return week
+        monday = _bucket_start(week.start, "week")
+        return replace(week, start=monday, end=monday + timedelta(days=6), partial=False)
+
+    return [whole(week) for week in weeks]
+
+
+def _buckets(
+    db: Session,
+    organisation: Organisation,
+    period: Period,
+    data: Period,
+    filters: SalesFilter,
+    grain: Grain,
+) -> list[Bucket]:
     """Buckets add up to the period's revenue. A bucket cut short by the period
     or by the data is marked partial, so it does not look like a fall."""
-    grain = grain_for(period)
     facts = _facts(organisation, period, filters).subquery()
     bucket = cast(func.date_trunc(grain, facts.c.order_date), Date).label("bucket")
     measures = _measures(facts)
@@ -496,7 +534,7 @@ def over_time(
             )
         )
         start = following
-    return grain, buckets
+    return buckets
 
 
 # --- Breakdowns ---------------------------------------------------------------

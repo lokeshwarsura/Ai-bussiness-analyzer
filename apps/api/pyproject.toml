@@ -14,6 +14,7 @@ dependencies = [
   "python-multipart>=0.0.20",
   "scikit-learn>=1.6",
   "sqlalchemy>=2.0.36",
+  "statsmodels>=0.14.4",
   "tzdata>=2025.1",
   "uvicorn>=0.34",
   "vadersentiment>=3.3.2",

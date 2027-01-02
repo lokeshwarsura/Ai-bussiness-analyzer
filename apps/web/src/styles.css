@@ -374,6 +374,10 @@ legend {
   gap: 0.15rem;
 }
 
+.nav-more {
+  display: none;
+}
+
 .side nav a {
   display: flex;
   align-items: center;
@@ -586,6 +590,22 @@ legend {
   padding: 1.25rem;
 }
 
+.lead-below {
+  padding-top: 0.25rem;
+}
+
+.figure-estimate {
+  text-decoration: none;
+  cursor: text;
+}
+
+.accuracy {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+
 .strip {
   display: flex;
   flex-wrap: wrap;
@@ -669,6 +689,50 @@ legend {
 
 .chart-tip[hidden] {
   display: none;
+}
+
+/* Sold and expected share a colour. The dashes and the ground tell them apart. */
+.line-sold,
+.line-expected {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.line-expected {
+  stroke-dasharray: 5 4;
+}
+
+.range-area {
+  fill: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.key-range {
+  display: inline-block;
+  width: 22px;
+  height: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.legend-row li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .trend-foot {
@@ -1144,22 +1208,44 @@ tbody th {
     position: fixed;
     inset: auto 0 0;
     z-index: 5;
-    grid-auto-columns: 1fr;
-    grid-auto-flow: column;
+    /* What "More" opens stacks up above the first row, which stays in place. */
+    display: flex;
+    flex-wrap: wrap-reverse;
     gap: 0;
     border-top: 1px solid var(--line);
     background: var(--panel);
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .side nav a {
+  .side nav a,
+  .nav-more {
+    display: flex;
+    flex: 0 0 20%;
     flex-direction: column;
+    align-items: center;
     justify-content: center;
     gap: 0.15rem;
     min-height: 3.5rem;
     padding: 0;
     border-radius: 0;
     font-size: 0.8125rem;
+  }
+
+  .nav-more {
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  .nav-more.active {
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+
+  .side nav:not(.nav-open) .nav-rest {
+    display: none;
   }
 
   .content main {

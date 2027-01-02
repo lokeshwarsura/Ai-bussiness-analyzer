@@ -4,7 +4,7 @@ import type { Schemas } from './api'
 import { key } from './metrics'
 import type { PeriodQuery } from './scope'
 
-export type AnalysisKind = 'churn_risk' | 'review_themes'
+export type AnalysisKind = 'churn_risk' | 'review_themes' | 'forecast'
 type Running = { state: Schemas['Started']['state'] }
 
 /** An analysis takes a few seconds after an import. Look again until it is done. */
@@ -31,6 +31,19 @@ export const analyses = {
       queryFn: ({ signal }) =>
         call(
           api.GET('/api/v1/organisations/{organisation_id}/analyses/reviews', {
+            params: { path: { organisation_id: company } },
+            signal,
+          }),
+        ),
+      refetchInterval: ({ state }) => untilReady(state.data),
+    }),
+
+  forecast: (company: string) =>
+    queryOptions({
+      queryKey: key(company, 'analyses', 'forecast'),
+      queryFn: ({ signal }) =>
+        call(
+          api.GET('/api/v1/organisations/{organisation_id}/analyses/forecast', {
             params: { path: { organisation_id: company } },
             signal,
           }),

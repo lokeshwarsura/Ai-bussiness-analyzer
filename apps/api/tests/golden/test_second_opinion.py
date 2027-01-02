@@ -221,3 +221,78 @@ def test_churn_of_every_month(demo):
         there = subscribers(month)
         left = there - subscribers((month + timedelta(days=32)).replace(day=1))
         assert (row["subscribers"], row["cancelled"]) == (len(there), len(left))
+
+
+def test_the_forecast(demo):
+    """The history, the tests on the past, and both simple rules."""
+    asha, company, files = demo
+    books = Books(files)
+    days = [day for _, day, _ in books.orders.values()]
+    first, last = min(days), books.until
+    monday = first + timedelta(days=-first.weekday() % 7)
+    weeks = []
+    while monday + timedelta(days=6) <= last:
+        weeks.append(monday)
+        monday += timedelta(days=7)
+    sold = defaultdict(Decimal)
+    for _, day, amount in books.orders.values():
+        sold[day - timedelta(days=day.weekday())] += amount
+    revenue = [sold[week] for week in weeks]
+
+    found = asha.get(f"/organisations/{company}/analyses/forecast")
+    assert (found["state"], found["reason"], found["gap"]) == ("ready", None, None)
+    assert [(row["start"], Decimal(row["revenue"])) for row in found["history"]] == [
+        (week.isoformat(), amount) for week, amount in zip(weeks, revenue, strict=True)
+    ]
+
+    assert len(weeks) >= 104
+    ahead = 13
+    begin = max(60, len(weeks) // 2)
+    wide = len(weeks) - ahead - begin
+    starts = [round(begin + wide * number / 9) for number in range(10)]
+    actual = [revenue[start : start + ahead] for start in starts]
+    total = sum(map(sum, actual))
+    said = {
+        "last_year": [revenue[start - 52 : start - 52 + ahead] for start in starts],
+        "average": [[sum(revenue[start - 8 : start]) / 8] * ahead for start in starts],
+    }
+    said["last_year_grown"] = [
+        [
+            week * sum(revenue[start - 8 : start]) / sum(revenue[start - 60 : start - 52])
+            for week in past
+        ]
+        for start, past in zip(starts, said["last_year"], strict=True)
+    ]
+    shares = {item["key"]: float(item["error"]) for item in found["test"]["methods"]}
+    assert len(shares) == 7
+    for key, rounds in said.items():
+        off = sum(
+            abs(guess - real)
+            for guesses, reals in zip(rounds, actual, strict=True)
+            for guess, real in zip(guesses, reals, strict=True)
+        )
+        assert shares[key] == pytest.approx(float(off / total), abs=2e-6), key
+    test = found["test"]
+    assert [(row["start"], row["end"], Decimal(row["actual"])) for row in test["rounds"]] == [
+        (
+            weeks[start].isoformat(),
+            (weeks[start] + timedelta(days=7 * ahead - 1)).isoformat(),
+            sum(real),
+        )
+        for start, real in zip(starts, actual, strict=True)
+    ]
+    assert test["simple"] == min(said, key=lambda key: shares[key])
+    assert float(test["error"]) == shares[found["method"]]
+    if found["method"] in said:
+        totals = zip(map(sum, said[found["method"]]), map(sum, actual), strict=True)
+        assert test["too_low"] == sum(guess < real for guess, real in totals)
+    assert found["better"] == (found["method"] not in said)
+    growth = sum(revenue[-8:]) / sum(revenue[-60:-52])
+    expects = {item["key"]: float(item["expects"]) for item in test["methods"]}
+    assert expects["last_year"] == pytest.approx(float(sum(revenue[-52:-39])), abs=0.1)
+    assert expects["average"] == pytest.approx(float(sum(revenue[-8:]) / 8 * ahead), abs=0.1)
+    assert expects["last_year_grown"] == pytest.approx(
+        float(sum(revenue[-52:-39]) * growth), abs=0.1
+    )
+    expected = [Decimal(row["expected"]) for row in found["weeks"]]
+    assert (len(expected), sum(expected)) == (ahead, Decimal(found["total"]["expected"]))

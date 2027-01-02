@@ -67,6 +67,10 @@ export function keepPeriod(params: URLSearchParams, extra: Record<string, string
   return text ? `?${text}` : ''
 }
 
+/** The part of a company's address that lists the orders between two dates. */
+export const ordersIn = ({ start, end }: { start: string; end: string }) =>
+  `/sales?period=custom&from=${start}&to=${end}#orders`
+
 /** Period and filters live in the address, so a view can be shared or reloaded. */
 export function useScope() {
   const [params, setParams] = useSearchParams()

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Link,
@@ -10,6 +10,8 @@ import {
   useSearchParams,
 } from 'react-router'
 import {
+  ChartLine,
+  Ellipsis,
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
@@ -21,6 +23,7 @@ import {
 import { Button, Empty, ErrorBox, Loading } from '../components/basics'
 import { keepPeriod } from '../lib/scope'
 import { auth } from '../lib/session'
+import type { Company } from '../lib/api'
 import { CompanyContext, companyPath, meQuery } from './company'
 import { useSession } from './session'
 
@@ -29,13 +32,62 @@ const SCREENS = [
   { path: '/sales', name: 'Sales', icon: ReceiptText, period: true },
   { path: '/customers', name: 'Customers', icon: Users, period: true },
   { path: '/products', name: 'Products', icon: Package, period: true },
+  { path: '/forecast', name: 'Forecast', icon: ChartLine, period: true },
   { path: '/data', name: 'Data', icon: FileSpreadsheet, period: false },
   { path: '/settings', name: 'Settings', icon: Settings, period: false },
 ]
+/** How many of them fit in the bar at the bottom of a phone. */
+const IN_BAR = 4
+
+function Navigation({ company }: { company: Company }) {
+  const [params] = useSearchParams()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const more = useRef<HTMLButtonElement>(null)
+  const link = ({ path, name, icon: Icon, period }: (typeof SCREENS)[number], rest: boolean) => (
+    <NavLink
+      key={name}
+      className={rest ? 'nav-rest' : ''}
+      end={path === ''}
+      to={companyPath(company, path) + (period ? keepPeriod(params) : '')}
+      onClick={() => setOpen(false)}
+    >
+      <Icon size={18} aria-hidden="true" />
+      {name}
+    </NavLink>
+  )
+  const others = SCREENS.slice(IN_BAR)
+  const inOthers = others.some(({ path }) => pathname.startsWith(companyPath(company, path)))
+  return (
+    // Escape closes what the button opened, from anywhere in it.
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
+    <nav
+      aria-label="Main"
+      className={open ? 'nav-open' : undefined}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return
+        setOpen(false)
+        more.current?.focus()
+      }}
+    >
+      {SCREENS.slice(0, IN_BAR).map((screen) => link(screen, false))}
+      <button
+        ref={more}
+        type="button"
+        className={inOthers ? 'nav-more active' : 'nav-more'}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis size={18} aria-hidden="true" />
+        More
+      </button>
+      {others.map((screen) => link(screen, true))}
+    </nav>
+  )
+}
 
 export function Shell() {
   const { companyId } = useParams()
-  const [params] = useSearchParams()
   const { pathname } = useLocation()
   const session = useSession()
   const me = useQuery(meQuery)
@@ -83,18 +135,7 @@ export function Shell() {
             <strong>{company.name}</strong>
             <Link to="/companies">Switch company</Link>
           </div>
-          <nav aria-label="Main">
-            {SCREENS.map(({ path, name, icon: Icon, period }) => (
-              <NavLink
-                key={name}
-                end={path === ''}
-                to={companyPath(company, path) + (period ? keepPeriod(params) : '')}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {name}
-              </NavLink>
-            ))}
-          </nav>
+          <Navigation company={company} />
           <div className="side-foot">
             <span className="side-email">{session?.user.email}</span>
             <Button look="quiet" onClick={() => void auth.signOut({ scope: 'local' })}>

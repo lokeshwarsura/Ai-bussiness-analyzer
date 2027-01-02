@@ -17,7 +17,7 @@ from app.core.models import AnalysisRun, Organisation, Upload
 
 RUN = "run_analysis"
 
-Kind = Literal["churn_risk", "review_themes"]
+Kind = Literal["churn_risk", "review_themes", "forecast"]
 State = Literal["no_data", "not_started", "waiting", "failed", "ready"]
 
 
@@ -32,6 +32,7 @@ class _Analysis:
 ANALYSES: dict[Kind, _Analysis] = {
     "churn_risk": _Analysis(needs="subscriptions", also_uses=("sales",)),
     "review_themes": _Analysis(needs="reviews"),
+    "forecast": _Analysis(needs="sales"),
 }
 
 
@@ -118,6 +119,10 @@ def _analyse(session: Session, organisation: Organisation, kind: Kind) -> dict[s
         from app.analytics import churn_risk
 
         return churn_risk.analyse(session, organisation)
+    if kind == "forecast":
+        from app.analytics import forecast
+
+        return forecast.analyse(session, organisation)
     from app.analytics import review_themes
 
     return review_themes.analyse(session, organisation)

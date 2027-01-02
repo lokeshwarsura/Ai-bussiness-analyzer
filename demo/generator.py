@@ -159,7 +159,7 @@ def _marketing(rng: random.Random, start: date) -> list[list]:
             spend = _money(budget * MONTH_DEMAND[day.month - 1] * rng.uniform(0.8, 1.2))
             impressions = int(float(spend) * rng.uniform(6, 9))
             clicks = int(impressions * click_rate * rng.uniform(0.8, 1.2))
-            conversions = sum(rng.random() < 0.035 for _ in range(clicks))
+            conversions = sum(rng.random() < 0.005 for _ in range(clicks))
             revenue = _money(sum(rng.uniform(900, 3600) for _ in range(conversions)))
             rows.append([day.isoformat(), channel, "Always on", spend, impressions, clicks,
                          conversions, revenue])

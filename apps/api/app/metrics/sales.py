@@ -245,7 +245,7 @@ def totals(db: Session, organisation: Organisation, period: Period, filters: Sal
 # --- Figures ------------------------------------------------------------------
 
 _NO_SALES = "Upload your sales to see this."
-_SKIPPED = "Rows skipped when these files were imported (any date)"
+SKIPPED = "Rows skipped when these files were imported (any date)"
 _COSTS_DIFFER = "Some sales have no unit cost, so the two periods are not comparable."
 _NO_COST = "None of these sales has a unit cost. Add costs to your Products or Sales upload."
 
@@ -323,7 +323,7 @@ def line_sources(
     found = db.execute(select(facts.c.upload_id, facts.c.order_upload_id).distinct()).all()
     uploads, skipped = source_uploads(db, frozenset(id_ for row in found for id_ in row))
     return uploads, [
-        *([Exclusion(reason=_SKIPPED, count=skipped)] if skipped else []),
+        *([Exclusion(reason=SKIPPED, count=skipped)] if skipped else []),
         *other_currencies(db, organisation, period, SalesFilter()),
     ]
 
@@ -419,7 +419,7 @@ def summary(
                     records_used=found.covered_lines if metric.needs_costs else found.lines,
                     record_name="order lines",
                     excluded=[
-                        *([Exclusion(reason=_SKIPPED, count=skipped)] if skipped else []),
+                        *([Exclusion(reason=SKIPPED, count=skipped)] if skipped else []),
                         *excluded,
                         *(
                             [Exclusion(reason="Order lines with no unit cost", count=no_cost)]

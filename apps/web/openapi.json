@@ -2787,6 +2787,229 @@
         }
       }
     },
+    "/api/v1/organisations/{organisation_id}/metrics/marketing/summary": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Read Marketing",
+        "operationId": "read_marketing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketingSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/metrics/marketing/channels": {
+      "get": {
+        "tags": [
+          "marketing"
+        ],
+        "summary": "Read Channels",
+        "operationId": "read_channels",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "preset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "last_30_days",
+                "last_90_days",
+                "last_12_months",
+                "financial_year",
+                "all",
+                "custom"
+              ],
+              "type": "string",
+              "default": "last_12_months",
+              "title": "Preset"
+            }
+          },
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelList"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/organisations/{organisation_id}/customers/summary": {
       "get": {
         "tags": [
@@ -3959,7 +4182,8 @@
                 "enum": [
                   "money",
                   "count",
-                  "ratio"
+                  "ratio",
+                  "multiple"
                 ]
               },
               {
@@ -4115,6 +4339,154 @@
           "partial"
         ],
         "title": "BucketOut"
+      },
+      "ChannelList": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "needs_upload": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Needs Upload"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/Provenance"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "channels": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelOut"
+            },
+            "type": "array",
+            "title": "Channels"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "needs_upload",
+          "provenance",
+          "currency",
+          "total",
+          "channels"
+        ],
+        "title": "ChannelList"
+      },
+      "ChannelOut": {
+        "properties": {
+          "channel": {
+            "type": "string",
+            "title": "Channel"
+          },
+          "spend": {
+            "type": "string",
+            "format": "decimal",
+            "title": "Spend"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "clicks": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clicks"
+          },
+          "clicks_complete": {
+            "type": "boolean",
+            "title": "Clicks Complete"
+          },
+          "attributed_revenue": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributed Revenue"
+          },
+          "revenue_complete": {
+            "type": "boolean",
+            "title": "Revenue Complete"
+          },
+          "return_on_ad_spend": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return On Ad Spend"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "channel",
+          "spend",
+          "share",
+          "clicks",
+          "clicks_complete",
+          "attributed_revenue",
+          "revenue_complete",
+          "return_on_ad_spend",
+          "coverage"
+        ],
+        "title": "ChannelOut"
       },
       "CheckIn": {
         "properties": {
@@ -5217,7 +5589,8 @@
             "enum": [
               "money",
               "count",
-              "ratio"
+              "ratio",
+              "multiple"
             ],
             "title": "Unit"
           },
@@ -5277,6 +5650,15 @@
               }
             ],
             "title": "Coverage"
+          },
+          "coverage_of": {
+            "type": "string",
+            "enum": [
+              "revenue",
+              "spend"
+            ],
+            "title": "Coverage Of",
+            "default": "revenue"
           },
           "provenance": {
             "$ref": "#/components/schemas/Provenance"
@@ -6135,6 +6517,62 @@
           "row_number"
         ],
         "title": "LineOut"
+      },
+      "MarketingSummary": {
+        "properties": {
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/Figure"
+            },
+            "type": "array",
+            "title": "Figures"
+          },
+          "sold": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sold"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "data",
+          "period",
+          "figures",
+          "sold"
+        ],
+        "title": "MarketingSummary"
       },
       "Me": {
         "properties": {

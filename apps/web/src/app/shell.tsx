@@ -15,6 +15,7 @@ import {
   FileSpreadsheet,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Package,
   ReceiptText,
   Settings,
@@ -33,6 +34,7 @@ const SCREENS = [
   { path: '/customers', name: 'Customers', icon: Users, period: true },
   { path: '/products', name: 'Products', icon: Package, period: true },
   { path: '/forecast', name: 'Forecast', icon: ChartLine, period: true },
+  { path: '/marketing', name: 'Marketing', icon: Megaphone, period: true },
   { path: '/data', name: 'Data', icon: FileSpreadsheet, period: false },
   { path: '/settings', name: 'Settings', icon: Settings, period: false },
 ]

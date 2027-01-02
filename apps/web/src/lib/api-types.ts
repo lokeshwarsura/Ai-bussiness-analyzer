@@ -544,6 +544,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organisations/{organisation_id}/metrics/marketing/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Marketing */
+        get: operations["read_marketing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organisations/{organisation_id}/metrics/marketing/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Channels */
+        get: operations["read_channels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organisations/{organisation_id}/customers/summary": {
         parameters: {
             query?: never;
@@ -795,7 +829,7 @@ export interface components {
             /** Value */
             value?: string | null;
             /** Unit */
-            unit?: ("money" | "count" | "ratio") | null;
+            unit?: ("money" | "count" | "ratio" | "multiple") | null;
             /**
              * Action
              * @enum {string}
@@ -853,6 +887,44 @@ export interface components {
             orders: number;
             /** Partial */
             partial: boolean;
+        };
+        /** ChannelList */
+        ChannelList: {
+            /** Reason */
+            reason: string | null;
+            /** Needs Upload */
+            needs_upload: string | null;
+            provenance: components["schemas"]["Provenance"];
+            /** Currency */
+            currency: string;
+            /** Total */
+            total: number;
+            /** Channels */
+            channels: components["schemas"]["ChannelOut"][];
+        };
+        /** ChannelOut */
+        ChannelOut: {
+            /** Channel */
+            channel: string;
+            /**
+             * Spend
+             * Format: decimal
+             */
+            spend: string;
+            /** Share */
+            share: string | null;
+            /** Clicks */
+            clicks: string | null;
+            /** Clicks Complete */
+            clicks_complete: boolean;
+            /** Attributed Revenue */
+            attributed_revenue: string | null;
+            /** Revenue Complete */
+            revenue_complete: boolean;
+            /** Return On Ad Spend */
+            return_on_ad_spend: string | null;
+            /** Coverage */
+            coverage: string | null;
         };
         /** CheckIn */
         CheckIn: {
@@ -1219,7 +1291,7 @@ export interface components {
              * Unit
              * @enum {string}
              */
-            unit: "money" | "count" | "ratio";
+            unit: "money" | "count" | "ratio" | "multiple";
             /** Currency */
             currency: string | null;
             /** Value */
@@ -1230,6 +1302,12 @@ export interface components {
             needs_upload?: string | null;
             /** Coverage */
             coverage?: string | null;
+            /**
+             * Coverage Of
+             * @default revenue
+             * @enum {string}
+             */
+            coverage_of: "revenue" | "spend";
             provenance: components["schemas"]["Provenance"];
             /**
              * Comparisons
@@ -1540,6 +1618,17 @@ export interface components {
             version: number;
             /** Row Number */
             row_number: number;
+        };
+        /** MarketingSummary */
+        MarketingSummary: {
+            /** Currency */
+            currency: string;
+            data: components["schemas"]["PeriodOut"] | null;
+            period: components["schemas"]["PeriodOut"] | null;
+            /** Figures */
+            figures: components["schemas"]["Figure"][];
+            /** Sold */
+            sold: string | null;
         };
         /** Me */
         Me: {
@@ -3343,6 +3432,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttentionItem"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_marketing: {
+        parameters: {
+            query?: {
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketingSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_channels: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                preset?: "last_30_days" | "last_90_days" | "last_12_months" | "financial_year" | "all" | "custom";
+                start?: string | null;
+                end?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelList"];
                 };
             };
             /** @description Validation Error */

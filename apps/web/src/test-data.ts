@@ -24,6 +24,7 @@ export const revenue: Figure = {
   reason: null,
   needs_upload: null,
   coverage: null,
+  coverage_of: 'revenue',
   provenance: {
     definition: 'Sum of line amounts, after discounts.',
     period: march,
@@ -43,6 +44,97 @@ export const profit: Figure = {
   value: null,
   reason: 'None of these sales has a unit cost.',
   needs_upload: 'products',
+}
+
+const ads: Figure = {
+  ...revenue,
+  coverage_of: 'spend',
+  provenance: { ...revenue.provenance, record_name: 'marketing rows', excluded: [] },
+}
+
+export const marketing: Schemas['MarketingSummary'] = {
+  currency: 'INR',
+  data: march,
+  period: march,
+  sold: null,
+  figures: [
+    { ...ads, key: 'spend', label: 'Spend', value: '500' },
+    { ...ads, key: 'clicks', label: 'Clicks', unit: 'count', currency: null, value: '90' },
+    {
+      ...ads,
+      key: 'attributed_revenue',
+      label: 'Attributed revenue',
+      value: '375.8',
+      coverage: '0.5003',
+    },
+    {
+      ...ads,
+      key: 'return_on_ad_spend',
+      label: 'Return on ad spend',
+      unit: 'multiple',
+      currency: null,
+      value: '1.502299',
+      coverage: '0.5003',
+      provenance: { ...ads.provenance, definition: 'Attributed revenue divided by spend.' },
+    },
+  ],
+}
+
+const channel: Schemas['ChannelOut'] = {
+  channel: 'Search',
+  spend: '300.1',
+  share: '0.6002',
+  clicks: '80',
+  clicks_complete: true,
+  attributed_revenue: '300.3',
+  revenue_complete: false,
+  return_on_ad_spend: '3',
+  coverage: '0.333555',
+}
+
+export const channels: Schemas['ChannelList'] = {
+  reason: null,
+  needs_upload: null,
+  provenance: ads.provenance,
+  currency: 'INR',
+  total: 4,
+  channels: [
+    channel,
+    {
+      ...channel,
+      channel: 'Social',
+      spend: '150.05',
+      share: '0.3001',
+      clicks: null,
+      clicks_complete: false,
+      attributed_revenue: '0',
+      revenue_complete: true,
+      return_on_ad_spend: '0',
+      coverage: null,
+    },
+    {
+      ...channel,
+      channel: 'Print',
+      spend: '49.85',
+      share: '0.0997',
+      clicks: null,
+      clicks_complete: false,
+      attributed_revenue: null,
+      return_on_ad_spend: null,
+      coverage: null,
+    },
+    {
+      ...channel,
+      channel: 'Email',
+      spend: '0',
+      share: '0',
+      clicks: '10',
+      attributed_revenue: '75.5',
+      revenue_complete: true,
+      return_on_ad_spend: null,
+      coverage: null,
+    },
+  ],
 }
 
 export const salesFile: Schemas['DatasetOut'] = {
@@ -426,6 +518,8 @@ const replies = {
   '/analyses/forecast/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/analyses/churn_risk/start': (): Schemas['Started'] => ({ state: 'waiting' }),
   '/analyses/review_themes/start': (): Schemas['Started'] => ({ state: 'waiting' }),
+  '/metrics/marketing/summary': (): Schemas['MarketingSummary'] => marketing,
+  '/metrics/marketing/channels': (): Schemas['ChannelList'] => channels,
   '/metrics/attention': (): Schemas['AttentionItem'][] => [],
   '/completeness': (): Schemas['DatasetCompleteness'][] => [
     {

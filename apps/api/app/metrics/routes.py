@@ -46,6 +46,17 @@ def dates(
     end: date | None = None,
 ) -> Dates:
     data = sales.data_range(context.db, context.organisation)
+    return choose(context, data, preset, start, end)
+
+
+def choose(
+    context: OrgContext,
+    data: Period | None,
+    preset: Preset,
+    start: date | None,
+    end: date | None,
+) -> Dates:
+    """The chosen dates, for data that covers the given days."""
     period = None
     if data:
         try:

@@ -25,6 +25,12 @@ describe('format', () => {
     expect(percent('-0.156106')).toBe('-15.6%')
   })
 
+  it('writes a return as a multiple', () => {
+    expect(figure('3.2387', 'multiple', null)).toBe('3.24×')
+    expect(figure('-0.25', 'multiple', null)).toBe('-0.25×')
+    expect(figure('1200', 'multiple', null)).toBe('1,200.00×')
+  })
+
   it('never shifts a day because of the time zone', () => {
     expect(longDay('2026-03-01')).toBe('1 Mar 2026')
     expect(days('2026-03-01', '2026-03-31')).toBe(31)

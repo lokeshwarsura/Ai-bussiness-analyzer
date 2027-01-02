@@ -84,12 +84,19 @@ export function Loading({ label = 'Loading', lines = 3, shape = 'text' }: Loadin
   )
 }
 
-type EmptyProps = { title: string; beside?: ReactNode; children?: ReactNode }
+type EmptyProps = {
+  title: string
+  /** Nothing else is on the page, so this is its main heading. */
+  whole?: boolean
+  beside?: ReactNode
+  children?: ReactNode
+}
 
-export function Empty({ title, beside, children }: EmptyProps) {
+export function Empty({ title, whole, beside, children }: EmptyProps) {
+  const Title = whole ? 'h1' : 'h2'
   const words = (
     <div className="empty">
-      <h2>{title}</h2>
+      <Title>{title}</Title>
       {children}
     </div>
   )

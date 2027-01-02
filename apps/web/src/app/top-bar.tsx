@@ -67,7 +67,7 @@ function Here({ company }: { company: Company }) {
   )
 }
 
-function Look() {
+export function Look() {
   const shown = useLook()
   const other = shown === 'dark' ? 'light' : 'dark'
   const Icon = other === 'light' ? Sun : Moon

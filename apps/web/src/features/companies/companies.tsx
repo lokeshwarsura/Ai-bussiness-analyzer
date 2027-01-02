@@ -4,6 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { companyPath, meQuery, ROLES } from '../../app/company'
 import { useSession } from '../../app/session'
+import { Look } from '../../app/top-bar'
 import { Button, ErrorBox, Loading, Panel, Problem } from '../../components/basics'
 import { Brand } from '../../components/brand'
 import { api, call } from '../../lib/api'
@@ -65,12 +66,13 @@ export function Companies() {
     <>
       <header className="top-bar">
         <Brand />
-        <p className="account">
+        <div className="signed-in">
           <span className="soft">{session?.user.email}</span>
+          <Look />
           <Button look="quiet" onClick={() => void auth.signOut({ scope: 'local' })}>
             Sign out
           </Button>
-        </p>
+        </div>
       </header>
       <main className="alone">
         <title>{`${title}, ${PRODUCT}`}</title>

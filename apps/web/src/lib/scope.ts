@@ -67,9 +67,15 @@ export function keepPeriod(params: URLSearchParams, extra: Record<string, string
   return text ? `?${text}` : ''
 }
 
+type Days = { start: string; end: string }
+
+/** The search part of a link to exactly these dates. */
+export const inDates = ({ start, end }: Days, extra: Record<string, string> = {}) =>
+  `?${new URLSearchParams({ period: 'custom', from: start, to: end, ...extra }).toString()}`
+
 /** The part of a company's address that lists the orders between two dates. */
-export const ordersIn = ({ start, end }: { start: string; end: string }) =>
-  `/sales?period=custom&from=${start}&to=${end}#orders`
+export const ordersIn = (days: Days, only: Record<string, string> = {}) =>
+  `/sales${inDates(days, only)}#orders`
 
 /** Period and filters live in the address, so a view can be shared or reloaded. */
 export function useScope() {

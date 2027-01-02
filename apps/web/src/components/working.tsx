@@ -48,7 +48,7 @@ export function Change({ change, unit, of = '' }: ChangeProps) {
 type Links = {
   /** Where the orders behind a figure or table are listed, given its dates. Left
    * out when the figures do not come from orders. */
-  ordersLink?: (period: Schemas['PeriodOut']) => string
+  ordersLink?: (period: Schemas['PeriodOut'], figure?: Figure) => string
   uploadLink: (id: string) => string
   /** Where to add a missing kind of file. Left out for people who cannot. */
   addLink?: (dataset: string) => string
@@ -109,7 +109,7 @@ type FigureProps = { figure: Figure; lead?: boolean; characters?: number }
 export function FigureView({ figure, lead, characters }: FigureProps) {
   const { open, addLink } = useContext(WorkingContext)
   const comparisons = distinct(figure.comparisons)
-  const shown = comparisons.filter((item) => item.change != null)
+  const shown = comparisons.filter((item) => item.value != null)
   const missing = figure.value === null
   const text = shownValue(figure)
   return (
@@ -139,8 +139,14 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
       )}
       {shown.map((item) => (
         <p className="figure-note" key={item.basis}>
-          <Change change={item.change} unit={item.change_unit} of={figure.key} /> on{' '}
-          {BASIS[item.basis]}
+          {item.change == null ? (
+            `Was ${written(item.value ?? '', figure.unit, figure.currency)} ${BASIS[item.basis]}`
+          ) : (
+            <>
+              <Change change={item.change} unit={item.change_unit} of={figure.key} /> on{' '}
+              {BASIS[item.basis]}
+            </>
+          )}
         </p>
       ))}
       {!missing && comparisons.length > 0 && shown.length === 0 && (
@@ -222,7 +228,7 @@ function Working({ label, provenance, figure, ordersLink, uploadLink }: Explaine
         <dd>{moment(provenance.calculated_at)}</dd>
       </dl>
       {ordersLink && provenance.period && provenance.records_used > 0 && (
-        <Link className="button button-main" to={ordersLink(provenance.period)}>
+        <Link className="button button-main" to={ordersLink(provenance.period, figure)}>
           See the orders behind it
         </Link>
       )}
@@ -245,6 +251,7 @@ function ComparisonRow({ item, figure }: { item: Comparison; figure: Figure }) {
         )}
         <br />
         <span className="soft">{range(item.period.start, item.period.end)}</span>
+        {item.value != null && item.reason && <span className="cell-note">{item.reason}</span>}
       </dd>
     </>
   )

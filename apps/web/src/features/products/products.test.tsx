@@ -140,6 +140,14 @@ it('does not say that nothing was sold on a page past the end', async () => {
   expect(table).not.toHaveTextContent('Nothing was sold')
 })
 
+it('says when not every reviewed product is listed', async () => {
+  openApp(shop, '/products', {
+    '/analyses/reviews': () => json({ ...reviews, reviewed_products: 500 }),
+  })
+  const read = within(await panel('What reviews say'))
+  expect(await read.findByText(/with the most unhappy reviews, of 500\./)).toBeVisible()
+})
+
 it('gives the reviews of each product a heading', async () => {
   openApp(shop, '/products')
   const read = await panel('What reviews say')

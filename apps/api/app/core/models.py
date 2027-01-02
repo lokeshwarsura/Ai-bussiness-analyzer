@@ -142,6 +142,36 @@ class AnalysisRun(Base):
     finished_at: Mapped[datetime | None]
 
 
+class Report(Base):
+    """The figures of one period, written down once. A finished one never changes."""
+
+    __tablename__ = "report"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[uuid.UUID] = _organisation()
+    status: Mapped[str]
+    start_date: Mapped[date | None]
+    end_date: Mapped[date | None]
+    uploads: Mapped[list[Any]] = mapped_column(server_default="[]")
+    failure: Mapped[str | None]
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("app_user.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = _created_at()
+    finished_at: Mapped[datetime | None]
+
+
+class ReportFile(Base):
+    __tablename__ = "report_file"
+
+    report_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("report.id", ondelete="CASCADE"), primary_key=True
+    )
+    format: Mapped[str] = mapped_column(primary_key=True)
+    organisation_id: Mapped[uuid.UUID] = _organisation()
+    content: Mapped[bytes] = mapped_column(LargeBinary)
+
+
 # --- Imports ------------------------------------------------------------------
 
 

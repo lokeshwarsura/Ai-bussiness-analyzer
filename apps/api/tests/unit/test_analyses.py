@@ -7,7 +7,7 @@ from decimal import Decimal
 import numpy as np
 import pytest
 
-from app.analytics import churn_risk
+from app.analytics import churn_risk, review_themes
 from app.analytics.churn_risk import build, predict, snapshot
 from app.analytics.language import terms
 from app.analytics.review_themes import summarise
@@ -257,6 +257,12 @@ def test_each_file_has_its_own_scale():
     found = summarise(rows)
     assert found["rating_scale"] == 5
     assert found["products"][0]["average_rating"] == "3.96"
+
+
+def test_says_how_many_products_there_are_when_not_all_are_kept(monkeypatch):
+    monkeypatch.setattr(review_themes, "MAX_PRODUCTS", 2)
+    found = summarise([review("Lovely", 5, product=name) for name in ("MUG", "CUP", "BOWL")])
+    assert (len(found["products"]), found["reviewed_products"]) == (2, 3)
 
 
 def test_a_rating_whose_scale_is_unclear_is_not_used():

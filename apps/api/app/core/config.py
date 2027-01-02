@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 25 * 1024 * 1024
     max_upload_rows: int = 200_000
     max_uploads_per_hour: int = 60
+    max_reports_per_hour: int = 30
     max_stored_errors: int = 1_000
 
     @model_validator(mode="after")

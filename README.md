@@ -2,7 +2,7 @@
 
 Shows a company its sales figures, and lets an owner or manager trace every number back to the files and rows it came from.
 
-Phases 0 to 6 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers, Products, Forecast and Marketing screens. Reports and the assistant are not. The plans for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md), [phase 5](docs/superpowers/plans/2026-12-31-phase-5-forecast.md) and [phase 6](docs/superpowers/plans/2026-12-31-phase-6-marketing.md) list how segments, usual gaps, churn risk, review themes, the forecast and the return on ad spend are worked out. See [Before real companies use it](#before-real-companies-use-it).
+Phases 0 to 7 of the [specification](docs/superpowers/specs/2026-12-31-business-analyzer-redesign-design.md) are built: sign-in, companies and roles, file import with undo, and the Overview, Sales, Customers, Products, Forecast, Marketing, Actions and Reports screens. The assistant is not. The plans for [phase 4](docs/superpowers/plans/2026-12-31-phase-4-customers-products.md), [phase 5](docs/superpowers/plans/2026-12-31-phase-5-forecast.md), [phase 6](docs/superpowers/plans/2026-12-31-phase-6-marketing.md) and [phase 7](docs/superpowers/plans/2026-12-31-phase-7-actions-reports.md) list how segments, usual gaps, churn risk, review themes, the forecast, the return on ad spend and the suggestions are worked out. See [Before real companies use it](#before-real-companies-use-it).
 
 ## Start it
 

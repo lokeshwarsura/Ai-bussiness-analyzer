@@ -63,6 +63,21 @@ it('shows a change with its sign and what it is compared with', () => {
   expect(screen.queryByText(/the period before/)).toBeNull()
 })
 
+it('shows the earlier value when no percentage can be given', () => {
+  const period = { start: '2025-03-01', end: '2025-03-31' }
+  const reason = 'There is no percentage of a negative amount.'
+  const compared = { period, change: null, change_unit: 'ratio', reason } as const
+  show({
+    ...revenue,
+    comparisons: [
+      { ...compared, basis: 'previous_period', value: null },
+      { ...compared, basis: 'last_year', value: '-61000' },
+    ],
+  })
+  expect(screen.getByText('Was -₹61,000.00 last year')).toBeVisible()
+  expect(screen.queryByText(/No earlier period/)).toBeNull()
+})
+
 it('does not judge a change that is neither good nor bad', () => {
   const comparison = {
     basis: 'last_year',

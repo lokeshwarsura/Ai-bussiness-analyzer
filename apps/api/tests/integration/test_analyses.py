@@ -93,6 +93,7 @@ def test_reviews_are_analysed_after_an_import(asha, shop):
     assert found["provenance"]["period"] == {"start": "2026-01-01", "end": "2026-01-28"}
     assert [upload["filename"] for upload in found["provenance"]["uploads"]] == ["file.csv"]
     assert found["products"][0]["name"] == "Stoneware mug"
+    assert (found["happy_share"], found["unhappy_share"]) == ("0", "1")
     # An owner can press "Try again" twice, but a finished run is not repeated.
     again = asha.send("POST", f"/organisations/{shop}/analyses/review_themes/start")
     assert again == {"state": "ready"}

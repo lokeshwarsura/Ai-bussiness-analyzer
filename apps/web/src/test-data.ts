@@ -137,6 +137,103 @@ export const channels: Schemas['ChannelList'] = {
   ],
 }
 
+const cause = (key: string, label: string, unit: Figure['unit'], value: string): Figure => ({
+  ...revenue,
+  key,
+  label,
+  unit,
+  value,
+  currency: unit === 'money' ? 'INR' : null,
+})
+
+const rule = (
+  key: Schemas['Rule']['key'],
+  looks_for: string,
+  more: Partial<Schemas['Rule']> = {},
+): Schemas['Rule'] => ({
+  key,
+  looks_for,
+  found: 0,
+  reason: 'Nothing matches in this period.',
+  needs_upload: null,
+  waiting: false,
+  can_start: null,
+  ...more,
+})
+
+export const actions: Schemas['Actions'] = {
+  currency: 'INR',
+  period: march,
+  actions: [
+    {
+      rule: 'below_cost_discounted',
+      title: 'Give smaller discounts on Big mug',
+      evidence: [
+        cause('gross_profit', 'Gross profit', 'money', '-60'),
+        cause('gross_margin', 'Gross margin', 'ratio', '-0.333333'),
+        cause('discount_rate', 'Discount', 'ratio', '0.4'),
+        cause('discount_rate_all', 'Discount on all sales', 'ratio', '0.208333'),
+      ],
+      link: { screen: 'sales', product: 'MUG', category: null },
+    },
+    {
+      rule: 'channel_below_spend',
+      title: 'Review what you spend on Social',
+      evidence: [
+        cause('spend', 'Spend', 'money', '2800'),
+        cause('attributed_revenue', 'Attributed revenue', 'money', '1680'),
+        cause('return_on_ad_spend', 'Return on ad spend', 'multiple', '0.6'),
+      ],
+      link: { screen: 'marketing', product: null, category: null },
+    },
+  ],
+  rules: [
+    rule('below_cost_discounted', 'A category or product sold for less than it cost.', {
+      found: 1,
+      reason: null,
+    }),
+    rule('below_cost', 'A product sold for less than it cost, and discounts are not why.'),
+    rule('channel_below_spend', 'A marketing channel that brought in less than was spent on it.', {
+      found: 1,
+      reason: null,
+    }),
+    rule('overdue', 'Customers who have not bought for longer than their usual gap.'),
+    rule('may_cancel', 'Subscribers who are most likely to cancel.', {
+      reason: 'Upload your subscriptions to see who may cancel.',
+      needs_upload: 'subscriptions',
+    }),
+    rule('unhappy_reviews', 'A product with more unhappy reviews than the others.'),
+    rule('bought_together', 'Two products that are bought together.'),
+  ],
+}
+
+const report: Schemas['ReportOut'] = {
+  id: 'report-1',
+  status: 'ready',
+  period: march,
+  failure: null,
+  created_at: '2026-04-01T09:30:00Z',
+  finished_at: '2026-04-01T09:30:20Z',
+  outdated: false,
+}
+
+export const reports: Schemas['ReportOut'][] = [
+  report,
+  {
+    ...report,
+    id: 'report-2',
+    period: { start: '2026-02-01', end: '2026-02-28' },
+    outdated: true,
+  },
+  {
+    ...report,
+    id: 'report-3',
+    status: 'failed',
+    period: null,
+    failure: 'Something went wrong on our side. Nothing was changed. Please try again.',
+  },
+]
+
 export const salesFile: Schemas['DatasetOut'] = {
   key: 'sales',
   label: 'Sales',
@@ -296,6 +393,9 @@ export const reviews: Schemas['ReviewThemes'] = {
   happy: 70,
   mixed: 18,
   unhappy: 10,
+  happy_share: '0.714286',
+  mixed_share: '0.183673',
+  unhappy_share: '0.102041',
   compared: 80,
   agreed: 64,
   unhappy_themes: [
@@ -316,12 +416,14 @@ export const reviews: Schemas['ReviewThemes'] = {
     },
   ],
   happy_themes: [],
+  reviewed_products: 1,
   products: [
     {
       product: 'TEA',
       name: 'Assam tea',
       reviews: 100,
       average_rating: '4.21',
+      judged: 98,
       unhappy: 10,
       unhappy_share: '0.102',
     },
@@ -539,6 +641,8 @@ const replies = {
     stored: 1,
     items: [{ row_number: 5, column_name: 'Total', value: 'abc', reason: 'This is not a number' }],
   }),
+  '/actions': (): Schemas['Actions'] => actions,
+  '/reports': (): Schemas['ReportList'] => ({ total: reports.length, reports }),
   '/people': (): Schemas['People'] => ({
     members: [
       { user_id: 'person', email: 'owner@example.test', role: 'owner' },
@@ -548,7 +652,7 @@ const replies = {
   '/activity': (): Schemas['Activity'][] => [],
 }
 
-export type Path = keyof typeof replies
+export type Path = keyof typeof replies | '/reports/report-1/file/pdf' | '/analyses/review_themes/start'
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -559,14 +663,17 @@ const json = (body: unknown, status = 200) =>
 /** A stand-in for fetch that answers as the API would for one company. */
 export function apiFor(company: Company, changed: Partial<Record<Path, () => Response | Promise<Response>>> = {}) {
   return (request: Request) => {
-    const path = new URL(request.url).pathname
+    // A download asks with an address, everything else with a request.
+    const address = typeof request === 'string' ? request : request.url
+    const path = new URL(address, 'http://localhost').pathname
       .replace('/api/v1', '')
       .replace(`/organisations/${company.id}`, '') as Path
     const other = changed[path]
     if (other) return Promise.resolve(other())
-    const reply = replies[path]
+    if (path.startsWith('/reports/')) return Promise.resolve(new Response(null, { status: 204 }))
+    const reply = replies[path as keyof typeof replies]
     // A path no test knows about must fail loudly, not look like an empty screen.
-    if (!reply) throw new Error(`The test has no reply for ${request.method} ${path}`)
+    if (!reply) throw new Error(`The test has no reply for ${path}`)
     return Promise.resolve(json(reply(company)))
   }
 }

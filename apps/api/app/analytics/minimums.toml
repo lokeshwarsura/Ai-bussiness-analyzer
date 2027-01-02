@@ -23,3 +23,8 @@ pairs_multi_item_orders = 500
 # Orders that contain both products.
 pairs_min_orders = 10
 review_themes_reviews = 50
+
+# A suggestion about one product or category, one channel, or one product's reviews.
+action_orders = 10
+action_marketing_days = 28
+action_reviews = 10

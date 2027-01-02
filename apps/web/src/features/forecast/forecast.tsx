@@ -33,7 +33,7 @@ export function Forecast() {
       )}
       {noSales && <NoSales />}
       {data && !noSales && (
-        <CompanyWorking orders={ordersIn}>
+        <CompanyWorking orders={(period) => ordersIn(period)}>
           {data.gap && data.gap.weeks_before > 0 && <GapNotice gap={data.gap} />}
           {data.total && data.test ? (
             <Result data={data} total={data.total} test={data.test} />

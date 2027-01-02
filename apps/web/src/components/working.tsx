@@ -33,14 +33,16 @@ export function Change({ change, unit, of = '' }: ChangeProps) {
   if (change == null) return null
   const number = Number(change)
   const size = unit === 'points' ? points(change) : percent(change)
+  // Judged by what is written: 0.0 went neither way.
+  const moved = /[1-9]/.test(size)
   const Icon = number < 0 ? TrendingDown : TrendingUp
   const better = number > 0 !== LOWER_IS_BETTER.has(of)
-  const neutral = number === 0 || NEITHER_IS_BETTER.has(of)
+  const neutral = !moved || NEITHER_IS_BETTER.has(of)
   const look = neutral ? 'change' : better ? 'change change-better' : 'change change-worse'
   return (
     <span className={look}>
-      {number !== 0 && <Icon size={16} aria-hidden="true" />}
-      {number > 0 ? `+${size}` : size}
+      {moved && <Icon size={16} aria-hidden="true" />}
+      {moved && number > 0 ? `+${size}` : size}
     </span>
   )
 }

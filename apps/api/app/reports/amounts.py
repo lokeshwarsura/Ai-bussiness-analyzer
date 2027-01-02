@@ -40,7 +40,17 @@ def _money(value: Decimal, currency: str, **options: object) -> str:
     return re.sub(r"([^\W\d_])(?=\d)", "\\1\u00a0", text)
 
 
+def _is_nothing(text: str) -> bool:
+    return not re.search("[1-9]", text)
+
+
 def written(value: Decimal | int, kind: Kind, currency: str) -> str:
+    text = _written(value, kind, currency)
+    # What is written as nothing has no minus: 0.0, not -0.0.
+    return text.replace("-", "", 1) if _is_nothing(text) else text
+
+
+def _written(value: Decimal | int, kind: Kind, currency: str) -> str:
     value, locale = Decimal(value), _locale(currency)
     with localcontext() as context:
         context.prec, context.rounding = 60, ROUND_HALF_UP
@@ -62,10 +72,9 @@ def written(value: Decimal | int, kind: Kind, currency: str) -> str:
 
 
 def change(value: Decimal, unit: Literal["ratio", "points"], currency: str) -> str:
-    sign = "+" if value > 0 else ""
-    if unit == "ratio":
-        return sign + written(value, "ratio", currency)
-    return sign + written(value, "ratio", currency).replace("%", " points")
+    text = written(value, "ratio", currency)
+    sign = "+" if value > 0 and not _is_nothing(text) else ""
+    return sign + (text if unit == "ratio" else text.replace("%", " points"))
 
 
 def decimals(currency: str) -> int:

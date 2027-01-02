@@ -9,7 +9,8 @@ function formatter(locale: string, options: Intl.NumberFormatOptions) {
   const key = JSON.stringify([locale, options])
   let found = cache.get(key)
   if (!found) {
-    found = new Intl.NumberFormat(locale, options)
+    // What is written as nothing has no minus: 0.0, not -0.0.
+    found = new Intl.NumberFormat(locale, { signDisplay: 'negative', ...options })
     cache.set(key, found)
   }
   return found

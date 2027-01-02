@@ -17,6 +17,10 @@ export const uploadLimits = queryOptions({
   staleTime: Infinity,
 })
 
+/** How long to wait before looking again for the files of a demo company: often for
+ * half a minute, then less often for ten more, because a small server is slow. */
+export const demoChecks = (looks: number) => (looks < 30 ? 1000 : looks < 150 ? 5000 : false)
+
 // Everything here starts with 'uploads', so one import can refresh it all.
 export const uploads = {
   list: (company: string) =>

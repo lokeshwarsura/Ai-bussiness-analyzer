@@ -35,6 +35,12 @@ def test_changes_have_a_sign():
     assert change(Decimal("0.05"), "points", "USD") == "+5.0 points"
 
 
+@pytest.mark.parametrize("value", ["0.0004", "-0.0004"])
+def test_a_change_too_small_to_write_has_no_sign(value):
+    assert change(Decimal(value), "ratio", "USD") == "0.0%"
+    assert change(Decimal(value), "points", "USD") == "0.0 points"
+
+
 def test_days():
     assert day(date(2026, 3, 1)) == "1 Mar 2026"
     assert between(date(2026, 3, 1), date(2026, 3, 31)) == "1 Mar 2026 to 31 Mar 2026"

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, Outlet, ScrollRestoration, useLocation, useParams } from 'react-router'
 import { Empty, ErrorBox, Loading } from '../components/basics'
 import { CompanyContext, meQuery } from './company'
+import { DemoLabel } from './demo-label'
 import { Side } from './navigation'
 import { TopBar } from './top-bar'
 
@@ -52,11 +53,7 @@ export function Shell() {
         <Side company={company} />
         <div className="content">
           <TopBar company={company} />
-          {company.is_demo && (
-            <p className="demo">
-              <strong>Demo company.</strong> Every figure and file here is invented.
-            </p>
-          )}
+          {company.is_demo && <DemoLabel company={company} />}
           <main id="content" ref={main} tabIndex={-1}>
             <Outlet />
           </main>

@@ -302,6 +302,8 @@
 .here li {
   display: flex;
   min-width: 0;
+  /* 24 pixels: high enough to press. */
+  line-height: 1.5rem;
   white-space: nowrap;
 }
 

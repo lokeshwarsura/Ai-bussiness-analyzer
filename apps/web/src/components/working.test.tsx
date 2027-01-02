@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { expect, it } from 'vitest'
 import type { Figure, Schemas } from '../lib/api'
 import { profit, revenue } from '../test-data'
-import { FigureView, WorkingProvider } from './working'
+import { Change, FigureView, WorkingProvider } from './working'
 
 const show = (figure: Figure, addLink?: (dataset: string) => string) =>
   render(
@@ -109,6 +109,13 @@ it('does not judge a change that is neither good nor bad', () => {
   } as const
   show({ ...revenue, key: 'spend', label: 'Spend', comparisons: [comparison] })
   expect(screen.getByText('-11.0%')).toHaveClass('change', { exact: true })
+})
+
+it.each(['0.0004', '-0.0004', '0'])('does not judge a change of %s, which is written as 0.0', (change) => {
+  render(<Change change={change} unit="points" of="gross_margin" />)
+  const shown = screen.getByText('0.0 points')
+  expect(shown).toHaveClass('change', { exact: true })
+  expect(shown.querySelector('svg')).toBeNull()
 })
 
 it('writes the part after the point smaller, and never leaves it out', () => {

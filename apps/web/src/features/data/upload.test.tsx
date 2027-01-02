@@ -1,12 +1,13 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it } from 'vitest'
 import type { Schemas, UploadDetail } from '../../lib/api'
-import { json, shop, upload } from '../../test-data'
+import { json, revenue, shop, upload } from '../../test-data'
 import type { Path } from '../../test-data'
 import { openApp } from '../../test-app'
 
 const FILE = '/data/uploads/file-1'
+const march = { start: '2026-03-01', end: '2026-03-31' }
 
 function openFile(change: Partial<UploadDetail> = {}, company = shop) {
   const file = { ...upload, ...change }
@@ -38,6 +39,30 @@ it('imports nothing until the person accepts leaving out the bad rows', async ()
   const sent = fetch.mock.calls.map(([request]) => request).find(({ method }) => method === 'POST')
   expect(sent!.url).toContain('/uploads/file-1/commit')
   expect(await sent!.json()).toEqual({ skip_rejected: true })
+})
+
+// The figures on other pages were worked out without this file.
+it('shows no figure from before the import on the next page', async () => {
+  let done = false
+  const never = new Promise<Response>(() => {})
+  const figures = { currency: 'INR', data: march, period: march, figures: [revenue] }
+  const { router } = openApp(shop, '', {
+    '/metrics/summary': () => (done ? never : json(figures)),
+    '/uploads/file-1': () => json({ ...upload, rejected_count: 0 }),
+    ['/uploads/file-1/commit' as Path]: () => {
+      done = true
+      return json({ ...upload, rejected_count: 0, status: 'committed', version: 1 })
+    },
+  })
+  const old = { name: /^₹4,450.50, see how/ }
+  expect(await screen.findByRole('button', old)).toBeVisible()
+  await act(() => router.navigate(`/c/${shop.id}${FILE}`))
+  await userEvent.click(await screen.findByRole('button', { name: 'Import 5 rows' }))
+  expect(await screen.findByRole('heading', { name: 'Import 1' })).toBeVisible()
+
+  await act(() => router.navigate(`/c/${shop.id}`))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Overview' })).toBeVisible()
+  expect(screen.queryByRole('button', old)).toBeNull()
 })
 
 it('keeps the keyboard at the new step', async () => {

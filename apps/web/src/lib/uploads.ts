@@ -1,4 +1,5 @@
 import { queryOptions } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query'
 import { api, call } from './api'
 import type { Upload } from './api'
 
@@ -74,4 +75,25 @@ export const uploads = {
           }),
         ),
     }),
+}
+
+/** Forgets every figure of a company, and asks again for those on screen. Marking them as
+ * old is not enough: each would stay on screen until its own new answer is there, next to
+ * new ones that say something else. */
+export const forgetFigures = (queries: QueryClient, company: string) =>
+  Promise.all([
+    queries.resetQueries({ queryKey: ['metrics', company] }),
+    queries.resetQueries({ queryKey: uploads.completeness(company).queryKey }),
+  ])
+
+const counted = (company: string) => ['uploads', company, 'counted']
+const imported = (files: Upload[]) =>
+  files.flatMap((file) => (file.status === 'committed' ? file.id : [])).join()
+
+/** For those who see in the list that an import has finished. Several parts of a page can
+ * see it, and only the first one starts again. */
+export async function countFiles(queries: QueryClient, company: string, files: Upload[]) {
+  if (queries.getQueryData(counted(company)) === imported(files)) return
+  queries.setQueryData(counted(company), imported(files))
+  await forgetFigures(queries, company)
 }

@@ -32,6 +32,25 @@ it('fills the open page by itself when the files of the demo are there', async (
   expect(screen.getByText('Demo company.')).toBeVisible()
 })
 
+// Each part of a page gets its new answer at another time. Until then it may not show the
+// old one: it was given while there was nothing to count.
+it('shows nothing from before the files came next to the new figures', async () => {
+  let ready = false
+  const never = new Promise<Response>(() => {})
+  openApp(demo, '', {
+    '/uploads': () => json(ready ? files : []),
+    '/metrics/summary': () => json(ready ? march : nothing),
+    '/metrics/over-time': () =>
+      ready ? never : json({ currency: 'INR', period: null, grain: 'month', grains: [], buckets: [] }),
+  })
+  expect(await screen.findByText(/being prepared/)).toBeVisible()
+  ready = true
+  expect(
+    await screen.findByRole('button', { name: /^₹4,450.50, see how/ }, { timeout: 4000 }),
+  ).toBeVisible()
+  expect(screen.queryByText(/There are no orders in this period/)).toBeNull()
+})
+
 it('looks often at first, then less often, and not for ever', () => {
   expect(demoChecks(1)).toBe(1000)
   expect(demoChecks(30)).toBe(5000)

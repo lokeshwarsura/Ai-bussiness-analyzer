@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import { json, revenue, shop, upload } from '../../test-data'
 import { openApp } from '../../test-app'
@@ -15,11 +15,43 @@ it('waits for the new figures after an import instead of saying there are no sal
     '/metrics/summary': () => (asked++ === 0 ? json(nothing) : slow),
     '/uploads': () => json([imported]),
   })
-  expect(await screen.findByText('Working out your figures')).toBeInTheDocument()
+  await waitFor(() => expect(asked).toBe(2))
+  expect((await screen.findAllByText('Loading'))[0]).toBeInTheDocument()
   expect(screen.queryByText(/No sales/)).toBeNull()
+  expect(screen.queryByRole('link', { name: 'Add sales' })).toBeNull()
 
   answer(json({ currency: 'INR', data: month, period: month, figures: [revenue] }))
   expect(await screen.findByRole('button', { name: /^₹4,450.50, see how/ })).toBeVisible()
+})
+
+it('shows nothing from before the import next to the new figures', async () => {
+  let ready = false
+  const never = new Promise<Response>(() => {})
+  openApp(shop, '', {
+    '/metrics/summary': () =>
+      json(ready ? { currency: 'INR', data: month, period: month, figures: [revenue] } : nothing),
+    '/metrics/over-time': () =>
+      ready ? never : json({ currency: 'INR', period: null, grain: 'month', grains: [], buckets: [] }),
+    '/uploads': () => json([{ ...upload, status: ready ? 'committed' : 'committing' }]),
+  })
+  expect(await screen.findByText('Importing your sales')).toBeVisible()
+  ready = true
+  expect(
+    await screen.findByRole('button', { name: /^₹4,450.50, see how/ }, { timeout: 4000 }),
+  ).toBeVisible()
+  expect(screen.queryByText(/There are no orders in this period/)).toBeNull()
+})
+
+it('asks again only once when the import brought nothing to show', async () => {
+  let asked = 0
+  openApp(shop, '', {
+    '/metrics/summary': () => (asked++, json(nothing)),
+    '/uploads': () => json([imported]),
+  })
+  expect(await screen.findByText('No sales in INR yet')).toBeVisible()
+  await new Promise((done) => setTimeout(done, 300))
+  expect(asked).toBe(2)
+  expect(screen.getByText('No sales in INR yet')).toBeVisible()
 })
 
 it('explains sales that are only in another currency', async () => {

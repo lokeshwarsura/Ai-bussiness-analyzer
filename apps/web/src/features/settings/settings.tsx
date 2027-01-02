@@ -16,6 +16,7 @@ import { Page } from '../../components/page'
 import { api, call, download } from '../../lib/api'
 import type { Schemas } from '../../lib/api'
 import { assistant } from '../../lib/assistant'
+import { forgetFigures } from '../../lib/uploads'
 import { AssistantSwitch } from '../assistant/about'
 import { CompanyForm } from '../companies/company-form'
 import { Activity } from './activity'
@@ -80,7 +81,7 @@ function Details({ anchor, title }: Part) {
     onSuccess: () =>
       Promise.all([
         queries.invalidateQueries({ queryKey: meQuery.queryKey }),
-        queries.invalidateQueries({ queryKey: ['metrics', company.id] }),
+        forgetFigures(queries, company.id),
         queries.invalidateQueries({ queryKey: ['activity', company.id] }),
       ]),
   })

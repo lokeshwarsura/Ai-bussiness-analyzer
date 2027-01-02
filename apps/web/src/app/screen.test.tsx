@@ -4,6 +4,7 @@ import { createMemoryRouter, Link } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Crashed, Pages, screen } from './screen'
+import { server } from '../lib/server'
 
 const reload = vi.fn()
 
@@ -73,6 +74,13 @@ it('says that a screen is on its way', async () => {
   expect(page.queryByRole('status')).toBeNull()
   await userEvent.click(page.getByRole('link', { name: 'Sales' }))
   expect(await page.findByRole('status')).toHaveTextContent('Opening the page')
+})
+
+it('says that the server is starting, and that nobody has to do anything', async () => {
+  const waking = vi.spyOn(server, 'waking').mockReturnValue(true)
+  render(<RouterProvider router={createMemoryRouter([{ path: '/', element: <Pages /> }])} />)
+  expect(await page.findByRole('status')).toHaveTextContent(/The server is starting/)
+  waking.mockRestore()
 })
 
 it('does not reload for a fault in the screen itself', async () => {

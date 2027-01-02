@@ -6,6 +6,10 @@ import './styles/index.css'
 import { router } from './app/router'
 import { SessionProvider } from './app/session'
 import { ApiError } from './lib/api'
+import { server } from './lib/server'
+
+// A server that sleeps needs a minute. It can start while somebody signs in.
+server.ready().catch(() => {})
 
 const queries = new QueryClient({
   defaultOptions: {

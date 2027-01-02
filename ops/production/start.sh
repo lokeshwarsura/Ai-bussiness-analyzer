@@ -6,8 +6,12 @@ set -euo pipefail
 export API_UPSTREAM="http://127.0.0.1:8000" AUTH_UPSTREAM="http://127.0.0.1:9" \
     ACCESS_LOG=/dev/stdout NGINX_LOCAL_RESOLVERS=127.0.0.1
 # Sign-in is a hosted service here. The browser calls it directly.
-sed '/# Local sign-in/,/# End of local sign-in/d' /srv/ops/site.conf.template \
-    | envsubst '$PORT $API_UPSTREAM $AUTH_UPSTREAM $AUTH_ORIGIN $ACCESS_LOG $NGINX_LOCAL_RESOLVERS $REAL_IP_HEADER $TRUSTED_PROXIES $STRICT_TRANSPORT_SECURITY' \
+changes=(-e '/# Local sign-in/,/# End of local sign-in/d')
+# When the pages are on another host too, this one sends its visitors there.
+export WEB_ORIGIN="${WEB_ORIGIN:-}"
+[ -z "$WEB_ORIGIN" ] || changes+=(-e 's|# Pages|return 308 ${WEB_ORIGIN}$request_uri;|')
+sed "${changes[@]}" /srv/ops/site.conf.template \
+    | envsubst '$PORT $WEB_ORIGIN $API_UPSTREAM $AUTH_UPSTREAM $AUTH_ORIGIN $ACCESS_LOG $NGINX_LOCAL_RESOLVERS $REAL_IP_HEADER $TRUSTED_PROXIES $STRICT_TRANSPORT_SECURITY' \
     > /tmp/site.conf
 nginx -t -q -c /srv/ops/nginx.conf
 

@@ -30,5 +30,6 @@ retail transcript/
 .DS_Store
 Thumbs.db
 
-# Notes the Supabase command line keeps on this computer
+# Notes the Supabase and Vercel command lines keep on this computer
 supabase/.temp/
+.vercel/

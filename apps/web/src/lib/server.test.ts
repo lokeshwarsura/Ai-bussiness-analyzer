@@ -7,7 +7,10 @@ const asleep = () => Promise.resolve(new Response('', { status: 502 }))
 const hidden = () => Promise.reject(new TypeError('Failed to fetch'))
 
 beforeEach(() => vi.useFakeTimers())
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 function server(...answers: (() => Promise<Response>)[]) {
   const ask = vi.fn(() => (answers.shift() ?? ok)())
@@ -59,6 +62,28 @@ it('asks again after a long pause, because the server may sleep by then', async 
   await vi.advanceTimersByTimeAsync(11 * 60_000)
   await ready()
   expect(ask).toHaveBeenCalledTimes(2)
+})
+
+it('asks again after a request got no answer, because the server may have restarted', async () => {
+  const { ready, lost, ask, waking } = server(ok, asleep, asleep)
+  await ready()
+  lost()
+  const waiting = ready()
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(waking()).toBe(true)
+  await vi.advanceTimersByTimeAsync(5_000)
+  await waiting
+  expect(ask).toHaveBeenCalledTimes(4)
+  expect(waking()).toBe(false)
+})
+
+it('does not blame the server when this computer is offline', async () => {
+  const { ready, lost, ask } = server()
+  await ready()
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+  lost()
+  await ready()
+  expect(ask).toHaveBeenCalledTimes(1)
 })
 
 it('gives up in the end, and tries again when it is asked again', async () => {

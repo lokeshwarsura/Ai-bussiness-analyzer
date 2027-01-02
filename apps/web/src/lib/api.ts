@@ -20,15 +20,25 @@ export class ApiError extends Error {
   }
 }
 
-export const api = createClient<paths>({
-  baseUrl: SERVER,
-  fetch: async (request) => {
-    await server.ready()
-    const response = await fetch(request)
-    server.heard()
-    return response
-  },
-})
+// What the host answers itself while the server behind it starts again.
+const NOBODY_THERE = [502, 503, 504]
+
+async function ask(...request: Parameters<typeof fetch>) {
+  await server.ready()
+  let response
+  try {
+    response = await fetch(...request)
+  } catch (problem) {
+    // A page that goes away stops its own requests. That says nothing about the server.
+    if (!(problem instanceof DOMException && problem.name === 'AbortError')) server.lost()
+    throw problem
+  }
+  if (NOBODY_THERE.includes(response.status)) server.lost()
+  else server.heard()
+  return response
+}
+
+export const api = createClient<paths>({ baseUrl: SERVER, fetch: (request) => ask(request) })
 
 api.use({
   async onRequest({ request }) {
@@ -74,8 +84,7 @@ export async function call<T>(
 /** Saves a file that needs the sign-in token, which a plain link cannot send. */
 export async function download(path: string, filename: string) {
   const { data } = await auth.getSession()
-  await server.ready()
-  const response = await fetch(SERVER + path, {
+  const response = await ask(SERVER + path, {
     headers: { Authorization: `Bearer ${data.session?.access_token ?? ''}` },
   })
   if (!response.ok) throw new ApiError('The download failed. Try again.', response.status)

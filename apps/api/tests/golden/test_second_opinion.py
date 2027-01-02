@@ -36,7 +36,21 @@ def demo(asha):
         dataset: list(csv.DictReader(io.StringIO(content.decode())))
         for dataset, _, content in generate(end)
     }
+    asha.import_file(
+        company, "sales", cancelled(files["sales"]), answers={"statuses": {"Cancelled": False}}
+    )
     return asha, company, files
+
+
+def cancelled(rows) -> str:
+    """The last 300 lines again, as other orders that were all cancelled. They are
+    not in `files`, so a figure that counts any of them differs from its check."""
+    text = io.StringIO()
+    writer = csv.DictWriter(text, [*rows[0], "Status"])
+    writer.writeheader()
+    for row in rows[-300:]:
+        writer.writerow({**row, "Order ID": f"X-{row['Order ID']}", "Status": "Cancelled"})
+    return text.getvalue()
 
 
 def everything(person, path, key, **params):

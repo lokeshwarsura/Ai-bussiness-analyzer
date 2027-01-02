@@ -274,6 +274,23 @@ legend {
   grid-column: 2;
 }
 
+.status-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.legend + .status-choice {
+  margin-top: 0.6rem;
+}
+
+.status-choice > legend {
+  float: left;
+  width: 100%;
+}
+
 .problem {
   color: var(--bad);
   font-weight: 500;
@@ -1243,6 +1260,7 @@ tbody th {
 .short-fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: start;
   gap: 1rem;
 }
 

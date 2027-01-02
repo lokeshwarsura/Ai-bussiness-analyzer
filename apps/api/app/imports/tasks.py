@@ -1,8 +1,9 @@
 """The two background steps of an import: check the file, then store it."""
 
 import uuid
+from collections.abc import Callable, Iterable
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -17,8 +18,9 @@ from app.core.models import CustomerOrder, OrderLine, Organisation, Upload, Uplo
 from app.core.numbers import plain
 from app.imports import store
 from app.imports.datasets import DATASETS, SALES, mapping_problems
+from app.imports.doubts import Answers, find_warnings
 from app.imports.reader import FileProblem, read_table
-from app.imports.validate import Checked, Options, check
+from app.imports.validate import EXACT, Checked, Options, check
 
 CHECK = "check_upload"
 COMMIT = "commit_upload"
@@ -45,6 +47,7 @@ def _run_check(session: Session, upload: Upload) -> Checked:
             date_format=upload.date_format,
             decimal_mark=upload.decimal_mark,
             max_rows=settings.max_upload_rows,
+            answers=Answers(**upload.answers),
         ),
     )
 
@@ -70,7 +73,11 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
     upload.row_count = checked.row_count
     upload.valid_count = len(checked.rows)
     upload.rejected_count = checked.rejected_count
-    upload.preview = {"items": _preview(session, upload, checked)}
+    dataset = DATASETS[upload.dataset]
+    upload.preview = {
+        "items": _preview(session, upload, checked),
+        "warnings": find_warnings(dataset, checked.columns, upload.mapping, upload.currency),
+    }
     upload.status = "ready"
     kept = checked.errors[: get_settings().max_stored_errors]
     if kept:
@@ -91,32 +98,67 @@ def check_upload(session: Session, payload: dict[str, Any]) -> None:
 
 
 def _item(label: str, value: Any, unit: str = "count") -> dict[str, Any]:
-    if isinstance(value, Decimal):
-        value = plain(value)
     return {"label": label, "value": str(value), "unit": unit}
+
+
+def _sums(label: str, amounts: Iterable[tuple[str, Decimal]], own: str) -> list[dict[str, Any]]:
+    """One total for each currency, the company's own first."""
+    totals: dict[str, Decimal] = {}
+    with localcontext(EXACT):
+        for currency, amount in amounts:
+            totals[currency] = totals.get(currency, Decimal(0)) + amount
+    return [
+        {
+            "label": label if currency == own else f"{label} in {currency}",
+            "value": plain(total),
+            "unit": "money",
+            "currency": currency,
+        }
+        for currency, total in sorted(totals.items(), key=lambda item: (item[0] != own, item[0]))
+    ]
+
+
+def _sales_preview(checked: Checked, own: str) -> list[dict[str, Any]]:
+    orders = {order["order_ref"]: order for order in checked.records[CustomerOrder]}
+    stored = checked.records[OrderLine]
+    lines = [(orders[line["order_ref"]], line) for line in stored if line["counts"]]
+
+    def sums(label: str, read: Callable[[dict[str, Any]], Decimal | None]) -> list[dict[str, Any]]:
+        found = ((order["currency"], read(line)) for order, line in lines)
+        return _sums(label, [item for item in found if item[1] is not None], own)
+
+    def cost(line: dict[str, Any]) -> Decimal | None:
+        if line["unit_cost"] is None:
+            return line["total_cost"]
+        with localcontext(EXACT):
+            return line["quantity"] * line["unit_cost"]
+
+    items = [
+        *sums("Revenue", lambda line: line["amount"]),
+        *sums("Costs", cost),
+        *sums("Discounts", lambda line: line["discount"] if line["quantity"] > 0 else None),
+        _item("Orders", len({order["order_ref"] for order, _ in lines})),
+        _item("Order lines", len(lines)),
+        _item("Returned lines", sum(line["quantity"] < 0 for _, line in lines)),
+    ]
+    if len(lines) < len(stored):
+        items.append(_item("Order lines that do not count", len(stored) - len(lines)))
+    if lines:
+        days = [order["order_date"] for order, _ in lines]
+        items += [_item("First order", min(days), "date"), _item("Last order", max(days), "date")]
+    return items
 
 
 def _preview(session: Session, upload: Upload, checked: Checked) -> list[dict[str, Any]]:
     """Totals the user can compare with their own before confirming."""
-    items: list[dict[str, Any]] = []
+    own = session.get_one(Organisation, upload.organisation_id).currency
     main_model, main_rows = list(checked.records.items())[-1]
     if upload.dataset == SALES.key and main_rows:
-        orders = checked.records[CustomerOrder]
-        lines = checked.records[OrderLine]
-        days = [order["order_date"] for order in orders]
-        items += [
-            _item("Revenue", sum((line["amount"] for line in lines), Decimal(0)), "money"),
-            _item("Orders", len(orders)),
-            _item("Order lines", len(lines)),
-            _item("Returned lines", sum(line["quantity"] < 0 for line in lines)),
-            _item("First order", min(days), "date"),
-            _item("Last order", max(days), "date"),
-        ]
+        items = _sales_preview(checked, own)
     else:
-        items.append(_item(DATASETS[upload.dataset].label, len(main_rows)))
+        items = [_item(DATASETS[upload.dataset].label, len(main_rows))]
         if upload.dataset == "marketing":
-            spend = sum((row["spend"] for row in main_rows), Decimal(0))
-            items.append(_item("Spend", spend, "money"))
+            items += _sums("Spend", [(row["currency"], row["spend"]) for row in main_rows], own)
     keys = [row["natural_key"] for row in main_rows]
     replaced = store.count_replaced(session, upload.organisation_id, main_model, keys)
     items += [_item("New rows", len(keys) - replaced), _item("Replacing earlier rows", replaced)]

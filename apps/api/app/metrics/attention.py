@@ -120,6 +120,17 @@ def attention(db: Session, organisation: Organisation, period: Period) -> list[A
                 action="open_data",
             )
         )
+    sources = select(facts.c.upload_id).union(select(facts.c.cost_upload_id))
+    taxes = set(db.scalars(select(distinct(Upload.tax)).where(Upload.id.in_(sources))))
+    if {"included", "excluded"} <= taxes:
+        items.append(
+            AttentionItem(
+                key="mixed_tax",
+                title="Some files include tax and others do not",
+                detail="Figures add the two together. Import all amounts with tax, or all without.",
+                action="open_data",
+            )
+        )
     foreign = _facts(organisation, period, SalesFilter(), other_currencies=True).subquery()
     foreign_lines = db.scalar(select(func.count()).select_from(foreign))
     if foreign_lines:

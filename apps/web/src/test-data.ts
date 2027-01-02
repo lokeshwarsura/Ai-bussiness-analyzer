@@ -293,10 +293,12 @@ export const salesFile: Schemas['DatasetOut'] = {
   description: 'One row for each line of an order.',
   unlocks: ['Overview', 'Sales'],
   fields: [
-    { key: 'order_id', label: 'Order ID', required: true, help: '' },
-    { key: 'amount', label: 'Line amount', required: true, help: '' },
+    { key: 'order_id', label: 'Order ID', required: true, help: '', money: false },
+    { key: 'amount', label: 'Line amount', required: false, help: '', money: true },
+    { key: 'unit_price', label: 'Unit price', required: false, help: '', money: true },
+    { key: 'status', label: 'Order status', required: false, help: '', money: false },
   ],
-  one_of: [],
+  one_of: [['amount', 'unit_price']],
   uses_currency: true,
 }
 
@@ -322,8 +324,11 @@ export const upload: UploadDetail = {
   mapping: { order_id: 'Invoice No', amount: 'Total' },
   date_format: null,
   decimal_mark: null,
+  answers: {},
+  tax: null,
   questions: [],
-  preview: [{ label: 'Revenue', value: '4450.50', unit: 'money' }],
+  preview: [{ label: 'Revenue', value: '4450.50', unit: 'money', currency: 'INR' }],
+  warnings: [],
   already_imported: false,
 }
 
@@ -595,6 +600,7 @@ const replies = {
     ...order,
     campaign: null,
     currency: 'INR',
+    cancelled_on: null,
     lines: [
       {
         line_number: null,
@@ -602,7 +608,10 @@ const replies = {
         product_name: 'Assam tea',
         quantity: '2',
         amount: '1250.5',
+        status: null,
+        counts: true,
         unit_cost: '300',
+        total_cost: null,
         cost_from: { id: 'file-2', filename: 'products.csv', version: 1 },
         discount: null,
         upload_id: 'file-1',

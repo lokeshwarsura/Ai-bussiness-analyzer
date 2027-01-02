@@ -31,6 +31,7 @@ from app.core.models import (
 from app.core.models import UploadFile as StoredFile
 from app.imports import store, tasks
 from app.imports.datasets import DATASETS, mapping_problems, suggest_mapping
+from app.imports.doubts import Answers
 from app.imports.reader import FileProblem, read_table
 from app.imports.service import create_upload, same_file_imported, sample_of
 from app.organisations.context import Analyst, OrgContext, Viewer
@@ -41,6 +42,7 @@ Status = Literal[
     "draft", "checking", "needs_answer", "ready", "committing", "committed", "failed", "undone"
 ]
 EDITABLE = ("draft", "needs_answer", "ready", "failed")
+Tax = Literal["included", "excluded", "unknown"]
 
 
 class FieldOut(BaseModel):
@@ -48,6 +50,7 @@ class FieldOut(BaseModel):
     label: str
     required: bool
     help: str
+    money: bool
 
 
 class DatasetOut(BaseModel):
@@ -66,15 +69,26 @@ class Answer(BaseModel):
 
 
 class Question(BaseModel):
-    field: Literal["date_format", "decimal_mark"]
+    field: Literal[
+        "date_format",
+        "decimal_mark",
+        "statuses",
+        "amount_is",
+        "price_is",
+        "discount_is",
+        "cost_is",
+    ]
     prompt: str
     options: list[Answer]
+    # When the same choice is made for several things, such as each order status.
+    items: list[Answer] = []
 
 
 class PreviewItem(BaseModel):
     label: str
     value: str
     unit: Literal["count", "money", "date"]
+    currency: str | None = None
 
 
 class UploadOut(BaseModel):
@@ -102,8 +116,11 @@ class UploadDetail(UploadOut):
     mapping: dict[str, str]
     date_format: str | None
     decimal_mark: str | None
+    answers: Answers
+    tax: Tax | None
     questions: list[Question]
     preview: list[PreviewItem]
+    warnings: list[str]
     already_imported: bool
 
 
@@ -113,6 +130,9 @@ class CheckIn(BaseModel):
     currency: Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
     date_format: Literal["dmy", "mdy"] | None = None
     decimal_mark: Literal[".", ","] | None = None
+    answers: Answers = Answers()
+    # Whether the amounts include tax. The app compares files, it adds no tax.
+    tax: Tax | None = None
 
 
 class SheetIn(BaseModel):
@@ -161,7 +181,13 @@ def list_datasets() -> list[DatasetOut]:
             description=item.description,
             unlocks=list(item.unlocks),
             fields=[
-                FieldOut(key=f.key, label=f.label, required=f.required, help=f.help)
+                FieldOut(
+                    key=f.key,
+                    label=f.label,
+                    required=f.required,
+                    help=f.help,
+                    money=f.kind == "money",
+                )
                 for f in item.fields
             ],
             one_of=[list(group) for group in item.one_of],
@@ -203,8 +229,11 @@ def _detail(db: Session, upload: Upload) -> UploadDetail:
         mapping=upload.mapping,
         date_format=upload.date_format,
         decimal_mark=upload.decimal_mark,
+        answers=Answers(**upload.answers),
+        tax=upload.tax,
         questions=upload.questions,
         preview=(upload.preview or {}).get("items", []),
+        warnings=(upload.preview or {}).get("warnings", []),
         already_imported=same_file_imported(db, upload),
     )
 
@@ -282,6 +311,8 @@ def choose_sheet(upload_id: uuid.UUID, body: SheetIn, context: Analyst) -> Uploa
         raise HTTPException(422, str(problem)) from None
     upload.sheet, upload.columns, upload.sample = table.sheet, table.headers, sample_of(table)
     upload.mapping = suggest_mapping(DATASETS[upload.dataset], table.headers)
+    upload.date_format = upload.decimal_mark = None
+    upload.answers = {}
     upload.status = "draft"
     db.commit()
     return _detail(db, upload)
@@ -302,6 +333,8 @@ def check_file(upload_id: uuid.UUID, body: CheckIn, context: Analyst) -> UploadD
     upload.currency = body.currency
     upload.date_format = body.date_format
     upload.decimal_mark = body.decimal_mark
+    upload.answers = body.answers.model_dump(exclude_none=True)
+    upload.tax = body.tax
     upload.status = "checking"
     enqueue(db, context.organisation.id, tasks.CHECK, upload_id=str(upload.id))
     db.commit()
@@ -475,7 +508,7 @@ def completeness(context: Viewer) -> list[DatasetCompleteness]:
                 None,
                 [
                     ("Product ID (lines)", OrderLine.product_ref),
-                    ("Unit cost (lines)", OrderLine.unit_cost),
+                    ("Cost (lines)", func.coalesce(OrderLine.unit_cost, OrderLine.total_cost)),
                 ],
             )
             fields = order_fields + line_fields

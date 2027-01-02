@@ -4814,6 +4814,93 @@
         ],
         "title": "Answer"
       },
+      "Answers": {
+        "properties": {
+          "statuses": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "propertyNames": {
+                  "maxLength": 200
+                },
+                "type": "object",
+                "maxProperties": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Statuses"
+          },
+          "amount_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "line",
+                  "order"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Is"
+          },
+          "price_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "before",
+                  "after"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Is"
+          },
+          "discount_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "amount",
+                  "share",
+                  "percent"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Is"
+          },
+          "cost_is": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "unit",
+                  "line"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Is"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "Answers",
+        "description": "What the person said about their file. None where nothing was asked."
+      },
       "Assistant": {
         "properties": {
           "on": {
@@ -5238,6 +5325,26 @@
               }
             ],
             "title": "Decimal Mark"
+          },
+          "answers": {
+            "$ref": "#/components/schemas/Answers",
+            "default": {}
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "included",
+                  "excluded",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
           }
         },
         "type": "object",
@@ -6259,6 +6366,10 @@
           "help": {
             "type": "string",
             "title": "Help"
+          },
+          "money": {
+            "type": "boolean",
+            "title": "Money"
           }
         },
         "type": "object",
@@ -6266,7 +6377,8 @@
           "key",
           "label",
           "required",
-          "help"
+          "help",
+          "money"
         ],
         "title": "FieldOut"
       },
@@ -7171,9 +7283,31 @@
             "title": "Quantity"
           },
           "amount": {
-            "type": "string",
-            "format": "decimal",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Amount"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "counts": {
+            "type": "boolean",
+            "title": "Counts"
           },
           "unit_cost": {
             "anyOf": [
@@ -7186,6 +7320,18 @@
               }
             ],
             "title": "Unit Cost"
+          },
+          "total_cost": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "decimal"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Cost"
           },
           "cost_from": {
             "anyOf": [
@@ -7234,7 +7380,10 @@
           "product_name",
           "quantity",
           "amount",
+          "status",
+          "counts",
           "unit_cost",
+          "total_cost",
           "cost_from",
           "discount",
           "upload_id",
@@ -7417,6 +7566,18 @@
             "type": "string",
             "title": "Currency"
           },
+          "cancelled_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancelled On"
+          },
           "revenue": {
             "type": "string",
             "format": "decimal",
@@ -7439,6 +7600,7 @@
           "channel",
           "campaign",
           "currency",
+          "cancelled_on",
           "revenue",
           "lines"
         ],
@@ -7800,6 +7962,17 @@
               "date"
             ],
             "title": "Unit"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
           }
         },
         "type": "object",
@@ -7872,7 +8045,12 @@
             "type": "string",
             "enum": [
               "date_format",
-              "decimal_mark"
+              "decimal_mark",
+              "statuses",
+              "amount_is",
+              "price_is",
+              "discount_is",
+              "cost_is"
             ],
             "title": "Field"
           },
@@ -7886,6 +8064,14 @@
             },
             "type": "array",
             "title": "Options"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Answer"
+            },
+            "type": "array",
+            "title": "Items",
+            "default": []
           }
         },
         "type": "object",
@@ -9040,6 +9226,22 @@
           "version": {
             "type": "integer",
             "title": "Version"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "included",
+                  "excluded",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
           }
         },
         "type": "object",
@@ -9428,6 +9630,25 @@
             ],
             "title": "Decimal Mark"
           },
+          "answers": {
+            "$ref": "#/components/schemas/Answers"
+          },
+          "tax": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "included",
+                  "excluded",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/Question"
@@ -9441,6 +9662,13 @@
             },
             "type": "array",
             "title": "Preview"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
           },
           "already_imported": {
             "type": "boolean",
@@ -9470,8 +9698,11 @@
           "mapping",
           "date_format",
           "decimal_mark",
+          "answers",
+          "tax",
           "questions",
           "preview",
+          "warnings",
           "already_imported"
         ],
         "title": "UploadDetail"

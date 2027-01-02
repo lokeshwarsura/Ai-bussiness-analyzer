@@ -22,6 +22,7 @@ _UPLOAD_COLUMNS = (
     "filename",
     "status",
     "currency",
+    "tax",
     "row_count",
     "valid_count",
     "rejected_count",

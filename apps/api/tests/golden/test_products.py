@@ -33,9 +33,11 @@ def baskets(together: int = 300) -> list[tuple[str, ...]]:
 
 
 def sales(orders: list[tuple[str, ...]]) -> str:
+    """The amounts differ within an order, or they could be its total, repeated."""
     return sales_csv(
         *(
-            f"O{number},{line},{item.lstrip('-')},2026-01-05,{'-1,-5' if item[0] == '-' else '1,5'}"
+            f"O{number},{line},{item.lstrip('-')},2026-01-05,"
+            f"{f'-1,-{line + 5}' if item[0] == '-' else f'1,{line + 5}'}"
             for number, items in enumerate(orders)
             for line, item in enumerate(items)
         )

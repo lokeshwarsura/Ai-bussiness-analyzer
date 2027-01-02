@@ -108,6 +108,11 @@ def run_next(lane: str = MAIN) -> bool:
     if session is None:  # another process was faster
         return True
 
+    if job.kind not in _handlers:
+        log.error("Job %s has the kind %s, which this version does not know", job.id, job.kind)
+        session.close()
+        _fail(job, "This version does not know this kind of job.")
+        return True
     handler, _ = _handlers[job.kind]
     try:
         with session:
@@ -126,9 +131,10 @@ def run_next(lane: str = MAIN) -> bool:
 
 
 def _fail(job: _Taken, message: str) -> None:
-    _, on_failure = _handlers[job.kind]
     with worker_session(job.organisation_id) as session:
-        on_failure(session, job.payload, message)
+        if job.kind in _handlers:
+            _, on_failure = _handlers[job.kind]
+            on_failure(session, job.payload, message)
         session.execute(
             update(Job)
             .where(Job.id == job.id)

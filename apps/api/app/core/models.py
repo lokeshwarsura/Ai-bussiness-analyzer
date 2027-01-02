@@ -216,6 +216,8 @@ class Upload(Base):
     date_format: Mapped[str | None]
     decimal_mark: Mapped[str | None]
     currency: Mapped[str]
+    answers: Mapped[dict[str, Any]] = mapped_column(server_default="{}")
+    tax: Mapped[str | None]
 
     questions: Mapped[list[Any]] = mapped_column(server_default="[]")
     row_count: Mapped[int | None]
@@ -300,6 +302,7 @@ class CustomerOrder(Versioned, Base):
     channel: Mapped[str | None]
     campaign: Mapped[str | None]
     currency: Mapped[str]
+    cancelled_on: Mapped[date | None]
 
 
 class OrderLine(Versioned, Base):
@@ -309,9 +312,15 @@ class OrderLine(Versioned, Base):
     line_number: Mapped[str | None]
     product_ref: Mapped[str | None]
     quantity: Mapped[Decimal]
-    amount: Mapped[Decimal]
+    # Only a line that does not count can lack its amount.
+    amount: Mapped[Decimal | None]
+    # What one unit cost or what the whole line cost, never both.
     unit_cost: Mapped[Decimal | None]
+    total_cost: Mapped[Decimal | None]
     discount: Mapped[Decimal | None]
+    status: Mapped[str | None]
+    # False for a cancelled line, or one with a status that is not a sale.
+    counts: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 class Subscription(Versioned, Base):

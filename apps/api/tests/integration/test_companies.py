@@ -102,6 +102,40 @@ def test_important_actions_are_logged(asha, ben, shop, owner_sql):
     assert sign_ins.fetchone() == (2,)
 
 
+def test_a_demo_that_failed_is_filled_when_somebody_asks_again(asha, monkeypatch, owner_sql):
+    def broken(**_):
+        raise RuntimeError("the database was busy")
+
+    with monkeypatch.context() as broken_for_now:
+        broken_for_now.setattr("app.demo.generate", broken)
+        demo = asha.send("POST", "/demo-company", 201)["id"]
+        asha.send("POST", "/demo-company", 201)  # still waiting: not queued twice
+        run_all()
+    jobs = "select count(*) from job where kind = 'seed_demo'"
+    assert owner_sql.execute(jobs).fetchone() == (1,)
+    assert asha.get(f"/organisations/{demo}/uploads") == []
+
+    assert asha.send("POST", "/demo-company", 201)["id"] == demo
+    run_all()
+    assert len(asha.get(f"/organisations/{demo}/uploads")) == 6
+    asha.send("POST", "/demo-company", 201)  # complete: nothing more to do
+    assert owner_sql.execute(jobs).fetchone() == (2,)
+
+
+def test_a_job_of_a_newer_version_does_not_stop_the_others(asha, shop, owner_sql):
+    """After going back to an older version, or while two run at once."""
+    owner_sql.execute(
+        "insert into job (organisation_id, kind, payload) values (%s, 'from_the_future', '{}')",
+        [shop],
+    )
+    asha.import_file(shop, "sales", ONE_SALE)
+    assert asha.revenue(shop) == "100"
+    found = owner_sql.execute("select status, error from job where kind = 'from_the_future'")
+    status, error = found.fetchone()
+    assert status == "failed"
+    assert "does not know" in error
+
+
 def test_the_demo_is_separate_labelled_and_complete(asha, shop):
     demo = asha.send("POST", "/demo-company", 201)
     assert demo["is_demo"] is True

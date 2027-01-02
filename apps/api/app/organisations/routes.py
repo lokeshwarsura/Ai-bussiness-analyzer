@@ -8,7 +8,7 @@ from zoneinfo import available_timezones
 from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg.errors import LockNotAvailable
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
-from sqlalchemy import delete, func, select, text, update
+from sqlalchemy import delete, exists, func, select, text, update
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
@@ -20,6 +20,7 @@ from app.core.models import (
     AppUser,
     AuditLog,
     Invitation,
+    Job,
     Membership,
     Organisation,
     Upload,
@@ -193,6 +194,18 @@ def create_demo_company(current: SignedIn) -> Company:
         .where(Organisation.is_demo)
     ).first()
     if existing:
+        enter_organisation(current.db, existing.id)
+        started = current.db.scalar(
+            select(
+                exists().where(Upload.organisation_id == existing.id)
+                | exists().where(
+                    Job.organisation_id == existing.id, Job.kind == SEED, Job.status == "queued"
+                )
+            )
+        )
+        if not started:  # filling it failed, and left nothing behind
+            enqueue(current.db, existing.id, SEED)
+            current.db.commit()
         return _company(existing, Role.owner)
     organisation = _create(current, CompanyIn(**COMPANY), is_demo=True)
     enqueue(current.db, organisation.id, SEED)

@@ -26,6 +26,8 @@ class SourceUpload(BaseModel):
     id: uuid.UUID
     filename: str
     version: int
+    # What the person who imported it said about tax in its amounts.
+    tax: Literal["included", "excluded", "unknown"] | None = None
 
 
 class Exclusion(BaseModel):

@@ -1,0 +1,3 @@
+Row ID,Order ID,Order Date,Customer ID,Region,Product ID,Category,Sales,Quantity,Discount,Profit
+1,CA-1,5/13/2026,C1,South,P1,Tables,800,2,0.2,-20
+2,CA-2,5/14/2026,C2,East,P2,Chairs,900,1,0.1,90

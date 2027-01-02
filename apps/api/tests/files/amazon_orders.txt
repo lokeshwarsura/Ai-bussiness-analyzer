@@ -1,0 +1,4 @@
+amazon-order-id	merchant-order-id	purchase-date	last-updated-date	order-status	fulfillment-channel	sales-channel	product-name	sku	asin	item-status	quantity	currency	item-price	item-tax	ship-state	ship-country
+171-1		2026-05-13T04:42:45+00:00	2026-05-15T04:42:45+00:00	Shipped	Amazon	Amazon.in	Assam tea	TEA-1	B1	Shipped	2	INR	400.00	20.00	KARNATAKA	IN
+171-2		2026-05-13T05:42:45+00:00	2026-05-13T09:42:45+00:00	Cancelled	Amazon	Amazon.in	Cup	CUP-1	B2	Cancelled	1	INR	300.00	15.00	KERALA	IN
+171-3		2026-05-14T05:42:45+00:00	2026-05-16T04:42:45+00:00	Shipped	Amazon	Amazon.com	Cup	CUP-1	B2	Shipped	1	USD	25.00	0.00	TEXAS	US

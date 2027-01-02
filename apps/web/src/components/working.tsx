@@ -162,6 +162,11 @@ export function FigureView({ figure, lead, characters }: FigureProps) {
   )
 }
 
+const TAX: Record<string, string> = {
+  included: ', amounts with tax',
+  excluded: ', amounts before tax',
+}
+
 function Working({ label, provenance, figure, text, ordersLink, uploadLink }: Explained & Links) {
   const value = figure ? shownValue(figure) : text
   return (
@@ -220,6 +225,7 @@ function Working({ label, provenance, figure, text, ordersLink, uploadLink }: Ex
                 <li key={upload.id}>
                   <Link to={uploadLink(upload.id)}>{upload.filename}</Link>, import{' '}
                   {upload.version}
+                  {upload.tax && TAX[upload.tax]}
                 </li>
               ))}
             </ul>

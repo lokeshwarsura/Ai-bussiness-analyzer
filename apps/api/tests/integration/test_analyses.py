@@ -323,7 +323,7 @@ def test_a_week_is_not_full_while_a_selling_day_is_missing(asha, shop):
 def test_a_forecast_when_all_sales_are_in_another_currency(asha, shop):
     asha.import_file(shop, "sales", weekly_sales(30), currency="USD")
     found = forecast(asha, shop)
-    assert found["reason"] == "None of your sales is in INR."
+    assert found["reason"] == "None of your orders counts as a sale in INR."
     assert found["provenance"]["excluded"] == [
         {"reason": "Order lines in a currency other than INR", "count": 60}
     ]

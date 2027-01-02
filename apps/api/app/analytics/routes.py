@@ -21,7 +21,7 @@ from app.metrics.sales import (
     SalesFilter,
     data_range,
     line_sources,
-    other_currencies,
+    lines_left_out,
     source_uploads,
 )
 from app.organisations.context import Analyst, OrgContext, Viewer
@@ -407,11 +407,11 @@ def read_forecast(context: Viewer) -> Forecast:
     provenance.records_used = len(history)
     if history:
         provenance.period = PeriodOut(start=history[0]["start"], end=history[-1]["end"])
-    provenance.excluded += other_currencies(
+    provenance.excluded += lines_left_out(
         db, organisation, Period(date.min, date.max), SalesFilter()
     )
     if data_range(db, organisation) is None:
-        shared["reason"] = f"None of your sales is in {organisation.currency}."
+        shared["reason"] = f"None of your orders counts as a sale in {organisation.currency}."
     left_out = {
         "Weeks that your data covers only in part": result["partial_weeks"],
         "Weeks before a gap without orders": gap["weeks_before"] if gap else 0,

@@ -25,6 +25,18 @@ it('says a missing figure is not available, why, and what to add', () => {
   expect(document.body).not.toHaveTextContent(/₹|\b0\b/)
 })
 
+it('says next to a file whether its amounts include tax', async () => {
+  const uploads = [
+    { id: 'a', filename: 'shop.csv', version: 1, tax: 'included' as const },
+    { id: 'b', filename: 'old.csv', version: 2, tax: 'unknown' as const },
+  ]
+  show({ ...revenue, provenance: { ...revenue.provenance, uploads } })
+  await open()
+  const files = screen.getAllByRole('listitem').map((item) => item.textContent)
+  expect(files).toContain('shop.csv, import 1, amounts with tax')
+  expect(files).toContain('old.csv, import 2')
+})
+
 it('does not offer adding files to someone who may not', () => {
   show(profit)
   expect(screen.queryByRole('link')).toBeNull()

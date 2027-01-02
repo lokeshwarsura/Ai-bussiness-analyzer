@@ -964,6 +964,24 @@ export interface components {
             /** Label */
             label: string;
         };
+        /**
+         * Answers
+         * @description What the person said about their file. None where nothing was asked.
+         */
+        Answers: {
+            /** Statuses */
+            statuses?: {
+                [key: string]: boolean;
+            } | null;
+            /** Amount Is */
+            amount_is?: ("line" | "order") | null;
+            /** Price Is */
+            price_is?: ("before" | "after") | null;
+            /** Discount Is */
+            discount_is?: ("amount" | "share" | "percent") | null;
+            /** Cost Is */
+            cost_is?: ("unit" | "line") | null;
+        };
         /** Assistant */
         Assistant: {
             /** On */
@@ -1097,6 +1115,10 @@ export interface components {
             date_format?: ("dmy" | "mdy") | null;
             /** Decimal Mark */
             decimal_mark?: ("." | ",") | null;
+            /** @default {} */
+            answers: components["schemas"]["Answers"];
+            /** Tax */
+            tax?: ("included" | "excluded" | "unknown") | null;
         };
         /** Churn */
         Churn: {
@@ -1437,6 +1459,8 @@ export interface components {
             required: boolean;
             /** Help */
             help: string;
+            /** Money */
+            money: boolean;
         };
         /** Figure */
         Figure: {
@@ -1766,13 +1790,16 @@ export interface components {
              * Format: decimal
              */
             quantity: string;
-            /**
-             * Amount
-             * Format: decimal
-             */
-            amount: string;
+            /** Amount */
+            amount: string | null;
+            /** Status */
+            status: string | null;
+            /** Counts */
+            counts: boolean;
             /** Unit Cost */
             unit_cost: string | null;
+            /** Total Cost */
+            total_cost: string | null;
             cost_from: components["schemas"]["SourceUpload"] | null;
             /** Discount */
             discount: string | null;
@@ -1843,6 +1870,8 @@ export interface components {
             campaign: string | null;
             /** Currency */
             currency: string;
+            /** Cancelled On */
+            cancelled_on: string | null;
             /**
              * Revenue
              * Format: decimal
@@ -1983,6 +2012,8 @@ export interface components {
              * @enum {string}
              */
             unit: "count" | "money" | "date";
+            /** Currency */
+            currency?: string | null;
         };
         /** Provenance */
         Provenance: {
@@ -2009,11 +2040,16 @@ export interface components {
              * Field
              * @enum {string}
              */
-            field: "date_format" | "decimal_mark";
+            field: "date_format" | "decimal_mark" | "statuses" | "amount_is" | "price_is" | "discount_is" | "cost_is";
             /** Prompt */
             prompt: string;
             /** Options */
             options: components["schemas"]["Answer"][];
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["Answer"][];
         };
         /** QuestionIn */
         QuestionIn: {
@@ -2451,6 +2487,8 @@ export interface components {
             filename: string;
             /** Version */
             version: number;
+            /** Tax */
+            tax?: ("included" | "excluded" | "unknown") | null;
         };
         /** Started */
         Started: {
@@ -2566,10 +2604,15 @@ export interface components {
             date_format: string | null;
             /** Decimal Mark */
             decimal_mark: string | null;
+            answers: components["schemas"]["Answers"];
+            /** Tax */
+            tax: ("included" | "excluded" | "unknown") | null;
             /** Questions */
             questions: components["schemas"]["Question"][];
             /** Preview */
             preview: components["schemas"]["PreviewItem"][];
+            /** Warnings */
+            warnings: string[];
             /** Already Imported */
             already_imported: boolean;
         };

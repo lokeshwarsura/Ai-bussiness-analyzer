@@ -131,7 +131,7 @@ function List({ data, old }: { data: Risk; old: boolean }) {
                 <td className="number">{percent(row.chance, 0)}</td>
                 <td>{row.plan ?? <span className="soft">Not recorded</span>}</td>
                 <td className="date">{longDay(row.since)}</td>
-                <td>
+                <td className="long-text">
                   {row.reasons.length === 0 ? (
                     <span className="soft">No single fact stands out</span>
                   ) : (

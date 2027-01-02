@@ -56,7 +56,7 @@ class _Pdf(FPDF):
         self.set_margins(MARGIN, 14, MARGIN)
         self.set_auto_page_break(True, 18)
         self.set_lang("en-GB")
-        self.set_creator("Business Analyzer")
+        self.set_creator("AI Business Analyzer")
         self.set_title(f"{clean(document.company)}, {shown_dates(document)}")
         self.set_creation_date(document.made_at)
 

@@ -68,7 +68,7 @@ export function LapsingPanel({ scope }: { scope: Scope }) {
                   <th scope="row">
                     <Link to={customerPath(company, row.customer_id)}>{row.customer_id}</Link>
                   </th>
-                  <td>{row.why}</td>
+                  <td className="long-text">{row.why}</td>
                   <td className="date">{longDay(row.last_purchase)}</td>
                   <td className="number">{count(row.purchases)}</td>
                   <td className="number">{money(row.revenue, data.currency)}</td>

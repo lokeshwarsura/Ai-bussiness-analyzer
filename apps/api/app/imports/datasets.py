@@ -91,7 +91,13 @@ _LINES = Dataset(
     key="sales",
     label="Sales",
     description="One row for each line of an order, for each order, or for each sale.",
-    unlocks=("Overview", "Sales", "Products", "Customers (needs customer IDs)"),
+    unlocks=(
+        "Overview",
+        "Sales",
+        "Products",
+        "Sales Forecasting (needs enough past weeks)",
+        "Customer Analytics and Segmentation (need customer IDs)",
+    ),
     one_of=(("line_number", "product", "category"), ("amount", "unit_price")),
     telling=("order_id",),
     fields=(
@@ -545,7 +551,7 @@ SUBSCRIPTIONS = Dataset(
     key="subscriptions",
     label="Subscriptions",
     description="One row for each subscription, including ended ones.",
-    unlocks=("Churn", "Who may cancel next"),
+    unlocks=("Churn Prediction",),
     telling=("start_date", "end_date", "plan"),
     fields=(
         Field(
@@ -676,7 +682,7 @@ REVIEWS = Dataset(
     key="reviews",
     label="Reviews",
     description="One row for each customer review.",
-    unlocks=("Review themes",),
+    unlocks=("Sentiment Analysis",),
     telling=("body",),
     fields=(
         Field(

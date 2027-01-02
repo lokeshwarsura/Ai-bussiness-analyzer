@@ -29,9 +29,9 @@ SECONDS = 15.0
 PAUSES = (timedelta(minutes=1), timedelta(minutes=10), timedelta(hours=1))
 """How long to wait before each new try."""
 
-SUBJECT = "You are invited to a company in Business Analyzer"
+SUBJECT = "You are invited to a company in AI Business Analyzer"
 TEXT = """\
-An owner of {company} invited you to see its figures in Business Analyzer, as {role}.
+An owner of {company} invited you to see its figures in AI Business Analyzer, as {role}.
 
 To join, open {address} and sign in with this email address, {email}. If you \
 have no account yet, create one with the same address.

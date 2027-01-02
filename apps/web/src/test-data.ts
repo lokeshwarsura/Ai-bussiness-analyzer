@@ -692,6 +692,7 @@ const replies = {
     companies: [company],
     invitations: [],
   }),
+  '/status': (): Record<string, string> => ({ status: 'ok' }),
   '/upload-limits': (): Schemas['UploadLimits'] => ({ megabytes: 10, rows: 50_000 }),
   '/datasets': (): Schemas['DatasetOut'][] => [salesFile, customerFile],
   '/metrics/summary': (): Schemas['Summary'] => ({

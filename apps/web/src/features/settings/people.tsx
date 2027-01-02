@@ -5,7 +5,8 @@ import { useSession } from '../../app/session'
 import { Button, Dialog, ErrorBox, Field, Loading, Panel, Problem } from '../../components/basics'
 import { api, call } from '../../lib/api'
 import type { Role, Schemas } from '../../lib/api'
-import { moment } from '../../lib/format'
+import { goesOn, moment } from '../../lib/format'
+import type { Part } from './profile'
 
 const TELL = 'Tell them to sign in here with that address.'
 
@@ -27,7 +28,7 @@ function RoleOptions() {
   ))
 }
 
-export function People() {
+export function People({ anchor, title }: Part) {
   const company = useCompany()
   const queries = useQueryClient()
   const path = { organisation_id: company.id }
@@ -62,7 +63,7 @@ export function People() {
   })
 
   return (
-    <Panel title="People">
+    <Panel title={title} anchor={anchor}>
       {people.isPending && <Loading shape="rows" />}
       {people.isError && <ErrorBox error={people.error} retry={() => void people.refetch()} />}
       {people.data && (
@@ -126,7 +127,7 @@ export function People() {
         <ul className="soft">
           {ORDER.map((role) => (
             <li key={role}>
-              {ROLES[role].name}: {ROLES[role].can.toLowerCase()}.
+              {ROLES[role].name}: {goesOn(ROLES[role].can)}.
             </li>
           ))}
         </ul>

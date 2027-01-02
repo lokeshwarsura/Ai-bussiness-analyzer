@@ -79,7 +79,7 @@ function LookedAt() {
       <p className="panel-body soft">
         The same figures always give the same insights. Each rule speaks up only from this size on.
       </p>
-      <dl className="facts facts-wide">
+      <dl className="listing listing-wide">
         {WATCHES.map(({ what, when }) => (
           <div key={what}>
             <dt>{what}</dt>

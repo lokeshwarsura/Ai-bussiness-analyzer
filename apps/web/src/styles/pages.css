@@ -317,6 +317,19 @@
   align-items: start;
 }
 
+/* A file, and the screens it opens. They start in one line from row to row. */
+.rows > .unlocking {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 9.5rem;
+  align-items: start;
+}
+
+@media (max-width: 48rem) {
+  .rows > .unlocking {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Data: the file on one side, what it may hold on the other */
 .adding {
   display: grid;
@@ -392,6 +405,44 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
   max-width: 58rem;
+}
+
+/* A long page in parts, with a list of them beside it where there is room */
+.parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.parts-list {
+  display: none;
+}
+
+@media (min-width: 75rem) {
+  .parts {
+    grid-template-columns: 12rem minmax(0, 58rem);
+    gap: 1.5rem;
+    align-items: start;
+  }
+
+  .parts-list {
+    display: block;
+    position: sticky;
+    top: calc(var(--top) + 1rem);
+  }
+
+  .parts-list a {
+    display: block;
+    padding: 0.4rem 0.75rem;
+    border-radius: var(--control);
+    color: var(--ink-soft);
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .parts-list a:hover {
+    background: var(--sunken);
+    color: var(--ink);
+  }
 }
 
 .invite {
@@ -479,7 +530,7 @@
   font-weight: 500;
 }
 
-.model .facts > div:first-child {
+.model .listing > div:first-child {
   border-top: 0;
 }
 
@@ -564,7 +615,7 @@
   color: var(--ink-soft);
 }
 
-.facts kbd + kbd {
+.listing kbd + kbd {
   margin-left: 0.3rem;
 }
 

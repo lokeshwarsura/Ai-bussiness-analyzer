@@ -275,7 +275,7 @@ def _source(section: str, name: str, origin: Provenance) -> list[tuple[Cell, str
 def write(document: Document) -> bytes:
     book = Workbook()
     book.properties.title = f"{clean(document.company)}, {shown_dates(document)}"
-    book.properties.creator = "Business Analyzer"
+    book.properties.creator = "AI Business Analyzer"
     about = book.active
     about.title = "About"
     _about(about, document)

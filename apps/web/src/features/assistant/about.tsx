@@ -98,8 +98,10 @@ export function NotReady({ state }: { state: State }) {
   )
 }
 
+type SwitchProps = { title: string; anchor?: string; state: State }
+
 /** For owners: what turning it on means, next to the button that does it. */
-export function AssistantSwitch({ title, state }: { title: string; state: State }) {
+export function AssistantSwitch({ title, anchor, state }: SwitchProps) {
   const company = useCompany()
   const queries = useQueryClient()
   const turn = useMutation({
@@ -111,7 +113,7 @@ export function AssistantSwitch({ title, state }: { title: string; state: State 
       ]),
   })
   return (
-    <Panel title={title}>
+    <Panel title={title} anchor={anchor}>
       <div className="panel-body form">
         {state.agreed_before && (
           <p className="notice notice-warn">

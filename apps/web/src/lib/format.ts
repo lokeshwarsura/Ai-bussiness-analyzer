@@ -158,6 +158,9 @@ export function listed(names: string[]) {
   return listing.format(names)
 }
 
+/** A sentence that goes on after other words. Names in it keep their capitals. */
+export const goesOn = (sentence: string) => sentence.charAt(0).toLowerCase() + sentence.slice(1)
+
 export function plural(number: number, one: string, many: string) {
   return `${count(number)} ${number === 1 ? one : many}`
 }

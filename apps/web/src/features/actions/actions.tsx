@@ -1,10 +1,11 @@
+import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../../app/company'
 import { CompanyWorking, StartAnalysis } from '../../components/analysis'
 import { Empty, ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
-import { FigureStrip } from '../../components/working'
+import { FigureLedger } from '../../components/working'
 import type { Schemas } from '../../lib/api'
 import { plural } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
@@ -26,8 +27,10 @@ export function Actions() {
 
   if (found.isPending) {
     return (
-      <Page title="Actions">
-        <Loading lines={6} />
+      <Page title="Actions" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <div className="panel">
+          <Loading shape="rows" lines={6} />
+        </div>
       </Page>
     )
   }
@@ -42,7 +45,7 @@ export function Actions() {
   if (!period && rules.every((rule) => rule.needs_upload)) {
     return (
       <Page title="Actions">
-        <NoSales />
+        <NoSales title="Add your sales to see what to do next" />
       </Page>
     )
   }
@@ -83,6 +86,7 @@ type SuggestionProps = {
 
 function Suggestion({ action, rule, period, scope }: SuggestionProps) {
   const company = useCompany()
+  const title = useId()
   const { screen, product, category } = action.link
   const only: Record<string, string> = {}
   if (product != null) only.product = product
@@ -98,19 +102,20 @@ function Suggestion({ action, rule, period, scope }: SuggestionProps) {
           : undefined
       }
     >
-      <Panel
-        title={action.title}
-        aside={
-          <Link to={companyPath(company, `/${screen}${search}`)}>Open in {SCREENS[screen]}</Link>
-        }
-      >
-        {rule && (
-          <p className="panel-body soft">
-            Found by: {rule.looks_for.charAt(0).toLowerCase() + rule.looks_for.slice(1)}
-          </p>
-        )}
-        <FigureStrip figures={action.evidence} className="strip-below" />
-      </Panel>
+      <section className="panel action" aria-labelledby={title}>
+        <div className="action-what">
+          <h2 id={title}>{action.title}</h2>
+          {rule && (
+            <p className="soft">
+              Found by: {rule.looks_for.charAt(0).toLowerCase() + rule.looks_for.slice(1)}
+            </p>
+          )}
+          <Link className="button" to={companyPath(company, `/${screen}${search}`)}>
+            Open in {SCREENS[screen]}
+          </Link>
+        </div>
+        <FigureLedger figures={action.evidence} />
+      </section>
     </CompanyWorking>
   )
 }

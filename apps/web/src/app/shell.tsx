@@ -6,11 +6,13 @@ import {
   Outlet,
   ScrollRestoration,
   useLocation,
+  useNavigation,
   useParams,
   useSearchParams,
 } from 'react-router'
 import {
   ChartLine,
+  ChevronsUpDown,
   Ellipsis,
   FileSpreadsheet,
   FileText,
@@ -24,24 +26,36 @@ import {
   Settings,
   Users,
 } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Button, Empty, ErrorBox, Loading } from '../components/basics'
+import { Brand } from '../components/brand'
 import { keepPeriod } from '../lib/scope'
 import { auth } from '../lib/session'
 import type { Company } from '../lib/api'
 import { CompanyContext, companyPath, meQuery } from './company'
 import { useSession } from './session'
 
-const SCREENS = [
+type Screen = {
+  path: string
+  name: string
+  icon: LucideIcon
+  period: boolean
+  gap?: boolean
+}
+
+/** `gap` starts a new group: what happened, what to do, and the company's own
+ * files and settings. */
+const SCREENS: Screen[] = [
   { path: '', name: 'Overview', icon: LayoutDashboard, period: true },
   { path: '/sales', name: 'Sales', icon: ReceiptText, period: true },
   { path: '/customers', name: 'Customers', icon: Users, period: true },
   { path: '/products', name: 'Products', icon: Package, period: true },
-  { path: '/forecast', name: 'Forecast', icon: ChartLine, period: true },
   { path: '/marketing', name: 'Marketing', icon: Megaphone, period: true },
+  { path: '/forecast', name: 'Forecast', icon: ChartLine, period: true, gap: true },
   { path: '/actions', name: 'Actions', icon: ListChecks, period: true },
   { path: '/assistant', name: 'Assistant', icon: MessageCircleQuestionMark, period: false },
   { path: '/reports', name: 'Reports', icon: FileText, period: true },
-  { path: '/data', name: 'Data', icon: FileSpreadsheet, period: false },
+  { path: '/data', name: 'Data', icon: FileSpreadsheet, period: false, gap: true },
   { path: '/settings', name: 'Settings', icon: Settings, period: false },
 ]
 /** How many of them fit in the bar at the bottom of a phone. */
@@ -49,13 +63,20 @@ const IN_BAR = 4
 
 function Navigation({ company }: { company: Company }) {
   const [params] = useSearchParams()
-  const { pathname } = useLocation()
+  const here = useLocation()
+  // The screen that was chosen is marked at once, also while it is on its way.
+  const { location: next } = useNavigation()
+  const { pathname } = next ?? here
   const [open, setOpen] = useState(false)
   const more = useRef<HTMLButtonElement>(null)
-  const link = ({ path, name, icon: Icon, period }: (typeof SCREENS)[number], rest: boolean) => (
+  const link = ({ path, name, icon: Icon, period, gap }: Screen, rest: boolean) => (
     <NavLink
       key={name}
-      className={rest ? 'nav-rest' : ''}
+      className={({ isActive, isPending }) =>
+        [(next ? isPending : isActive) && 'active', rest && 'nav-rest', gap && 'nav-gap']
+          .filter(Boolean)
+          .join(' ')
+      }
       end={path === ''}
       to={companyPath(company, path) + (period ? keepPeriod(params) : '')}
       onClick={() => setOpen(false)}
@@ -139,10 +160,11 @@ export function Shell() {
           Skip to content
         </a>
         <header className="side">
-          <div className="side-company">
-            <strong>{company.name}</strong>
-            <Link to="/companies">Switch company</Link>
-          </div>
+          <Brand />
+          <Link className="side-company" to="/companies">
+            <strong>{company.name}</strong> <span>Switch company</span>
+            <ChevronsUpDown size={16} aria-hidden="true" />
+          </Link>
           <Navigation company={company} />
           <div className="side-foot">
             <span className="side-email">{session?.user.email}</span>

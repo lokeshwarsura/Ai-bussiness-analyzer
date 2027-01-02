@@ -39,7 +39,7 @@ export function BreakdownPanel({ scope }: { scope: Scope }) {
         </label>
       }
     >
-      {breakdown.isPending && <Loading lines={5} />}
+      {breakdown.isPending && <Loading shape="rows" lines={SIZE} />}
       {breakdown.isError && (
         <ErrorBox error={breakdown.error} retry={() => void breakdown.refetch()} />
       )}

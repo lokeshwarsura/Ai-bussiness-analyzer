@@ -35,7 +35,13 @@ export function RequireSession() {
   if (session === undefined) return <Loading label="Signing in" />
   if (session === null) {
     const from = location.pathname + location.search
-    return <Navigate to="/sign-in" replace state={{ from }} />
+    return (
+      <>
+        {/* Until the file of that screen is here. */}
+        <Loading label="Opening the sign-in page" />
+        <Navigate to="/sign-in" replace state={{ from }} />
+      </>
+    )
   }
   return <Outlet />
 }

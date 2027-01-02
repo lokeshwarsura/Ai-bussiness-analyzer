@@ -1,0 +1,195 @@
+/* Positioned, or hidden texts in a wide table make the whole page wider. */
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+.table-tall {
+  max-height: 19rem;
+  overflow-y: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+th,
+td {
+  padding: 0.6rem 0.75rem;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+tbody tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+
+th:first-child,
+td:first-child {
+  padding-left: var(--inset);
+}
+
+th:last-child,
+td:last-child {
+  padding-right: var(--inset);
+}
+
+thead th {
+  padding-block: 0.4rem;
+  border-bottom: 1px solid var(--edge);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+tbody th {
+  font-weight: 500;
+}
+
+tbody tr:hover > * {
+  background-color: var(--page);
+}
+
+tbody tr:last-child > :first-child {
+  border-bottom-left-radius: var(--sheet);
+}
+
+tbody tr:last-child > :last-child {
+  border-bottom-right-radius: var(--sheet);
+}
+
+/* In a column of names every one is a link, so the colour is enough. */
+table a,
+.link-button {
+  text-decoration: none;
+}
+
+table a:hover,
+.link-button:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.link-button {
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Names of products, and segments with their rule, which are long. */
+.long-name {
+  min-width: 8.5rem;
+}
+
+/* Whole sentences. Without a width they become one word per line on a phone. */
+.long-text {
+  min-width: 17rem;
+}
+
+.date {
+  white-space: nowrap;
+}
+
+.number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cell-note {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.cell-note.bad {
+  color: var(--bad);
+}
+
+/* A share: the number, then a bar on the same line */
+.share {
+  min-width: 9rem;
+}
+
+.share-line {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(3rem, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.share-line > :first-child {
+  text-align: right;
+}
+
+.share-track,
+.share-bar {
+  display: block;
+  height: 6px;
+  border-radius: 0 3px 3px 0;
+}
+
+.share-track {
+  background: var(--sunken);
+}
+
+.share-bar {
+  background: var(--accent);
+}
+
+/* The darker a cell, the larger its share. The number stays readable on it. */
+.heat {
+  background: color-mix(in srgb, var(--accent) calc(var(--share) * 34%), transparent);
+}
+
+tbody tr:hover > .heat {
+  background-color: color-mix(in srgb, var(--accent) calc(var(--share) * 34%), var(--page));
+}
+
+.reasons {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  gap: 0.5rem;
+  padding: 0.75rem var(--inset);
+  border-top: 1px solid var(--line);
+}
+
+.pager p {
+  margin-right: auto;
+  color: var(--ink-soft);
+}
+
+/* The name of a row stays in sight while its numbers are pushed sideways. */
+@media (max-width: 48rem) {
+  .table-wrap tbody th:first-child,
+  .table-wrap thead th:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    min-width: 7.5rem;
+    max-width: 10.5rem;
+    background: var(--panel);
+    overflow-wrap: break-word;
+  }
+
+  .table-wrap thead th:first-child {
+    white-space: normal;
+  }
+}

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
-import { ErrorBox, Loading, Panel } from '../../components/basics'
-import { Page, PeriodPicker } from '../../components/page'
+import { ErrorBox, Panel } from '../../components/basics'
+import { LoadingFigures, Page, PeriodPicker } from '../../components/page'
 import { TrendPanel } from '../../components/trend'
 import { FigureStrip } from '../../components/working'
 import { metrics } from '../../lib/metrics'
@@ -19,8 +19,9 @@ export function Sales() {
 
   if (summary.isPending) {
     return (
-      <Page title="Sales">
-        <Loading lines={6} />
+      <Page title="Sales" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <Filters scope={scope} />
+        <LoadingFigures figures={5} />
       </Page>
     )
   }
@@ -34,7 +35,7 @@ export function Sales() {
   if (!summary.data.data) {
     return (
       <Page title="Sales">
-        <NoSales />
+        <NoSales title="Add your sales to see them by month, product and region" />
       </Page>
     )
   }

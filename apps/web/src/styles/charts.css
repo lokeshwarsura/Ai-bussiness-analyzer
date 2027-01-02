@@ -1,0 +1,126 @@
+.chart {
+  position: relative;
+  min-height: 260px;
+}
+
+.chart svg {
+  display: block;
+}
+
+.axis-line {
+  stroke: var(--line);
+}
+
+.axis-zero {
+  stroke: var(--edge);
+}
+
+.axis-text {
+  fill: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.bar {
+  fill: var(--accent);
+  pointer-events: none;
+}
+
+.bar-partial {
+  fill: url('#partial');
+  stroke: var(--accent);
+  stroke-width: 1;
+}
+
+.bar-partial-ground {
+  fill: var(--accent-soft);
+}
+
+.bar-partial-line {
+  fill: var(--accent);
+}
+
+.band {
+  fill: transparent;
+}
+
+.band-on {
+  fill: var(--sunken);
+}
+
+.chart-tip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  width: max-content;
+  max-width: 200px;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--control);
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.chart-tip strong {
+  font-size: 1rem;
+}
+
+.chart-tip[hidden] {
+  display: none;
+}
+
+/* Sold and expected share a colour. The dashes and the ground tell them apart. */
+.line-sold,
+.line-expected {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.line-expected {
+  stroke-dasharray: 5 4;
+}
+
+.range-area {
+  fill: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.key-range {
+  display: inline-block;
+  width: 22px;
+  height: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.chart-dot {
+  fill: var(--accent);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+
+.legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.legend-row li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.trend-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}

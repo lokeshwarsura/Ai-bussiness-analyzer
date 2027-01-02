@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AuthError } from '@supabase/auth-js'
 import { Button, Field, Problem } from '../../components/basics'
+import { Brand, TracedDrawing } from '../../components/brand'
 import { signInProblem } from '../../lib/session'
 
 /** The page around every screen outside a company. */
@@ -14,14 +15,26 @@ export function Frame({ title, children }: { title: string; children: ReactNode 
     last.current = title
   }, [title])
   return (
-    <main className="alone">
-      <title>{`${title}, Business Analyzer`}</title>
-      <p className="brand">Business Analyzer</p>
-      <h1 ref={heading} tabIndex={-1}>
-        {title}
-      </h1>
-      {children}
-    </main>
+    <div className="entry">
+      <header className="cover">
+        <Brand />
+        <div className="cover-body">
+          <TracedDrawing />
+          <p className="cover-title">Every number can show you where it came from.</p>
+          <p>
+            Bring your sales as Excel or CSV. Press any figure to see the rows of your own files
+            behind it.
+          </p>
+        </div>
+      </header>
+      <main>
+        <title>{`${title}, Business Analyzer`}</title>
+        <h1 ref={heading} tabIndex={-1}>
+          {title}
+        </h1>
+        {children}
+      </main>
+    </div>
   )
 }
 

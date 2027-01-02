@@ -109,7 +109,7 @@ function RiskPanel({ scope }: { scope: Scope }) {
   const { data } = risk
   return (
     <Panel title={NEXT} aside={data && <HowItWorks label={NEXT} provenance={data.provenance} />}>
-      {risk.isPending && <Loading lines={6} />}
+      {risk.isPending && <Loading shape="rows" lines={6} />}
       {risk.isError && <ErrorBox error={risk.error} retry={() => void risk.refetch()} />}
       {data && <RunState kind="churn_risk" data={data} />}
       {data?.test && <Test test={data.test} days={data.horizon_days ?? 90} />}

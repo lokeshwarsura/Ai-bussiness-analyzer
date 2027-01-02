@@ -110,3 +110,15 @@ it('does not judge a change that is neither good nor bad', () => {
   show({ ...revenue, key: 'spend', label: 'Spend', comparisons: [comparison] })
   expect(screen.getByText('-11.0%')).toHaveClass('change', { exact: true })
 })
+
+it('writes the part after the point smaller, and never leaves it out', () => {
+  show(revenue)
+  const value = screen.getByRole('button', { name: '₹4,450.50, see how this was worked out' })
+  expect(value.querySelector('.fraction')).toHaveTextContent(/^\.50$/)
+})
+
+it('keeps the one decimal of a percentage in the same size', () => {
+  show({ ...revenue, key: 'gross_margin', unit: 'ratio', currency: null, value: '0.475' })
+  const value = screen.getByRole('button', { name: '47.5%, see how this was worked out' })
+  expect(value.querySelector('.fraction')).toBeNull()
+})

@@ -95,13 +95,14 @@ export function StartAnalysis({ kind, again }: { kind: AnalysisKind; again?: boo
  * full at `of`, for shares that are all small. */
 export function Share({ value, of = 1 }: { value: string | null; of?: number }) {
   const width = of > 0 ? Math.min(100, Math.max(0, (Number(value) / of) * 100)) : 0
+  if (value === null) return 'Not available'
   return (
-    <>
-      {value === null ? 'Not available' : percent(value)}
+    <span className="share-line">
+      <span>{percent(value)}</span>
       <span className="share-track">
         <span className="share-bar" style={{ width: `${width}%` }} />
       </span>
-    </>
+    </span>
   )
 }
 

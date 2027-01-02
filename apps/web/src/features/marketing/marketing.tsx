@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { canImport, companyPath, useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
-import { ErrorBox, Loading, Panel } from '../../components/basics'
+import { ErrorBox, Panel } from '../../components/basics'
 import { NoData } from '../../components/no-data'
-import { Page, PeriodPicker } from '../../components/page'
+import { LoadingFigures, Page, PeriodPicker } from '../../components/page'
 import { FigureStrip } from '../../components/working'
 import type { Schemas } from '../../lib/api'
 import { money } from '../../lib/format'
@@ -19,8 +19,8 @@ export function Marketing() {
 
   if (summary.isPending) {
     return (
-      <Page title="Marketing">
-        <Loading lines={6} />
+      <Page title="Marketing" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <LoadingFigures figures={4} />
       </Page>
     )
   }
@@ -40,9 +40,11 @@ export function Marketing() {
           name="marketing spend"
           title="Add your marketing to see what each channel costs"
         >
-          Export your spend as Excel or CSV, with one row for each day and channel. Include the
-          revenue your advertising accounts credit to each channel if you have it. Without it we
-          show spend and clicks, and no return.
+          <p>
+            Export your spend as Excel or CSV, with one row for each day and channel. Include the
+            revenue your advertising accounts credit to each channel if you have it. Without it we
+            show spend and clicks, and no return.
+          </p>
         </NoData>
       </Page>
     )

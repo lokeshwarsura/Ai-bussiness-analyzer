@@ -39,7 +39,11 @@ export function Assistant() {
     >
       {state.isPending && <Loading />}
       {state.isError && <ErrorBox error={state.error} retry={() => void state.refetch()} />}
-      {state.data && <Questions state={state.data} />}
+      {state.data && (
+        <div className="column">
+          <Questions state={state.data} />
+        </div>
+      )}
       {asking && <Confirm close={() => setAsking(false)} />}
     </Page>
   )

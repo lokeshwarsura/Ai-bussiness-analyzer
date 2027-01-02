@@ -1,0 +1,308 @@
+/* The marker says: this can be traced to the rows behind it. A line at rest,
+   and the marker itself when someone points at it. Nothing else may use it. */
+.trace,
+.figure-value,
+.figure-inline {
+  padding: 0;
+  border: 0;
+  background:
+    linear-gradient(var(--marker-line), var(--marker-line)) 0 100% / 100% 2px no-repeat,
+    linear-gradient(var(--marker), var(--marker)) 0 100% / 0 88% no-repeat;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trace:hover,
+.trace:focus-visible,
+.figure-value:hover,
+.figure-value:focus-visible,
+.figure-inline:hover,
+.figure-inline:focus-visible {
+  background-size:
+    100% 2px,
+    100% 88%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .trace,
+  .figure-value,
+  .figure-inline {
+    transition: background-size 0.22s ease-out;
+  }
+}
+
+.trace {
+  min-height: 1.5rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.figure {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.25rem;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.figure-label {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-stretch: 100%;
+  font-weight: 500;
+}
+
+.figure-value {
+  max-width: 100%;
+  font-size: clamp(0.875rem, calc(100cqi * var(--room, 1) / var(--ems)), var(--largest, 1.5rem));
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* The part after the point: smaller, never left out. */
+.fraction {
+  color: var(--ink-soft);
+  font-size: 0.7em;
+}
+
+.figure-missing {
+  --largest: 1.125rem;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+.figure-lead .figure-label {
+  font-size: 1rem;
+}
+
+.figure-lead .figure-value {
+  --largest: 3.25rem;
+  line-height: 1.2;
+}
+
+.figure-lead .figure-missing {
+  --largest: 1.5rem;
+}
+
+.figure-note {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.figure-value + .figure-note {
+  margin-top: 0.35rem;
+}
+
+.change {
+  color: var(--ink);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.change svg {
+  margin-right: 0.3rem;
+  vertical-align: -0.15em;
+}
+
+.change-better svg {
+  color: var(--good);
+}
+
+.change-worse svg {
+  color: var(--bad);
+}
+
+/* An estimate is not a sum of rows, so it has no marker. */
+.figure-estimate {
+  background: none;
+  cursor: text;
+}
+
+/* The place of a figure that is still on its way */
+.figure-loading {
+  align-content: center;
+  justify-items: stretch;
+  gap: 0.6rem;
+  min-height: 7.4rem;
+}
+
+.figure-loading .loading-line:first-child {
+  width: 50%;
+  height: 0.75rem;
+}
+
+.figure-loading .loading-line:last-child {
+  width: 80%;
+  height: 1.5rem;
+}
+
+/* Side by side */
+.strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--line);
+}
+
+/* A last row with fewer figures fills its row, so there is never an empty cell. */
+.strip > .figure {
+  flex: 1 1 11rem;
+  padding: 1rem var(--inset) 1.125rem;
+  background: var(--panel);
+}
+
+.strip-below {
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--sheet) var(--sheet);
+}
+
+/* One below the other, like the lines of a statement: name left, amount right */
+.ledger {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+
+.ledger > .figure {
+  --room: 0.6;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+  padding: 0.85rem var(--inset);
+}
+
+.ledger > .figure + .figure {
+  border-top: 1px solid var(--line);
+}
+
+.ledger .figure-value {
+  justify-self: end;
+}
+
+.ledger .figure-note,
+.ledger a.figure-note {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+/* The leading figure with its chart, and the lines of the statement beside it */
+.statement {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(17rem, 1fr);
+}
+
+/* The column may be narrower than the chart was, or the chart never shrinks. */
+.statement-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: space-between;
+  gap: 1.5rem;
+  min-width: 0;
+  padding: 1.5rem;
+}
+
+.statement > .ledger {
+  border-left: 1px solid var(--line);
+}
+
+/* How good a forecast is, beside it */
+.accuracy {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 0.25rem 1.5rem 1.5rem;
+  border-left: 1px solid var(--line);
+}
+
+.panel-head + .statement {
+  border-top: 1px solid var(--line);
+}
+
+.panel-head + .statement > * {
+  padding: 1.25rem var(--inset);
+}
+
+/* How this was worked out */
+.working {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+}
+
+.working-label {
+  color: var(--ink-soft);
+}
+
+.working-value {
+  margin-bottom: 0.25rem;
+  padding-inline: 0.35rem;
+  margin-inline: -0.35rem;
+  background: linear-gradient(var(--marker), var(--marker)) 0 85% / 100% 72% no-repeat;
+  font-size: 2.125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.working dl {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr);
+  width: 100%;
+  margin: 1rem 0 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.working dt,
+.working dd {
+  padding: 0.65rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.working dt {
+  padding-right: 1rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.working dd {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 62rem) {
+  .statement {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .accuracy {
+    padding: 1.25rem 1.5rem 1.5rem;
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+
+  .statement > .ledger {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .statement-main,
+  .accuracy {
+    padding: var(--inset);
+  }
+
+  .figure-lead .figure-value {
+    --largest: 2.75rem;
+  }
+
+  .strip > .figure {
+    flex-basis: 9rem;
+  }
+}

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
-import { ErrorBox, Loading } from '../../components/basics'
-import { Page, PeriodPicker } from '../../components/page'
+import { ErrorBox } from '../../components/basics'
+import { LoadingFigures, Page, PeriodPicker } from '../../components/page'
 import { FigureStrip } from '../../components/working'
 import { customers, SEGMENTS } from '../../lib/customers'
 import type { SegmentKey } from '../../lib/customers'
@@ -21,8 +21,8 @@ export function Customers() {
 
   if (summary.isPending) {
     return (
-      <Page title="Customers">
-        <Loading lines={6} />
+      <Page title="Customers" aside={<PeriodPicker scope={scope} shown={null} />}>
+        <LoadingFigures figures={4} />
       </Page>
     )
   }
@@ -36,7 +36,7 @@ export function Customers() {
   if (!summary.data.data) {
     return (
       <Page title="Customers">
-        <NoSales />
+        <NoSales title="Add your sales to see who buys again and who has stopped" />
         <Subscriptions scope={scope} onlyWithData />
       </Page>
     )

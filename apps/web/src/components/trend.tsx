@@ -24,8 +24,9 @@ type Bucket = OverTime['buckets'][number]
 type Grain = NonNullable<OverTime['grain']>
 
 const HEIGHT = 260
-const EDGE = { top: 12, right: 4, bottom: 28, left: 64 }
+const EDGE = { top: 12, right: 0, bottom: 28 }
 const LABEL = 42 // room for the widest date under a bar
+const LETTER = 7.2 // and for a letter beside the lines
 
 function name(bucket: Bucket, grain: Grain) {
   if (grain === 'day') return longDay(bucket.start)
@@ -35,7 +36,7 @@ function name(bucket: Bucket, grain: Grain) {
 
 export function TrendPanel({ company, query }: { company: string; query: MetricQuery }) {
   const trend = useQuery(metrics.overTime(company, query))
-  if (trend.isPending) return <Loading lines={5} />
+  if (trend.isPending) return <Loading shape="chart" />
   if (trend.isError) {
     return <ErrorBox error={trend.error} retry={() => void trend.refetch()} />
   }
@@ -79,7 +80,9 @@ function TrendChart({ data, grain }: { data: OverTime; grain: Grain }) {
   const marks = ticks(Math.min(...values), Math.max(...values))
   const low = marks[0]!
   const high = marks.at(-1)!
-  const inner = Math.max(0, width - EDGE.left - EDGE.right)
+  const amounts = marks.map((mark) => shortMoney(mark, currency))
+  const left = Math.max(...amounts.map((amount) => amount.length)) * LETTER + 10
+  const inner = Math.max(0, width - left - EDGE.right)
   const band = inner / buckets.length
   const bar = Math.min(44, Math.max(1.5, band - Math.max(2, band * 0.28)))
   const y = (value: number) =>
@@ -123,23 +126,23 @@ function TrendChart({ data, grain }: { data: OverTime; grain: Grain }) {
               <rect width="2.5" height="6" className="bar-partial-line" />
             </pattern>
           </defs>
-          {marks.map((mark) => (
+          {marks.map((mark, index) => (
             <g key={mark}>
               <line
-                x1={EDGE.left}
+                x1={left}
                 x2={width - EDGE.right}
                 y1={y(mark)}
                 y2={y(mark)}
                 className={mark === 0 ? 'axis-zero' : 'axis-line'}
               />
-              <text x={EDGE.left - 8} y={y(mark)} dy="0.32em" textAnchor="end" className="axis-text">
-                {shortMoney(mark, currency)}
+              <text x={left - 8} y={y(mark)} dy="0.32em" textAnchor="end" className="axis-text">
+                {amounts[index]}
               </text>
             </g>
           ))}
           {buckets.map((bucket, index) => {
             const value = values[index]!
-            const x = EDGE.left + index * band
+            const x = left + index * band
             const top = Math.min(y(value), y(0))
             const height = Math.abs(y(value) - y(0))
             const round = Math.min(3, height, bar / 2)
@@ -180,7 +183,7 @@ function TrendChart({ data, grain }: { data: OverTime; grain: Grain }) {
         style={
           active === null
             ? undefined
-            : { left: Math.min(Math.max(EDGE.left + (active + 0.5) * band, 100), width - 100) }
+            : { left: Math.min(Math.max(left + (active + 0.5) * band, 100), width - 100) }
         }
       >
         {current && (

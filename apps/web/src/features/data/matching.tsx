@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { companyPath, useCompany } from '../../app/company'
 import { Button, Field, Panel, Problem } from '../../components/basics'
@@ -20,11 +20,29 @@ type Props = {
   problem?: string
   change: (layout: Schemas['LayoutIn']) => void
   check: (body: CheckIn) => void
-  children?: React.ReactNode
+  children?: ReactNode
 }
 
 const without = (key: string, from: Record<string, string>) =>
   Object.fromEntries(Object.entries(from).filter(([name]) => name !== key))
+
+/**
+ * The fields in the order that needs attention. It is about the file as it was
+ * read, not about what is chosen now, so that nothing moves while a person chooses.
+ */
+function sorted(upload: UploadDetail, dataset: Dataset) {
+  const known = (key: string) => key in upload.mapping || key in upload.fixed_values
+  const needed = ({ key, required }: Schemas['FieldOut']) =>
+    required ||
+    key in upload.unclear ||
+    dataset.one_of.some((keys) => keys.includes(key) && !keys.some(known))
+  const open = dataset.fields.filter((field) => !known(field.key))
+  return {
+    choose: open.filter(needed),
+    found: dataset.fields.filter((field) => known(field.key)),
+    missing: open.filter((field) => !needed(field)),
+  }
+}
 
 /** Which column holds what. Starts from what the app found; the person decides. */
 export function Matching(props: Props) {
@@ -41,6 +59,7 @@ export function Matching(props: Props) {
   const [questions, setQuestions] = useState(upload.questions)
   const hasMoney = dataset.fields.some((field) => field.money && mapping[field.key])
   const unused = upload.columns.filter((column) => !Object.values(mapping).includes(column))
+  const { choose: open, found, missing } = sorted(upload, dataset)
 
   function choose(field: string, column: string) {
     setMapping(column ? { ...mapping, [field]: column } : without(field, mapping))
@@ -56,6 +75,33 @@ export function Matching(props: Props) {
   function insteadOf(key: string) {
     const group = dataset.one_of.find((keys) => keys.length > 1 && keys.includes(key))
     return group && { open: !group.some((item) => mapping[item]), keys: group }
+  }
+
+  function match(field: Schemas['FieldOut']) {
+    const group = insteadOf(field.key)
+    const others = dataset.fields.filter(
+      ({ key }) => key !== field.key && group?.keys.includes(key),
+    )
+    return (
+      <Match
+        key={field.key}
+        field={field}
+        required={field.required || !!group?.open}
+        note={
+          others.length > 0
+            ? `or ${others.map(({ label }) => label).join(' or ')}`
+            : !field.required && 'optional'
+        }
+        upload={upload}
+        column={mapping[field.key] ?? ''}
+        typed={typed[field.key]}
+        choose={(column) => choose(field.key, column)}
+        type={(value) => {
+          setMapping(without(field.key, mapping))
+          setTyped({ ...typed, [field.key]: value })
+        }}
+      />
+    )
   }
 
   return (
@@ -135,39 +181,17 @@ export function Matching(props: Props) {
       </Panel>
 
       <Panel title="Match your columns">
-        <div className="panel-body">
-          <div className="matches">
-            {dataset.fields.map((field) => {
-              const group = insteadOf(field.key)
-              const others = dataset.fields.filter(
-                ({ key }) => key !== field.key && group?.keys.includes(key),
-              )
-              return (
-                <Match
-                  key={field.key}
-                  field={field}
-                  required={field.required || !!group?.open}
-                  note={
-                    others.length > 0
-                      ? `or ${others.map(({ label }) => label).join(' or ')}`
-                      : !field.required && 'optional'
-                  }
-                  upload={upload}
-                  column={mapping[field.key] ?? ''}
-                  typed={typed[field.key]}
-                  choose={(column) => choose(field.key, column)}
-                  type={(value) => {
-                    setMapping(without(field.key, mapping))
-                    setTyped({ ...typed, [field.key]: value })
-                  }}
-                />
-              )
-            })}
-          </div>
-          {unused.length > 0 && (
-            <p className="soft">Columns we will not import: {unused.join(', ')}.</p>
-          )}
-        </div>
+        <Matches title="Please choose">{open.map(match)}</Matches>
+        <Matches title="Found in your file">{found.map(match)}</Matches>
+        <Matches
+          title="Not found in your file"
+          hint="Leave these empty, or choose the column that holds them."
+        >
+          {missing.map(match)}
+        </Matches>
+        {unused.length > 0 && (
+          <p className="matches-rest">Columns we will not import: {unused.join(', ')}.</p>
+        )}
       </Panel>
 
       {problem && <Problem>{problem}</Problem>}
@@ -178,6 +202,20 @@ export function Matching(props: Props) {
         {children}
       </div>
     </form>
+  )
+}
+
+type MatchesProps = { title: string; hint?: string; children: ReactNode[] }
+
+function Matches({ title, hint, children }: MatchesProps) {
+  const id = useId()
+  if (children.length === 0) return null
+  return (
+    <div className="matches" role="group" aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {hint && <p className="soft">{hint}</p>}
+      {children}
+    </div>
   )
 }
 

@@ -16,7 +16,7 @@ export function CohortsPanel({ scope }: { scope: Scope }) {
   const { data } = cohorts
   return (
     <Panel title={TITLE} aside={data && <HowItWorks label={TITLE} provenance={data.provenance} />}>
-      {cohorts.isPending && <Loading lines={6} />}
+      {cohorts.isPending && <Loading shape="rows" lines={12} />}
       {cohorts.isError && <ErrorBox error={cohorts.error} retry={() => void cohorts.refetch()} />}
       {data && <Reason reason={data.reason} needs={data.needs_upload} />}
       {data && data.months.length > 0 && (

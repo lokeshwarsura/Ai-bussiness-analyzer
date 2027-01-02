@@ -1,0 +1,436 @@
+/* Pages outside a company */
+.alone {
+  display: grid;
+  gap: 1.5rem;
+  width: min(46rem, 100%);
+  margin: 0 auto;
+  padding: clamp(1.5rem, 6vh, 3.5rem) 1.25rem 3rem;
+}
+
+.top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--rail);
+  color: var(--rail-ink);
+}
+
+.top-bar .soft {
+  color: var(--rail-soft);
+}
+
+/* The address of a long account may not push "Sign out" to a second line. */
+.top-bar .account {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+@media (max-width: 30rem) {
+  .top-bar .account {
+    flex-basis: 100%;
+  }
+}
+
+.top-bar .account > .soft {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar .button {
+  color: var(--rail-ink);
+}
+
+.top-bar .button:hover {
+  background: var(--rail-on);
+}
+
+/* Signing in: the cover of the book on one side, the form on the other */
+.entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.cover {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 2rem;
+  padding: 2rem clamp(1.5rem, 4vw, 4rem);
+  background: var(--rail);
+  color: var(--rail-ink);
+}
+
+.cover-body {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 1rem;
+  max-width: 30rem;
+}
+
+.cover-title {
+  font-size: clamp(1.75rem, 3vw, 2.5rem);
+  font-stretch: 115%;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.cover-body p:not(.cover-title) {
+  color: var(--rail-soft);
+  font-size: 1.0625rem;
+}
+
+.cover svg.traced {
+  width: 100%;
+  height: auto;
+  margin-bottom: 1rem;
+}
+
+.entry main {
+  display: grid;
+  align-content: center;
+  gap: 1.25rem;
+  width: min(27rem, 100%);
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.entry main .button-main {
+  justify-self: start;
+}
+
+.entry .form .button-main {
+  justify-self: stretch;
+}
+
+@media (max-width: 62rem) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .cover {
+    display: block;
+    padding: 0.9rem 1.25rem;
+  }
+
+  .cover-body {
+    display: none;
+  }
+
+  .entry main {
+    align-content: start;
+    padding-top: clamp(1.5rem, 8vh, 4rem);
+  }
+}
+
+/* The drawing on the cover: a figure, and the rows it came from */
+.traced-paper {
+  fill: var(--panel);
+}
+
+.traced-rule {
+  stroke: var(--line);
+}
+
+.traced-word {
+  fill: color-mix(in srgb, var(--ink) 26%, var(--panel));
+}
+
+.traced-amount {
+  fill: color-mix(in srgb, var(--ink) 78%, var(--panel));
+}
+
+.traced-marker {
+  fill: var(--marker);
+}
+
+.traced-total {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .traced-marker {
+    animation: mark 0.5s ease-out backwards;
+    animation-delay: calc(0.35s + var(--turn) * 0.18s);
+  }
+}
+
+@keyframes mark {
+  from {
+    width: 0;
+  }
+}
+
+/* What reviews say */
+.themes > li {
+  padding: 0.85rem var(--inset);
+  border-top: 1px solid var(--line);
+}
+
+.themes blockquote {
+  margin: 0.4rem 0 0;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.by-product {
+  border-top: 1px solid var(--line);
+}
+
+/* Actions: what to do on the left, why on the right */
+.action {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.action-what {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.5rem;
+  padding: 1.25rem var(--inset);
+}
+
+.action-what .button {
+  min-height: 2.25rem;
+  margin-top: 0.5rem;
+}
+
+.action > .ledger {
+  border-left: 1px solid var(--line);
+}
+
+/* Reports */
+.new-report {
+  display: grid;
+  gap: 1rem;
+}
+
+.new-report > p {
+  max-width: 44rem;
+}
+
+.new-report .period {
+  align-items: end;
+  justify-content: start;
+}
+
+.new-report .period-dates {
+  padding-bottom: 0.5rem;
+}
+
+.files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Assistant */
+.answer {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 46rem;
+  overflow-wrap: anywhere;
+}
+
+.answer .status {
+  white-space: normal;
+}
+
+.answer ul:not(.sources) {
+  display: grid;
+  gap: 0.25rem;
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.answer .figure-inline {
+  font-weight: 600;
+}
+
+.sources {
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.examples {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.sent {
+  display: grid;
+  gap: 1rem;
+  max-width: 40rem;
+}
+
+.sent dt {
+  font-weight: 600;
+}
+
+.sent dd + dt {
+  margin-top: 0.75rem;
+}
+
+/* Data: what there is of each kind */
+.rows > .kind {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  align-items: start;
+}
+
+/* Data: the file on one side, what it may hold on the other */
+.adding {
+  display: grid;
+  grid-template-columns: minmax(20rem, 1fr) minmax(0, 1.5fr);
+  align-items: start;
+  gap: 1.25rem;
+}
+
+.adding > .form {
+  padding: 1.25rem var(--inset);
+}
+
+/* Data: matching the columns of a file */
+.match {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.35rem 1.25rem;
+  align-items: center;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.match label {
+  font-weight: 500;
+}
+
+.match-sample {
+  overflow: hidden;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.matches {
+  padding: 1rem var(--inset) 0.25rem;
+  border-top: 1px solid var(--edge);
+}
+
+.matches-rest {
+  padding: 1rem var(--inset) var(--inset);
+  border-top: 1px solid var(--edge);
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.matches > .match:first-of-type {
+  border-top: 0;
+}
+
+.match-unclear {
+  color: var(--warn-ink);
+  font-weight: 500;
+  white-space: normal;
+}
+
+.filled {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.filled-partly {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Forms and long texts */
+.column {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 58rem;
+}
+
+.invite {
+  padding: var(--inset);
+  border-top: 1px solid var(--line);
+}
+
+/* The whole row opens the company. */
+.rows > .company {
+  position: relative;
+  flex-wrap: nowrap;
+  min-height: 4rem;
+}
+
+.company a {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.company a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.company:hover {
+  background: var(--page);
+}
+
+.company svg {
+  flex: none;
+  margin-left: -0.75rem;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 62rem) {
+  .action,
+  .adding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .action > .ledger {
+    border-top: 1px solid var(--line);
+    border-left: 0;
+  }
+}
+
+@media (max-width: 48rem) {
+  .match {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rows > .kind {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .kind > :nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .column {
+    gap: 1rem;
+  }
+}

@@ -100,7 +100,7 @@ function Facts({ data }: { data: Detail }) {
     ])
   }
   return (
-    <dl className="facts">
+    <dl className="panel facts">
       {facts.map(([label, value, note]) => (
         <div key={label}>
           <dt>{label}</dt>

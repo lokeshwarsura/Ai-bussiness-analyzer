@@ -11,7 +11,8 @@ type Expected = Schemas['ExpectedWeek']
 type Props = { sold: Sold[]; expected: Expected[]; currency: string }
 
 const HEIGHT = 300
-const EDGE = { top: 12, right: 8, bottom: 28, left: 64 }
+const EDGE = { top: 12, right: 8, bottom: 28 }
+const LETTER = 7.2 // room for a letter beside the lines
 /** A year and a quarter, so the same weeks of last year are in view. */
 const RECENT = 65
 
@@ -19,7 +20,7 @@ export function WeekByWeek({ sold, expected, currency }: Props) {
   const [asTable, setAsTable] = useState(false)
   const recent = sold.slice(-RECENT)
   return (
-    <div className="panel-body">
+    <div className="trend">
       {asTable ? (
         <WeekTable sold={sold} expected={expected} currency={currency} />
       ) : (
@@ -73,9 +74,11 @@ function WeekChart({ sold, expected, currency }: Props) {
   const marks = ticks(Math.min(...past, ...lows), Math.max(...past, ...highs))
   const bottom = marks[0]!
   const top = marks.at(-1)!
-  const inner = Math.max(0, width - EDGE.left - EDGE.right)
+  const amounts = marks.map((mark) => shortMoney(mark, currency))
+  const left = Math.max(...amounts.map((amount) => amount.length)) * LETTER + 10
+  const inner = Math.max(0, width - left - EDGE.right)
   const band = inner / weeks.length
-  const x = (index: number) => EDGE.left + (index + 0.5) * band
+  const x = (index: number) => left + (index + 0.5) * band
   const y = (value: number) =>
     EDGE.top + ((top - value) / (top - bottom)) * (HEIGHT - EDGE.top - EDGE.bottom)
   const line = (values: number[], from: number) =>
@@ -102,7 +105,7 @@ function WeekChart({ sold, expected, currency }: Props) {
   }
 
   function point(event: MouseEvent<SVGSVGElement>) {
-    const at = event.clientX - event.currentTarget.getBoundingClientRect().left - EDGE.left
+    const at = event.clientX - event.currentTarget.getBoundingClientRect().left - left
     setActive(Math.min(weeks.length - 1, Math.max(0, Math.floor(at / band))))
   }
 
@@ -124,17 +127,17 @@ function WeekChart({ sold, expected, currency }: Props) {
           onMouseMove={point}
           onMouseLeave={() => setActive(null)}
         >
-          {marks.map((mark) => (
+          {marks.map((mark, index) => (
             <g key={mark}>
               <line
-                x1={EDGE.left}
+                x1={left}
                 x2={width - EDGE.right}
                 y1={y(mark)}
                 y2={y(mark)}
                 className={mark === 0 ? 'axis-zero' : 'axis-line'}
               />
-              <text x={EDGE.left - 8} y={y(mark)} dy="0.32em" textAnchor="end" className="axis-text">
-                {shortMoney(mark, currency)}
+              <text x={left - 8} y={y(mark)} dy="0.32em" textAnchor="end" className="axis-text">
+                {amounts[index]}
               </text>
             </g>
           ))}

@@ -104,7 +104,7 @@ it('shows reviews to a company without sales', async () => {
     '/metrics/summary': () => json({ currency: 'INR', data: null, period: null, figures: [] }),
     '/uploads': () => json([]),
   })
-  expect(await screen.findByText('Add your sales to see your figures')).toBeVisible()
+  expect(await screen.findByText('Add your sales to see what sells and what it earns')).toBeVisible()
   expect(await panel('What reviews say')).toHaveTextContent('arrived chipped')
 })
 

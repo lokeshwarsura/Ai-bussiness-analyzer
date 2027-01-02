@@ -69,5 +69,16 @@ jobs:
       - run: docker compose up --build --wait --wait-timeout 300
       - run: curl --fail --silent http://localhost:5173/api/v1/health
       - run: curl --fail --silent http://localhost:5173/auth/v1/health
+      - name: The single container for a small host starts too
+        run: |
+          docker build -q -f ops/production/Dockerfile -t live --build-arg VITE_AUTH_URL=http://sign-in.test/auth/v1 --build-arg VITE_AUTH_KEY=public .
+          docker run -d --name live --network business-analyzer_default --memory 512m -p 127.0.0.1:5180:10000 \
+            -e ENVIRONMENT=development -e WORKER_MEMORY_MB=340 -e TRUSTED_PROXIES=0.0.0.0/0 -e REAL_IP_HEADER=CF-Connecting-IP \
+            -e DATABASE_URL=postgresql+psycopg://analyzer_app:local-only-app@db:5432/analyzer \
+            -e WORKER_DATABASE_URL=postgresql+psycopg://analyzer_worker:local-only-worker@db:5432/analyzer \
+            -e AUTH_ISSUER=http://sign-in.test/auth/v1 -e AUTH_JWKS_URL=http://sign-in.test/keys \
+            -e AUTH_ORIGIN=http://sign-in.test -e STRICT_TRANSPORT_SECURITY=max-age=31536000 live
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-all-errors http://localhost:5180/api/v1/health
+          curl --fail --silent --head http://localhost:5180/ | grep -i strict-transport-security
       - if: failure()
-        run: docker compose logs --tail 100
+        run: docker compose logs --tail 100; docker logs live --tail 100

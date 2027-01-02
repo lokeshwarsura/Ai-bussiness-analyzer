@@ -21,7 +21,8 @@ def app_engine() -> Engine:
     return create_engine(
         get_settings().database_url,
         pool_pre_ping=True,
-        pool_size=10,
+        pool_size=get_settings().database_connections,
+        max_overflow=get_settings().database_connections,
         hide_parameters=True,  # customer data must not reach the logs through errors
     )
 
@@ -31,7 +32,8 @@ def worker_engine() -> Engine:
     return create_engine(
         get_settings().worker_database_url,
         pool_pre_ping=True,
-        pool_size=2,
+        # The main lane, and one for each question answered at the same time.
+        pool_size=1 + get_settings().questions_at_once,
         hide_parameters=True,
     )
 

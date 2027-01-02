@@ -1,0 +1,30 @@
+{
+  // Settings of the hosted sign-in service and database. They are sent with
+  //   npx supabase config push --remote=<project>
+  // Only what is written here is changed. There are no secrets in this file.
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  "project_id": "business-analyzer",
+
+  // The tables are read by our own API only, never through Supabase's web interface.
+  "api": { "enabled": false },
+
+  "db": {
+    "major_version": 17,
+    "ssl_enforcement": { "enabled": true }
+  },
+
+  "auth": {
+    "site_url": "https://business-analyzer-y0io.onrender.com",
+    "additional_redirect_urls": ["https://business-analyzer-y0io.onrender.com/**"],
+    "jwt_expiry": 3600,
+    "enable_refresh_token_rotation": true,
+    "enable_anonymous_sign_ins": false,
+    "minimum_password_length": 10,
+    "email": {
+      "enabled": true,
+      "enable_confirmations": true,
+      "double_confirm_changes": true,
+      "secure_password_change": true
+    }
+  }
+}

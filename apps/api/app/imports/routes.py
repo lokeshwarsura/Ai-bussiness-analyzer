@@ -213,6 +213,19 @@ class DatasetCompleteness(BaseModel):
     fields: list[FieldCompleteness]
 
 
+class UploadLimits(BaseModel):
+    megabytes: int
+    rows: int
+
+
+@router.get("/upload-limits", dependencies=[Depends(signed_in)])
+def read_upload_limits() -> UploadLimits:
+    settings = get_settings()
+    return UploadLimits(
+        megabytes=settings.max_upload_bytes // (1024 * 1024), rows=settings.max_upload_rows
+    )
+
+
 @router.get("/datasets", dependencies=[Depends(signed_in)])
 def list_datasets() -> list[DatasetOut]:
     return [

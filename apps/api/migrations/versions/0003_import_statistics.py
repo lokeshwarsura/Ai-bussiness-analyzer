@@ -5,9 +5,8 @@ minutes instead of a fraction of a second. Needs Postgres 17 or later.
 """
 
 from alembic import op
-from sqlalchemy.engine import make_url
 
-from app.core.config import get_settings
+from app.core.config import get_settings, role_of
 
 revision = "0003"
 down_revision = "0002"
@@ -18,7 +17,7 @@ TABLES = "customer, product, customer_order, order_line, subscription, marketing
 
 
 def _worker() -> str:
-    name = make_url(get_settings().worker_database_url).username
+    name = role_of(get_settings().worker_database_url)
     return op.get_bind().dialect.identifier_preparer.quote(name)
 
 

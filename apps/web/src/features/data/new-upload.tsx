@@ -6,7 +6,7 @@ import { canImport, companyPath, useCompany } from '../../app/company'
 import { Button, ErrorBox, Field, Loading, Panel, Problem } from '../../components/basics'
 import { Page } from '../../components/page'
 import { api, call, download } from '../../lib/api'
-import { datasets, uploads } from '../../lib/uploads'
+import { datasets, uploadLimits, uploads } from '../../lib/uploads'
 
 export function NewUpload() {
   const company = useCompany()
@@ -15,6 +15,7 @@ export function NewUpload() {
   const [params] = useSearchParams()
   const [file, setFile] = useState<File>()
   const kinds = useQuery(datasets)
+  const limits = useQuery(uploadLimits)
   const chosen = kinds.data?.find((item) => item.key === params.get('dataset'))
 
   const upload = useMutation({
@@ -60,7 +61,11 @@ export function NewUpload() {
       >
         <Field
           label="Choose a file or drop it here"
-          hint="CSV or Excel (.xlsx), as your shop, till or accounting system exports it. Up to 25 MB and 200,000 rows."
+          hint={`CSV or Excel (.xlsx), as your shop, till or accounting system exports it.${
+            limits.data
+              ? ` Up to ${limits.data.megabytes} MB and ${limits.data.rows.toLocaleString('en')} rows.`
+              : ''
+          }`}
         >
           {(field) => (
             <input

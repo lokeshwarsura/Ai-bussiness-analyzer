@@ -19,13 +19,14 @@ PREFIX = "/api/v1"
 
 
 def create_app() -> FastAPI:
-    get_settings()  # refuse to start with unsafe or missing settings
+    settings = get_settings()  # refuse to start with unsafe or missing settings
+    published = settings.environment != "production"
     app = FastAPI(
         title="Business Analyzer",
         version="0.1.0",
-        docs_url=f"{PREFIX}/docs",
+        docs_url=f"{PREFIX}/docs" if published else None,
         redoc_url=None,
-        openapi_url=f"{PREFIX}/openapi.json",
+        openapi_url=f"{PREFIX}/openapi.json" if published else None,
         generate_unique_id_function=lambda route: route.name,
     )
 

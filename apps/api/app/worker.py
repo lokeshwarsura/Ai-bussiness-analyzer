@@ -2,6 +2,7 @@
 
 import logging
 import signal
+import sys
 import threading
 from pathlib import Path
 from tempfile import gettempdir
@@ -23,6 +24,16 @@ HEARTBEAT = Path(gettempdir()) / "analyzer-worker-heartbeat"
 log = logging.getLogger("worker")
 
 
+def limit_memory(megabytes: int) -> None:
+    """Makes a job that needs more fail with a MemoryError. Without it the system
+    stops the whole process, and on a small server everything beside it."""
+    if sys.platform == "linux":
+        import resource
+
+        limit = megabytes * 1024 * 1024
+        resource.setrlimit(resource.RLIMIT_DATA, (limit, limit))
+
+
 def work(lane: str, stop: threading.Event) -> None:
     """Runs the jobs of one lane, one after the other, until it is told to stop."""
     while not stop.is_set():
@@ -41,6 +52,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     # Its client writes a line for every request, also when all is well.
     logging.getLogger("httpx2").setLevel(logging.WARNING)
+    if get_settings().worker_memory_mb:
+        limit_memory(get_settings().worker_memory_mb)
     stop = threading.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         signal.signal(name, lambda *_: stop.set())

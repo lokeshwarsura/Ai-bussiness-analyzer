@@ -276,3 +276,8 @@ it('gives a viewer no way to import or undo', async () => {
   expect(await screen.findByText(/An analyst or owner can finish it/)).toBeVisible()
   expect(screen.queryByRole('button', { name: /Import|Discard/ })).toBeNull()
 })
+
+it('says how large a file may be on this server', async () => {
+  openApp(shop, '/data/new')
+  expect(await screen.findByText(/Up to 10 MB and 50,000 rows\./)).toBeVisible()
+})

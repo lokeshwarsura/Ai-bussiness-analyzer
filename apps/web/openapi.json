@@ -733,6 +733,32 @@
         }
       }
     },
+    "/api/v1/upload-limits": {
+      "get": {
+        "tags": [
+          "imports"
+        ],
+        "summary": "Read Upload Limits",
+        "operationId": "read_upload_limits",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadLimits"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/datasets": {
       "get": {
         "tags": [
@@ -9910,6 +9936,24 @@
           "already_imported"
         ],
         "title": "UploadDetail"
+      },
+      "UploadLimits": {
+        "properties": {
+          "megabytes": {
+            "type": "integer",
+            "title": "Megabytes"
+          },
+          "rows": {
+            "type": "integer",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "megabytes",
+          "rows"
+        ],
+        "title": "UploadLimits"
       },
       "UploadOut": {
         "properties": {

@@ -8,6 +8,7 @@ import pytest
 from openpyxl import Workbook
 
 from app.core import jobs
+from app.core.config import get_settings
 from app.core.jobs import run_all
 from tests.helpers import SALES_HEADER, check_body, sales_csv
 
@@ -255,3 +256,32 @@ def test_a_job_that_kills_its_process_stops_after_three_tries(asha, shop, monkey
     assert asha.get(path)["status"] == "failed"
     assert owner_sql.execute("select status from job").fetchone() == ("failed",)
     assert jobs.run_next() is False
+
+
+def test_a_file_that_needs_too_much_memory_fails_alone_and_at_once(asha, shop, monkeypatch):
+    big, small = asha.upload(shop, "sales", FIRST), asha.upload(shop, "sales", FIRST)
+    paths = [f"/organisations/{shop}/uploads/{upload['id']}" for upload in (big, small)]
+    asha.send("POST", f"{paths[0]}/check", json=check_body(big))
+    _, on_failure = jobs._handlers["check_upload"]
+
+    def too_big(session, payload):
+        raise MemoryError
+
+    with monkeypatch.context() as during:
+        during.setitem(jobs._handlers, "check_upload", (too_big, on_failure))
+        assert jobs.run_next() is True
+
+    failed = asha.get(paths[0])
+    assert failed["status"] == "failed"
+    assert "Split it into smaller files" in failed["failure"]
+    assert asha.check(shop, small)["status"] == "ready"
+
+
+def test_the_screen_can_say_how_large_a_file_may_be(asha, monkeypatch):
+    assert asha.get("/upload-limits") == {"megabytes": 25, "rows": 200_000}
+    monkeypatch.setenv("MAX_UPLOAD_ROWS", "50000")
+    monkeypatch.setenv("MAX_UPLOAD_BYTES", str(8 * 1024 * 1024))
+    get_settings.cache_clear()
+    assert asha.get("/upload-limits") == {"megabytes": 8, "rows": 50_000}
+    monkeypatch.undo()
+    get_settings.cache_clear()

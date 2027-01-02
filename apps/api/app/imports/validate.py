@@ -6,7 +6,7 @@ repaired, and a rejected row is reported wherever it would have counted.
 
 import hashlib
 import json
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -85,7 +85,7 @@ _NAMES_AN_ENTRY = {
 
 
 def check(dataset: Dataset, table: Table, options: Options) -> Checked:
-    rows = []
+    rows: deque[tuple[int, list[Cell]]] = deque()
     for item in table.rows:
         if len(rows) >= options.max_rows:
             raise FileProblem(f"This file has more than {options.max_rows:,} rows. Split it up.")
@@ -130,7 +130,8 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     everything: list[tuple[int, Values]] = []
     failed: set[int] = set()
     totals: set[int] = set()
-    for number, cells in rows:
+    while rows:  # each row is let go once it is read, because large files fill the memory
+        number, cells = rows.popleft()
         values: Values = {item.key: options.fixed.get(item.key) for item in dataset.fields}
         before = len(result.errors)
         values["currency"] = currencies.get(number, options.currency)
@@ -172,12 +173,14 @@ def check(dataset: Dataset, table: Table, options: Options) -> Checked:
     return result
 
 
-def _cells(rows: list, position: dict[str, int], mapped: list[Field], kinds: set[str]) -> Iterable:
+def _cells(
+    rows: Iterable, position: dict[str, int], mapped: list[Field], kinds: set[str]
+) -> Iterable:
     columns = [position[item.key] for item in mapped if item.kind in kinds]
     return (cells[column] for _, cells in rows for column in columns)
 
 
-def _in_use(headers: list[str], rows: list) -> list[str]:
+def _in_use(headers: list[str], rows: Iterable) -> list[str]:
     """Exports have many columns that are always empty, or zero in every row. A
     warning about those would help nobody."""
     empty = list(range(len(headers)))
@@ -190,7 +193,7 @@ def _in_use(headers: list[str], rows: list) -> list[str]:
     return [name for place, name in enumerate(headers) if place not in empty]
 
 
-def _currencies(dataset: Dataset, rows: list, position: dict[str, int]) -> dict[int, str]:
+def _currencies(dataset: Dataset, rows: Iterable, position: dict[str, int]) -> dict[int, str]:
     """The currency of each row that lacks its own. In many files only the first
     row of an order has one, and it counts for the whole order."""
     if dataset is not SALES or "currency" not in position:

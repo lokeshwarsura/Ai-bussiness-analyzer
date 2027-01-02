@@ -10,7 +10,7 @@ export const CURRENCIES = Intl.supportedValuesOf('currency').map((code) => ({
   name: currencyNames.of(code) ?? code,
 }))
 
-const MONTHS = Array.from({ length: 12 }, (_, month) =>
+export const MONTHS = Array.from({ length: 12 }, (_, month) =>
   new Date(Date.UTC(2026, month)).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' }),
 )
 

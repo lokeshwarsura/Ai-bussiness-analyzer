@@ -8,7 +8,7 @@ import { Empty, ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { FigureLedger } from '../../components/working'
 import type { Schemas } from '../../lib/api'
-import { plural } from '../../lib/format'
+import { goesOn, plural } from '../../lib/format'
 import { metrics } from '../../lib/metrics'
 import { inDates, keepPeriod, ordersIn, useScope } from '../../lib/scope'
 import type { Scope } from '../../lib/scope'
@@ -133,7 +133,7 @@ function Suggestion({ action, rule, period, scope }: SuggestionProps) {
           <h2 id={title}>{action.title}</h2>
           {rule && (
             <p className="soft">
-              Found by: {rule.looks_for.charAt(0).toLowerCase() + rule.looks_for.slice(1)}
+              Found by: {goesOn(rule.looks_for)}
             </p>
           )}
           <p className="form-actions">

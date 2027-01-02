@@ -69,10 +69,15 @@
 /* A few choices of which one holds */
 .choices {
   display: inline-flex;
+  flex-wrap: wrap;
   padding: 2px;
   border: 1px solid var(--line);
   border-radius: var(--control);
   background: var(--field);
+}
+
+.choices + p {
+  margin-top: 0.6rem;
 }
 
 .choices > button {
@@ -85,6 +90,7 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 

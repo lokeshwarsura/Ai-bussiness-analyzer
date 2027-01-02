@@ -4,6 +4,7 @@ import { ErrorBox, Loading, Panel } from '../../components/basics'
 import { api, call } from '../../lib/api'
 import type { Role } from '../../lib/api'
 import { moment } from '../../lib/format'
+import type { Part } from './profile'
 
 const ACTIONS: Record<string, string> = {
   company_created: 'Created the company',
@@ -33,7 +34,7 @@ function describe(action: string, detail: Record<string, unknown>) {
   return `${ACTIONS[action] ?? action.replaceAll('_', ' ')} ${String(about)}`.trim()
 }
 
-export function Activity() {
+export function Activity({ anchor, title }: Part) {
   const company = useCompany()
   const activity = useQuery({
     queryKey: ['activity', company.id],
@@ -47,7 +48,7 @@ export function Activity() {
     staleTime: 0,
   })
   return (
-    <Panel title="Activity">
+    <Panel title={title} anchor={anchor}>
       {activity.isPending && <Loading shape="rows" />}
       {activity.isError && (
         <ErrorBox error={activity.error} retry={() => void activity.refetch()} />

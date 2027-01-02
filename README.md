@@ -1,4 +1,4 @@
-# Business Analyzer
+# AI Business Analyzer
 
 Shows a company its sales figures, and lets an owner or manager trace every number back to the files and rows it came from.
 

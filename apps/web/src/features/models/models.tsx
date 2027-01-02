@@ -200,7 +200,7 @@ function Model({ title, kind, path, predicts, query, result }: ModelProps) {
             </p>
             <Bars measure={result.measure} bars={result.bars} />
           </div>
-          <dl className="facts">
+          <dl className="listing">
             <Fact name="Predicts">{predicts}</Fact>
             <Fact name="Method">{result.method}</Fact>
             <Fact name="Tested on">{result.tested}</Fact>

@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import type { ComponentType } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
-import { isOwner, meQuery, ROLES, useCompany } from '../../app/company'
+import { Link, useNavigate } from 'react-router'
+import { isOwner, meQuery, useCompany } from '../../app/company'
 import {
   Button,
   Dialog,
@@ -18,39 +19,54 @@ import { assistant } from '../../lib/assistant'
 import { AssistantSwitch } from '../assistant/about'
 import { CompanyForm } from '../companies/company-form'
 import { Activity } from './activity'
+import { Application } from './application'
+import { Appearance, Notifications } from './looks'
 import { People } from './people'
+import { CompanyFacts, Profile } from './profile'
+import type { Part } from './profile'
 
 export function SettingsPage() {
   const company = useCompany()
-  if (!isOwner(company)) {
-    const role = ROLES[company.role]
-    return (
-      <Page title="Settings">
-        <Panel title="Your access">
-          <div className="panel-body">
-            <p>
-              Your role is {role.name.toLowerCase()}. {role.can}. An owner can change your role and
-              the company details.
-            </p>
-          </div>
-        </Panel>
-      </Page>
-    )
-  }
+  const parts = PARTS.filter(({ owners }) => !owners || isOwner(company))
   return (
     <Page title="Settings">
-      <div className="column">
-        <Details />
-        <People />
-        <AssistantPanel />
-        <YourData />
-        <Activity />
+      <div className="parts">
+        <nav className="parts-list" aria-label="Parts of the settings">
+          <ul>
+            {parts.map(({ anchor, title }) => (
+              <li key={anchor}>
+                <Link to={`#${anchor}`}>{title}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="column">
+          {parts.map(({ Shows, ...part }) => (
+            <Shows key={part.anchor} anchor={part.anchor} title={part.title} />
+          ))}
+        </div>
       </div>
     </Page>
   )
 }
 
-function Details() {
+const PARTS: (Part & { Shows: ComponentType<Part>; owners?: true })[] = [
+  { anchor: 'profile', title: 'Profile', Shows: Profile },
+  { anchor: 'company', title: 'Company', Shows: CompanyPart },
+  { anchor: 'people', title: 'People', Shows: People, owners: true },
+  { anchor: 'appearance', title: 'Appearance', Shows: Appearance },
+  { anchor: 'notifications', title: 'Notifications', Shows: Notifications },
+  { anchor: 'ai', title: 'AI', Shows: AssistantPart, owners: true },
+  { anchor: 'data', title: 'Data management', Shows: DataPart, owners: true },
+  { anchor: 'activity', title: 'Activity', Shows: Activity, owners: true },
+  { anchor: 'about', title: 'About this application', Shows: Application },
+]
+
+function CompanyPart(part: Part) {
+  return isOwner(useCompany()) ? <Details {...part} /> : <CompanyFacts {...part} />
+}
+
+function Details({ anchor, title }: Part) {
   const company = useCompany()
   const queries = useQueryClient()
   const save = useMutation({
@@ -69,7 +85,7 @@ function Details() {
       ]),
   })
   return (
-    <Panel title="Company">
+    <Panel title={title} anchor={anchor}>
       <div className="panel-body narrow">
         <CompanyForm
           start={company}
@@ -84,12 +100,12 @@ function Details() {
   )
 }
 
-function AssistantPanel() {
+function AssistantPart({ anchor, title }: Part) {
   const company = useCompany()
   const state = useQuery(assistant.state(company.id))
-  if (state.data) return <AssistantSwitch title="AI" state={state.data} />
+  if (state.data) return <AssistantSwitch title={title} anchor={anchor} state={state.data} />
   return (
-    <Panel title="AI">
+    <Panel title={title} anchor={anchor}>
       {state.isError ? (
         <ErrorBox error={state.error} retry={() => void state.refetch()} />
       ) : (
@@ -99,7 +115,7 @@ function AssistantPanel() {
   )
 }
 
-function YourData() {
+function DataPart({ anchor, title }: Part) {
   const company = useCompany()
   const queries = useQueryClient()
   const navigate = useNavigate()
@@ -122,7 +138,7 @@ function YourData() {
     },
   })
   return (
-    <Panel title="Your data">
+    <Panel title={title} anchor={anchor}>
       <ul className="rows">
         <li>
           <div>

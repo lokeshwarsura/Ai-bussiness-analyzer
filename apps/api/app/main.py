@@ -27,7 +27,7 @@ def create_app() -> FastAPI:
     logs.set_up()
     published = settings.environment != "production"
     app = FastAPI(
-        title="Business Analyzer",
+        title="AI Business Analyzer",
         version="0.1.0",
         docs_url=f"{PREFIX}/docs" if published else None,
         redoc_url=None,

@@ -216,11 +216,11 @@
 }
 
 /* A name and what goes with it, side by side */
-.facts {
+.listing {
   display: grid;
 }
 
-.facts > div {
+.listing > div {
   display: grid;
   grid-template-columns: minmax(0, 11rem) minmax(0, 1fr);
   gap: 0.15rem 1.5rem;
@@ -229,20 +229,20 @@
   overflow-wrap: anywhere;
 }
 
-.facts dt {
+.listing dt {
   color: var(--ink-soft);
 }
 
-.facts-wide > div {
+.listing-wide > div {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
 }
 
-.facts-wide dt {
+.listing-wide dt {
   color: var(--ink);
   font-weight: 500;
 }
 
-.facts-wide dd {
+.listing-wide dd {
   color: var(--ink-soft);
 }
 
@@ -586,7 +586,7 @@ button.account-line:hover {
 
 @media (max-width: 62rem) {
   .insight-full,
-  .facts > div {
+  .listing > div {
     grid-template-columns: minmax(0, 1fr);
   }
 

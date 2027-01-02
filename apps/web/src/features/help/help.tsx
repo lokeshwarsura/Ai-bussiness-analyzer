@@ -115,7 +115,7 @@ export function Help() {
         </div>
       </Panel>
       <Panel title="Keys">
-        <dl className="facts">
+        <dl className="listing">
           {KEYS.map(({ keys, does }) => (
             <div key={keys}>
               <dt>
@@ -162,7 +162,7 @@ function FileRow({ file }: { file: Schemas['DatasetOut'] }) {
   const company = useCompany()
   const needed = file.fields.filter((field) => field.required).map((field) => field.label)
   return (
-    <li>
+    <li className="unlocking">
       <div className="file-row">
         <strong>{file.label}</strong>
         <p className="soft">{file.description}</p>

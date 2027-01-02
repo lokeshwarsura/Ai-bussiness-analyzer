@@ -51,7 +51,12 @@ const ANSWERS = [
   {
     asked: 'Who can see our data?',
     answer:
-      'Only people an owner invited to this company. Owners find them under Settings, with a list of what was done.',
+      'Only people an owner invited to this company. Owners find them under Settings, with a list of what was done. If an owner turned on the AI, its provider gets totals and names too. The AI Assistant lists them under “What is sent”.',
+  },
+  {
+    asked: 'Does the AI work out my figures?',
+    answer:
+      'No. The app works them out, and the AI writes the words around them. A sentence with a number that is not from your data is not shown. The words can still be wrong, so check them before you rely on them.',
   },
 ]
 

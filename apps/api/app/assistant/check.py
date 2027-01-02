@@ -18,6 +18,7 @@ from app.metrics.sales import Dimension
 _REFERENCE = re.compile(r"\{(f\d+)\}")
 _LINK = re.compile(r"://|\bwww\.|\]\(", re.IGNORECASE)
 _LIST = re.compile(r"^[-*•]\s+")
+_HEADING = re.compile(r"#+\s+(.+)|\*\*([^*]+)\*\*:?")
 # What would change a value if it stood right next to it.
 _JOINED_BEFORE = re.compile(r"[^\W_]$|[-−–~<>≈=+±]$|\d[.,]$")
 _JOINED_AFTER = re.compile(r"^[^\W_]|^[.,]\d")
@@ -36,8 +37,11 @@ class Part(BaseModel):
     """The place in `figures`. None for words."""
 
 
+Kind = Literal["text", "item", "heading"]
+
+
 class Paragraph(BaseModel):
-    kind: Literal["text", "item"]
+    kind: Kind
     parts: list[Part]
 
 
@@ -67,6 +71,8 @@ class Reply(BaseModel):
     paragraphs: list[Paragraph]
     figures: list[Shown]
     sources: list[Source]
+    left_out: int = 0
+    """How many lines are missing, because they did not pass."""
 
 
 class Refused(Exception):
@@ -125,7 +131,30 @@ def check(text: str, facts: Facts) -> Reply:
     return _answer(pieces, [facts.known[name] for name in cited])
 
 
-def _lines(text: str) -> list[tuple[Literal["text", "item"], str]]:
+def check_partly(text: str, facts: Facts) -> Reply | None:
+    """The lines that pass, if they are most of the text. Each is read together
+    with the ones before it, which can have the name that belongs to a figure."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    kept: list[str] = []
+    for line in lines:
+        try:
+            check("\n".join([*kept, line]), facts)
+        except Refused:
+            continue
+        kept.append(line)
+    if len(kept) * 2 <= len(lines):
+        return None
+    found = check("\n".join(kept), facts)
+    # A heading without anything below it.
+    shown = [
+        item
+        for item, after in zip(found.paragraphs, [*found.paragraphs[1:], None], strict=True)
+        if item.kind != "heading" or (after and after.kind != "heading")
+    ]
+    return found.model_copy(update={"paragraphs": shown, "left_out": len(lines) - len(kept)})
+
+
+def _lines(text: str) -> list[tuple[Kind, str]]:
     # Compatibility forms such as ½ and full-width digits become plain ones, and
     # invisible letters go, so that neither can hide a number.
     text = "".join(
@@ -133,12 +162,14 @@ def _lines(text: str) -> list[tuple[Literal["text", "item"], str]]:
         for letter in unicodedata.normalize("NFKC", text)
         if letter == "\n" or unicodedata.category(letter)[0] != "C"
     )
-    out: list[tuple[Literal["text", "item"], str]] = []
-    for line in text.replace("**", "").replace("`", "").splitlines():
-        line = re.sub(r"^#+\s+", "", line.strip())
+    out: list[tuple[Kind, str]] = []
+    for line in text.replace("`", "").splitlines():
+        title = _HEADING.fullmatch(line.strip())
+        line = (title[1] or title[2] if title else line).replace("**", "").strip()
         words = _LIST.sub("", line)
         if words:
-            out.append(("text" if words == line else "item", words))
+            kind: Kind = "heading" if title else "text" if words == line else "item"
+            out.append((kind, words))
     return out
 
 

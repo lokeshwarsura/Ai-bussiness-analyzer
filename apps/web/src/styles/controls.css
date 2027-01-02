@@ -335,6 +335,7 @@ legend {
 .choice {
   display: grid;
   grid-template-columns: auto 1fr;
+  align-content: start;
   gap: 0 0.65rem;
   padding: 0.5rem 0;
   cursor: pointer;

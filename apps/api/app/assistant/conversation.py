@@ -1,18 +1,19 @@
-"""One question: the model looks things up until it can answer, and the check
-decides whether anybody gets to see the answer."""
+"""One order for the model: it looks things up until it can write, and the check
+decides whether anybody gets to see the text."""
 
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal
+from typing import Literal
 from zoneinfo import ZoneInfo
 
-from app.assistant.check import Refused, Reply, check, sources_of
+from app.assistant.check import Refused, Reply, check, check_partly, sources_of
 from app.assistant.facts import Facts, LookUp, neutral
 from app.assistant.lookups import TOOLS, NotPossible, look_up
+from app.assistant.provider import Call, Message, Model, Problem, Result, Said, Slow
 from app.insights.dates import shared_dates
 from app.organisations.context import OrgContext
 from app.reports import amounts
@@ -28,14 +29,14 @@ ONE_REPLY = 90
 """How many seconds one reply may take."""
 PAUSES = (1, 4)
 """Seconds before a request is sent again, if the provider is busy."""
-LONGEST_REPLY = 16_000
-"""In tokens, with what the model thinks before it answers."""
+LONGEST_PAUSE = 65
+"""If the provider says how long to wait. Free limits count by the minute."""
 LONGEST_EARLIER = 1_500
 
-SYSTEM = """\
-You answer questions about one company's sales, customers, products, marketing, subscriptions \
-and reviews. The people who ask own or manage the company. They rely on your answer to decide \
-things, so every figure in it has to be one that the app has calculated.
+RULES = """\
+You work with the figures of one company: its sales, customers, products, marketing, \
+subscriptions and reviews. The people who ask own or manage the company. They rely on your answer \
+to decide things, so every figure in it has to be one that the app has calculated.
 
 # How figures work
 
@@ -74,7 +75,9 @@ Forecasts and chances are estimates. Call them that, and say how far off they we
 
 The figures say what happened, not why. If you suggest a reason, say that it is only a \
 possibility. Do not promise what an action will bring.
+"""
 
+HOW_TO_ANSWER = """
 # How to answer
 
 Write in English, in plain words, for somebody who is not an analyst. Answer the question first. \
@@ -83,23 +86,13 @@ Use a few sentences. For several rows use a list with "- ". No headings, tables 
 If the question is not about this company's figures, say in a sentence what you can help with.
 """
 
-BUSY = "The assistant's provider is busy. Try again in a minute."
-AWAY = "The assistant's provider could not be reached. Try again in a minute."
-KEY = (
-    "The assistant's provider does not accept this server's key. Whoever runs the server has to "
-    "check it."
-)
-WRONG = (
-    "The assistant's provider did not accept the request. Whoever runs the server finds the reason "
-    "in its log."
-)
-SLOW = "This took too long. Ask for less at once, or try again."
+SLOW = Slow.message
 LONG = "The answer became too long. Ask for less at once."
-DECLINED = "The assistant's provider declined to answer this question. Try to put it differently."
+DECLINED = "The AI's provider declined to answer this. Try to put it differently."
 
 
 class Stopped(Exception):
-    """The question is no longer wanted."""
+    """The answer is no longer wanted."""
 
 
 @dataclass(frozen=True)
@@ -109,11 +102,18 @@ class Outcome:
     failure: str | None = None
 
 
+@dataclass(frozen=True)
+class Order:
+    system: str
+    opening: Callable[[OrgContext, Facts], str]
+    """What is asked for, with what was looked up for it before."""
+    partly: bool = False
+    """If the model cannot get all of it right, show the sentences that are."""
+
+
 def answer(
-    client: Any,
-    model: str,
-    question: str,
-    earlier: list[tuple[str, str]],
+    model: Model,
+    order: Order,
     context: OrgContext,
     now: datetime,
     wanted: Callable[[], bool],
@@ -122,36 +122,22 @@ def answer(
     """`wanted` is asked before anything is sent, so that nothing leaves the
     server after an owner turned the assistant off. `waiting` is around each
     request, with the most seconds that it can take."""
-    import anthropic
-
     facts = Facts(context.organisation.currency)
-    talk = _Talk(client, model, [_opening(question, earlier, context, now, facts)], wanted, waiting)
+    opening = f"{_beginning(context, now, facts)}\n{order.opening(context, facts)}"
+    talk = _Talk(model, order.system, [opening], wanted, waiting)
     try:
-        return _answer(talk, context, facts)
-    except (anthropic.RateLimitError, anthropic.InternalServerError) as problem:
-        return _failed(BUSY, problem)
-    except anthropic.APITimeoutError as problem:
-        return _failed(SLOW, problem)
-    except anthropic.APIConnectionError as problem:
-        return _failed(AWAY, problem)
-    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as problem:
-        return _failed(KEY, problem)
-    except anthropic.APIError as problem:
-        return _failed(WRONG, problem)
+        return _answer(talk, order, context, facts)
+    except Problem as problem:
+        log.warning("The model provider: %s", problem)
+        return Outcome("failed", failure=problem.message)
     finally:
         log.info(
-            "A question took %s requests, %s tokens in and %s out",
+            "%s took %s requests, %s tokens in and %s out",
+            model.name,
             talk.requests,
             talk.tokens_in,
             talk.tokens_out,
         )
-
-
-def _failed(message: str, problem: Exception) -> Outcome:
-    # Without its text, which can quote what was sent.
-    kind, status = type(problem).__name__, getattr(problem, "status_code", None)
-    log.warning("The model provider: %s, status %s", kind, status)
-    return Outcome("failed", failure=message)
 
 
 class _Talk:
@@ -159,105 +145,86 @@ class _Talk:
 
     def __init__(
         self,
-        client: Any,
-        model: str,
-        messages: list[Any],
+        model: Model,
+        system: str,
+        messages: list[Message],
         wanted: Callable[[], bool],
         waiting: Callable[[float], AbstractContextManager[None]],
     ) -> None:
-        self.client, self.model, self.messages = client, model, messages
+        self.model, self.system, self.messages = model, system, messages
         self.wanted, self.waiting = wanted, waiting
         self.requests = self.tokens_in = self.tokens_out = 0
         self.end = time.monotonic() + SECONDS
 
-    def reply(self) -> Any:
-        import anthropic
-
+    def reply(self) -> Said:
         self.requests += 1
         for pause in PAUSES:
             try:
                 return self._send()
-            except anthropic.APITimeoutError:
-                raise
-            except (
-                anthropic.RateLimitError,
-                anthropic.InternalServerError,
-                anthropic.APIConnectionError,
-            ):
-                if time.monotonic() + pause >= self.end:
+            except Problem as problem:
+                seconds = max(pause, problem.after)
+                in_time = time.monotonic() + seconds < self.end
+                if not problem.again or not in_time or seconds > LONGEST_PAUSE:
                     raise
-                time.sleep(pause)
+            with self.waiting(seconds):
+                time.sleep(seconds)
         return self._send()
 
-    def _send(self) -> Any:
+    def _send(self) -> Said:
         if not self.wanted():
             raise Stopped
         seconds = min(ONE_REPLY, max(1, self.end - time.monotonic()))
         with self.waiting(seconds):
-            reply = self.client.beta.messages.create(
-                timeout=seconds,
-                model=self.model,
-                max_tokens=LONGEST_REPLY,
-                system=[{"type": "text", "text": SYSTEM, "cache_control": {"type": "ephemeral"}}],
-                tools=TOOLS,
-                messages=self.messages,
-                cache_control={"type": "ephemeral"},
-                output_config={"effort": "medium"},
-                # If the model declines a harmless question, another one answers it.
-                fallbacks="default",
-                betas=["server-side-fallback-2026-07-01"],
-            )
-        usage = reply.usage
-        self.tokens_in += (
-            usage.input_tokens
-            + (usage.cache_read_input_tokens or 0)
-            + (usage.cache_creation_input_tokens or 0)
-        )
-        self.tokens_out += usage.output_tokens
-        return reply
+            said = self.model.send(self.system, TOOLS, self.messages, seconds)
+        self.tokens_in += said.tokens_in
+        self.tokens_out += said.tokens_out
+        return said
 
-    def add(self, role: Literal["assistant", "user"], content: Any) -> None:
-        self.messages.append({"role": role, "content": content})
+    def add(self, *messages: Message) -> None:
+        self.messages.extend(messages)
 
 
-def _answer(talk: _Talk, context: OrgContext, facts: Facts) -> Outcome:
-    tries = 0
+def _answer(talk: _Talk, order: Order, context: OrgContext, facts: Facts) -> Outcome:
+    tries = looked_up = 0
     while talk.requests < MOST_REQUESTS and time.monotonic() < talk.end:
-        reply = talk.reply()
-        if reply.stop_reason == "tool_use":
-            talk.add("assistant", reply.content)
-            uses = [block for block in reply.content if block.type == "tool_use"]
-            talk.add("user", [_result(block, context, facts) for block in uses])
-            continue
-        if reply.stop_reason == "refusal":
+        said = talk.reply()
+        if said.stopped == "declined":
             return Outcome("failed", failure=DECLINED)
-        if reply.stop_reason in ("max_tokens", "model_context_window_exceeded"):
+        if said.stopped == "long":
             return Outcome("failed", failure=LONG)
-        if reply.stop_reason != "end_turn" or not reply.content:
-            log.warning("The model stopped with %s", reply.stop_reason)
-            return Outcome("failed", failure=AWAY)
+        if said.stopped == "calls":
+            left = max(0, MOST_LOOK_UPS - looked_up)
+            looked_up += len(said.calls)
+            talk.add(said, _results(said.calls, left, context, facts))
+            continue
         try:
-            text = "".join(block.text for block in reply.content if block.type == "text")
-            return Outcome("answered", check(text, facts))
+            return Outcome("answered", check(said.text, facts))
         except Refused as refused:
             tries += 1
             log.info("An answer was refused: %s", len(refused.problems))
             if tries == TRIES:
-                looked_up = sources_of(facts.look_ups)
-                return Outcome("rejected", Reply(paragraphs=[], figures=[], sources=looked_up))
-            talk.add("assistant", reply.content)
-            talk.add("user", _again(refused.problems))
+                part = check_partly(said.text, facts) if order.partly else None
+                if part:
+                    return Outcome("answered", part)
+                sources = sources_of(facts.look_ups)
+                return Outcome("rejected", Reply(paragraphs=[], figures=[], sources=sources))
+            talk.add(said, _again(refused.problems))
     return Outcome("failed", failure=SLOW)
 
 
-def _result(block: Any, context: OrgContext, facts: Facts) -> dict[str, Any]:
-    out = {"type": "tool_result", "tool_use_id": block.id}
+def _results(calls: Sequence[Call], left: int, context: OrgContext, facts: Facts) -> list[Result]:
+    enough = "That is enough for one question. Answer with what you have."
+    return [
+        run(call, context, facts) if place < left else Result(call, enough, failed=True)
+        for place, call in enumerate(calls)
+    ]
+
+
+def run(call: Call, context: OrgContext, facts: Facts) -> Result:
     try:
-        if len(facts.look_ups) >= MOST_LOOK_UPS:
-            raise NotPossible("That is enough for one question. Answer with what you have.")
-        return {**out, "content": look_up(block.name, block.input, context, facts)}
+        return Result(call, look_up(call.name, call.values, context, facts))
     except NotPossible as problem:
-        return {**out, "content": str(problem), "is_error": True}
+        return Result(call, str(problem), failed=True)
 
 
 def _again(problems: list[str]) -> str:
@@ -269,13 +236,7 @@ def _again(problems: list[str]) -> str:
     )
 
 
-def _opening(
-    question: str,
-    earlier: list[tuple[str, str]],
-    context: OrgContext,
-    now: datetime,
-    facts: Facts,
-) -> dict[str, Any]:
+def _beginning(context: OrgContext, now: datetime, facts: Facts) -> str:
     organisation = context.organisation
     today = now.astimezone(ZoneInfo(organisation.timezone)).date()
     lines = [
@@ -289,11 +250,16 @@ def _opening(
         else:
             days = facts.words(amounts.between(data.start, data.end), source)
             lines.append(f"The {name} files cover {days}")
+    return "\n".join(lines)
+
+
+def question(text: str, earlier: list[tuple[str, str]]) -> Order:
+    lines = []
     if earlier:
         lines.append("\n<earlier>")
         for asked, answered in earlier:
             lines.append(f"Question: {neutral(asked, LONGEST_EARLIER)}")
             lines.append(f"Answer: {neutral(answered, LONGEST_EARLIER)}")
         lines.append("</earlier>")
-    lines.append(f"\n<question>\n{question}\n</question>")
-    return {"role": "user", "content": "\n".join(lines)}
+    lines.append(f"\n<question>\n{text}\n</question>")
+    return Order(f"{RULES}\n{HOW_TO_ANSWER}", lambda *_: "\n".join(lines))

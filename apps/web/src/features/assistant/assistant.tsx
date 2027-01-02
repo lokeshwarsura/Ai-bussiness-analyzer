@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { isOwner, useCompany } from '../../app/company'
+import { useCompany } from '../../app/company'
 import { CompanyWorking } from '../../components/analysis'
 import {
   Button,
   Dialog,
-  Empty,
   ErrorBox,
   Field,
   Loading,
@@ -16,7 +15,7 @@ import {
 import { Page } from '../../components/page'
 import type { Schemas } from '../../lib/api'
 import { assistant } from '../../lib/assistant'
-import { AssistantSwitch, WhatIsSent } from './about'
+import { NotReady, WhatIsSent, whose } from './about'
 import { QuestionPanel } from './answer'
 
 type State = Schemas['Assistant']
@@ -28,7 +27,8 @@ export function Assistant() {
   const some = state.data !== undefined && state.data.questions.length > 0
   return (
     <Page
-      title="Assistant"
+      title="AI Assistant"
+      lead={<p>Ask about your figures in your own words. Every number in an answer is looked up.</p>}
       aside={
         some && (
           <Button look="quiet" onClick={() => setAsking(true)}>
@@ -68,7 +68,7 @@ function Questions({ state }: { state: State }) {
     <CompanyWorking>
       {ready ? (
         <Ask
-          model={state.model}
+          state={state}
           busy={busy}
           problem={ask.error?.message}
           ask={(question, done) => ask.mutate(question, { onSuccess: done })}
@@ -90,34 +90,14 @@ function Questions({ state }: { state: State }) {
   )
 }
 
-function NotReady({ state }: { state: State }) {
-  const company = useCompany()
-  if (!state.set_up) {
-    return (
-      <Empty title="The assistant is not set up">
-        <p>
-          This server has no key for Anthropic, whose AI model writes the answers. Whoever runs the
-          server can add one. Every other screen works without it.
-        </p>
-      </Empty>
-    )
-  }
-  if (isOwner(company)) return <AssistantSwitch title="Turn on the assistant" state={state} />
-  return (
-    <Empty title="The assistant is off">
-      <p>It answers questions with figures from your data. An owner can turn it on in Settings.</p>
-    </Empty>
-  )
-}
-
 type AskProps = {
-  model: string
+  state: State
   busy: boolean
   problem: string | undefined
   ask: (question: string, done: () => void) => void
 }
 
-function Ask({ model, busy, problem, ask }: AskProps) {
+function Ask({ state, busy, problem, ask }: AskProps) {
   const [text, setText] = useState('')
   const [explaining, setExplaining] = useState(false)
   const question = text.trim()
@@ -161,13 +141,13 @@ function Ask({ model, busy, problem, ask }: AskProps) {
           </Button>
         </div>
         <p className="soft narrow">
-          An AI model writes the answers and can misunderstand a question. The figures come from
-          your data: click one to see how it was worked out. Only you see your questions.
+          {whose(state).model} writes the answers and can misunderstand a question. The figures come
+          from your data: click one to see how it was worked out. Only you see your questions.
         </p>
       </form>
       {explaining && (
         <Dialog title="What is sent" close={() => setExplaining(false)}>
-          <WhatIsSent model={model} />
+          <WhatIsSent state={state} />
         </Dialog>
       )}
     </Panel>

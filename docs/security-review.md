@@ -29,7 +29,7 @@ What was read: every API route, the row rules of the database, sign-in, the read
 - **Exports** put a quote in front of cells that a spreadsheet would run as a formula.
 - **Formulas** in Excel files are never run, and files that define their own XML entities are refused.
 - **Answers kept in memory** belong to one company, one state of its imports and one question. Whether the person is a member is checked before that, on each request. Deleting a company removes its answers.
-- **The assistant** gets totals, not customer records. Text from files is marked as data. A number that the app did not look up is never shown.
+- **The AI** gets totals, not customer records. Text from files and notes is marked as data. A number that the app did not look up is never shown. The key stays on the server and goes to Google in a header, never in an address or the log. Google is asked not to keep the requests in the project's log. An owner agrees to one provider and its terms, and the AI goes off when these change.
 - **The page** runs only its own scripts, and no other site can show it in a frame.
 - **Keys:** the whole history was searched. The only hit is a list of reviewer numbers in the example data of the first version. It is listed in `.gitleaksignore`.
 
@@ -44,6 +44,7 @@ What was read: every API route, the row rules of the database, sign-in, the read
 | Sign-in works without a second factor | The free sign-in service supports one, but the screens do not offer it yet | Screens to set it up |
 | Files are kept in the database as they were uploaded | Every figure must be traceable to its file | Undoing an import keeps the file. Deleting the company deletes it |
 | On the free server, a crafted Excel file can keep the only place for reading files busy for about half a minute. Until then, other uploads are asked to try again | A tenth of a processor needs that long to refuse it. It takes a signed-in account, uploads are limited per hour, and everything else keeps working | A server with a whole processor, which needs 6 seconds at most |
+| With a free key for Gemini, Google may use what the AI gets, and people there may read it: totals and the names of products, campaigns and salespeople | The trial runs without costs. The AI is off until an owner has read this and turned it on | A paid key. An app for people in the European Economic Area, Switzerland or the United Kingdom needs one anyway |
 | The live container accepts the visitor's address from a header | Only Render's own network reaches the container, and Cloudflare writes the header | Nothing, while it runs there |
 
 ## Before a real company uses it

@@ -1,9 +1,9 @@
-"""Answers a question in the worker."""
+"""Answers a question, or writes a text, in the worker."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -15,9 +15,13 @@ from app.core.models import Organisation, Question
 from app.organisations.context import OrgContext, Role
 from app.reports.tasks import committed_uploads
 
+if TYPE_CHECKING:
+    from app.assistant.conversation import Order
+
 ANSWER = "answer_question"
 LANE = "assistant"
 
+_DATES = ("start", "end")
 EARLIER = 6
 """How many earlier questions the model gets with a new one."""
 OFF = "The assistant was turned off before this was answered."
@@ -44,6 +48,7 @@ def _earlier(session: Session, question: Question) -> list[tuple[str, str]]:
         .where(
             Question.organisation_id == question.organisation_id,
             Question.user_id == question.user_id,
+            Question.task == "question",
             Question.status == "answered",
             Question.created_at < question.created_at,
         )
@@ -53,9 +58,27 @@ def _earlier(session: Session, question: Question) -> list[tuple[str, str]]:
     return [(item.question, _text(item.answer or {"paragraphs": []})) for item in reversed(found)]
 
 
+def is_on(organisation: Organisation) -> bool:
+    """An owner turned it on, for the provider that gets the figures now."""
+    return organisation.assistant_on and organisation.assistant_with == provider.terms(
+        get_settings()
+    )
+
+
 def _is_on(session: Session, organisation_id: uuid.UUID) -> bool:
-    query = select(Organisation.assistant_on).where(Organisation.id == organisation_id)
-    return bool(session.scalar(query))
+    query = select(Organisation).where(Organisation.id == organisation_id)
+    found = session.scalar(query.execution_options(populate_existing=True))
+    return found is not None and is_on(found)
+
+
+def _order(session: Session, question: Question) -> "Order":
+    from app.assistant import conversation, writings
+
+    if question.task == "question":
+        return conversation.question(question.question, _earlier(session, question))
+    about = question.about
+    start, end = (date.fromisoformat(about[key]) if about.get(key) else None for key in _DATES)
+    return writings.order(question.task, start, end, about.get("action"), about.get("notes"))
 
 
 def answer_question(session: Session, payload: dict[str, Any]) -> None:
@@ -72,17 +95,14 @@ def answer_question(session: Session, payload: dict[str, Any]) -> None:
         there = session.scalar(select(Question.id).where(Question.id == question_id))
         return there is not None and _is_on(session, organisation.id)
 
-    settings = get_settings()
     used = committed_uploads(session, organisation.id)
-    if settings.anthropic_api_key is None:
+    if provider.company(get_settings()) is None:
         outcome = Outcome("failed", failure=NOT_SET_UP)
     else:
         try:
             outcome = answer(
-                provider.client(),
-                settings.assistant_model,
-                question.question,
-                _earlier(session, question),
+                provider.connection(),
+                _order(session, question),
                 OrgContext(session, question.user_id, organisation, Role.viewer),
                 datetime.now(UTC),
                 wanted,

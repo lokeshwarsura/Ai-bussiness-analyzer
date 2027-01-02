@@ -100,6 +100,10 @@ const inCompany = [
     lazy: screen(() => import('../features/assistant/assistant'), 'Assistant'),
   },
   {
+    path: 'drafts',
+    lazy: screen(() => import('../features/assistant/drafts'), 'Drafts'),
+  },
+  {
     path: 'reports',
     lazy: screen(() => import('../features/reports/reports'), 'Reports'),
   },

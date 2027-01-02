@@ -5490,6 +5490,166 @@
           }
         }
       }
+    },
+    "/api/v1/organisations/{organisation_id}/assistant/writings": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Read Writings",
+        "description": "Your own, the newest first. Nobody else gets them.",
+        "operationId": "read_writings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WritingOut"
+                  },
+                  "title": "Response Read Writings"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Write Text",
+        "operationId": "write_text",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WritingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WritingOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/organisations/{organisation_id}/assistant/writings/{writing_id}": {
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Delete Writing",
+        "operationId": "delete_writing",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "writing_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Writing Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5803,6 +5963,22 @@
             "type": "boolean",
             "title": "Set Up"
           },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "google",
+              "anthropic"
+            ],
+            "title": "Provider"
+          },
+          "free": {
+            "type": "boolean",
+            "title": "Free"
+          },
+          "agreed_before": {
+            "type": "boolean",
+            "title": "Agreed Before"
+          },
           "model": {
             "type": "string",
             "title": "Model"
@@ -5819,6 +5995,9 @@
         "required": [
           "on",
           "set_up",
+          "provider",
+          "free",
+          "agreed_before",
           "model",
           "questions"
         ],
@@ -9148,7 +9327,8 @@
             "type": "string",
             "enum": [
               "text",
-              "item"
+              "item",
+              "heading"
             ],
             "title": "Kind"
           },
@@ -9575,6 +9755,11 @@
             },
             "type": "array",
             "title": "Sources"
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out",
+            "default": 0
           }
         },
         "type": "object",
@@ -11725,6 +11910,195 @@
           "share"
         ],
         "title": "WholeOut"
+      },
+      "WritingIn": {
+        "properties": {
+          "task": {
+            "type": "string",
+            "enum": [
+              "analysis",
+              "summary",
+              "team",
+              "plan",
+              "win_back",
+              "reviews"
+            ],
+            "title": "Task"
+          },
+          "preset": {
+            "type": "string",
+            "enum": [
+              "last_30_days",
+              "last_90_days",
+              "last_12_months",
+              "financial_year",
+              "all",
+              "custom"
+            ],
+            "title": "Preset",
+            "default": "last_12_months"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 600
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task"
+        ],
+        "title": "WritingIn"
+      },
+      "WritingOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "task": {
+            "type": "string",
+            "enum": [
+              "analysis",
+              "summary",
+              "team",
+              "plan",
+              "win_back",
+              "reviews"
+            ],
+            "title": "Task"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "answered",
+              "rejected",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "outdated": {
+            "type": "boolean",
+            "title": "Outdated"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task",
+          "period",
+          "action",
+          "notes",
+          "status",
+          "answer",
+          "failure",
+          "created_at",
+          "outdated"
+        ],
+        "title": "WritingOut"
       }
     },
     "securitySchemes": {

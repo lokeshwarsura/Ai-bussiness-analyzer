@@ -4,6 +4,7 @@ import { companyPath, useCompany } from '../../app/company'
 import { Button, Empty, ErrorBox, Loading, Panel } from '../../components/basics'
 import { Page, PeriodPicker } from '../../components/page'
 import { useScope } from '../../lib/scope'
+import { AnalysisPanel } from '../assistant/analysis'
 import { NoSales } from '../overview/no-sales'
 import { PRIORITIES, WATCHES } from './find'
 import type { Priority } from './find'
@@ -21,9 +22,9 @@ export function InsightsPage() {
       title="AI Insights"
       lead={
         <p>
-          What stands out in your figures, the most urgent first. Found by fixed rules over your
-          own data, not written by a language model. For questions in your own words there is the{' '}
-          <Link to={companyPath(company, '/assistant')}>Assistant</Link>.
+          An analysis in words, and below it what fixed rules find in your figures, the most urgent
+          first. For questions in your own words there is the{' '}
+          <Link to={companyPath(company, '/assistant')}>AI Assistant</Link>.
         </p>
       }
       aside={<PeriodPicker scope={scope} shown={period} />}
@@ -44,6 +45,7 @@ export function InsightsPage() {
   }
   return page(
     <>
+      {period && <AnalysisPanel period={period} />}
       {error && (
         <div className="notice notice-warn">
           <p>Some figures did not load, so there may be more insights than these.</p>

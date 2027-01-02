@@ -191,9 +191,12 @@
   padding: 1.25rem var(--inset);
 }
 
+.action-what .form-actions {
+  margin-top: 0.5rem;
+}
+
 .action-what .button {
   min-height: 2.25rem;
-  margin-top: 0.5rem;
 }
 
 .action > .ledger {
@@ -223,6 +226,37 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+/* Texts by the model */
+.spark {
+  color: var(--accent);
+}
+
+.answer h3 {
+  margin-top: 0.5rem;
+  font-size: 1rem;
+}
+
+.answer h3:first-child {
+  margin-top: 0;
+}
+
+.answer > details > summary {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 0 1.5rem;
+}
+
+.kinds > legend {
+  margin-bottom: 0.25rem;
 }
 
 /* Assistant */

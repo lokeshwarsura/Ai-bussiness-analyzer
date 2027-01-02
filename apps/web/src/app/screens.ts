@@ -11,6 +11,7 @@ import {
   Megaphone,
   MessageCircleQuestionMark,
   Package,
+  PenLine,
   ReceiptText,
   Settings,
   Smile,
@@ -48,7 +49,8 @@ export const GROUPS: { name: string; screens: Screen[] }[] = [
     screens: [
       { path: '/insights', name: 'AI Insights', icon: Lightbulb, period: true },
       { path: '/actions', name: 'Business Recommendations', icon: ListChecks, period: true },
-      { path: '/assistant', name: 'Assistant', icon: MessageCircleQuestionMark, period: false },
+      { path: '/assistant', name: 'AI Assistant', icon: MessageCircleQuestionMark, period: false },
+      { path: '/drafts', name: 'AI Drafts', icon: PenLine, period: true },
     ],
   },
   {

@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from app.assistant.check import Refused, check
+from app.assistant.check import Refused, check, check_partly
 from app.assistant.facts import Facts, LookUp
 from app.assistant.lookups import _matching
 from app.metrics.figure import Comparison, Figure, PeriodOut, Provenance
@@ -439,3 +439,33 @@ def test_a_name_that_gives_orders_is_only_a_name():
     answer = check(f"{re.search(r'{f[0-9]+}', row)[0]} is a region.", facts)
     assert shown(answer) == f"{name} is a region."
     assert answer.figures == []
+
+
+# --- Headings, and texts of which only a part passes ---------------------------
+
+
+def kinds(text: str) -> list[tuple[str, str]]:
+    found = check(text, Facts("INR")).paragraphs
+    return [(item.kind, item.parts[0].text) for item in found]
+
+
+def test_headings_are_known_in_both_ways_of_writing_them():
+    assert kinds("## What happened\nIt went **well**.\n**Next**\n- **Tea**: look at it") == [
+        ("heading", "What happened"),
+        ("text", "It went well."),
+        ("heading", "Next"),
+        ("item", "Tea: look at it"),
+    ]
+
+
+def test_a_number_in_a_heading_is_refused_as_well():
+    with pytest.raises(Refused):
+        check("## Three things\nIt went well.", Facts("INR"))
+
+
+def test_what_is_kept_of_a_text_passes_by_itself():
+    found = check_partly("All is well.\nIt is {f9}.\nLook at it.", Facts("INR"))
+    assert [item.parts[0].text for item in found.paragraphs] == ["All is well.", "Look at it."]
+    assert found.left_out == 1
+    assert check_partly("It is {f9}.\nLook at it.", Facts("INR")) is None
+    assert check_partly("", Facts("INR")) is None

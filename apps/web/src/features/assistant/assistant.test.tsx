@@ -90,7 +90,7 @@ it('says when nothing was looked up', async () => {
 })
 
 it('does not show an answer that was refused', async () => {
-  const answer = { paragraphs: [], figures: [], sources: questions[0]!.answer!.sources }
+  const answer = { ...questions[0]!.answer!, paragraphs: [], figures: [] }
   const { sent } = open({ questions: [asked({ status: 'rejected', answer })] })
   const found = await block('How are we doing?')
   expect(found).toHaveTextContent('did not come from your data')
@@ -101,7 +101,7 @@ it('does not show an answer that was refused', async () => {
 })
 
 it('points to no screens when a refused answer looked nothing up', async () => {
-  const answer = { paragraphs: [], figures: [], sources: [] }
+  const answer = { paragraphs: [], figures: [], sources: [], left_out: 0 }
   open({ questions: [asked({ status: 'rejected', answer })] })
   const found = await block('How are we doing?')
   expect(found).toHaveTextContent('Nothing was looked up for this.')
@@ -182,10 +182,11 @@ it('deletes the questions after asking', async () => {
 
 it('says what is sent before an owner turns it on', async () => {
   const { sent, state } = open({ on: false, questions: [] })
-  const panel = await block('Turn on the assistant')
-  expect(panel).toHaveTextContent('Anthropic')
+  const panel = await block('Turn on the AI')
+  expect(panel).toHaveTextContent('Sent to Google')
   expect(panel).toHaveTextContent('Customer IDs, single orders and whole reviews')
-  expect(panel).toHaveTextContent('within 30 days')
+  expect(panel).toHaveTextContent('This server uses a free key.')
+  expect(panel).toHaveTextContent('people may read it')
   expect(screen.queryByLabelText('Your question')).toBeNull()
   state.on = true
   await userEvent.click(within(panel).getByRole('button', { name: 'Turn on' }))
@@ -195,13 +196,13 @@ it('says what is sent before an owner turns it on', async () => {
 
 it('tells others that an owner can turn it on', async () => {
   open({ on: false, questions: [] }, viewer as typeof shop)
-  expect(await screen.findByText('The assistant is off')).toBeInTheDocument()
+  expect(await screen.findByText('The AI is off')).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
 })
 
 it('says when the server has no key', async () => {
   open({ on: true, set_up: false, questions: [] })
-  expect(await screen.findByText('The assistant is not set up')).toBeInTheDocument()
+  expect(await screen.findByText('The AI is not set up')).toBeInTheDocument()
   expect(screen.queryByLabelText('Your question')).toBeNull()
 })
 
@@ -209,11 +210,31 @@ it('is in the settings of an owner, who can turn it off', async () => {
   let on = true
   const { fetch } = openApp(shop, '/settings', { '/assistant': () => json({ ...assistant, on }) })
   const button = await screen.findByRole('button', { name: 'Turn off' })
-  const panel = await block('Assistant')
+  const panel = await block('AI')
   expect(panel).toHaveTextContent('Customer IDs, single orders and whole reviews')
   on = false
   await userEvent.click(button)
   expect(await within(panel).findByRole('button', { name: 'Turn on' })).toBeEnabled()
   const put = fetch.mock.calls.map(([request]) => request).find((item) => item.method === 'PUT')
   expect(await put!.json()).toEqual({ on: false })
+})
+
+it('says what each provider does with the figures', async () => {
+  open({ on: false, free: false, questions: [] })
+  const panel = await block('Turn on the AI')
+  expect(panel).toHaveTextContent('keeps it for 55 days')
+  expect(panel).not.toHaveTextContent('free key')
+})
+
+it('names Anthropic when its model answers', async () => {
+  open({ on: false, provider: 'anthropic', free: false, model: 'claude-opus-5-6', questions: [] })
+  const panel = await block('Turn on the AI')
+  expect(panel).toHaveTextContent('Claude, an AI model from Anthropic (claude-opus-5-6)')
+  expect(panel).toHaveTextContent('within 30 days')
+  expect(panel).not.toHaveTextContent('Google')
+})
+
+it('asks an owner again when the provider has changed', async () => {
+  open({ on: false, agreed_before: true, questions: [] })
+  expect(await block('Turn on the AI')).toHaveTextContent('It was on for another AI provider')
 })
